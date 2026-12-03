@@ -627,6 +627,17 @@ struct FlightRow: View {
             }
         }
 
+        // Hand live-radar / FlightStats times to the "Next arrival" home screen widget.
+        .task(id: ramp?.updateKey ?? "") {
+            guard let ramp else { return }
+            NextArrivalsWidgetFeed.shared.cardUpdated(
+                flight: flight,
+                trackID: vm.trackID,
+                origin: vm.originCode() == "—" ? flight.city : vm.originCode(),
+                snapshot: ramp
+            )
+        }
+
         .onReceive(NotificationCenter.default.publisher(for: .liveActivityStateChanged)) { _ in
             isTracking = FlightLiveActivityManager.isTracking(id: vm.trackID)
         }

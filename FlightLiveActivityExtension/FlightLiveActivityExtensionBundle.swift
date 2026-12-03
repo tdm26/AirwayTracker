@@ -12,6 +12,7 @@ import SwiftUI
 struct FlightLiveActivityExtensionBundle: WidgetBundle {
     var body: some Widget {
         FlightLiveActivityExtension()
+        NextArrivalWidget()
         FlightLiveActivityExtensionLiveActivity()
     }
 }
