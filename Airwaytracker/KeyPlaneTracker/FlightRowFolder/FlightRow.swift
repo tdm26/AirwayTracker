@@ -15,6 +15,9 @@ struct FlightRow: View {
         let reason: String
         let etaMinutes: Int?
         let distanceToDestinationNM: Double?
+        /// Live input for the ramp arrival planner; nil when the live data
+        /// can't be trusted for timing (stale, or still near the origin).
+        var rampInput: RampLiveInput? = nil
     }
 
     private struct LiveEtaResult {
@@ -56,6 +59,7 @@ struct FlightRow: View {
         private var lastTaxiEtaSeconds: Double?
         private var lastTaxiEtaChangeAt: Date?
         private var landedAt: Date?
+        private(set) var rememberedRunway: (name: String, confirmed: Bool)?
         private var lastLogSignature: String?
         private var lastLogAt: Date?
         private var lastTaxiLogSignature: String?
@@ -161,6 +165,15 @@ struct FlightRow: View {
             return now
         }
 
+        /// Keep showing the runway after touchdown, and don't let a wind guess
+        /// replace one we saw the aircraft line up for.
+        func rememberRunway(trackKey: String, name: String?, confirmed: Bool) {
+            resetIfNeeded(trackKey: trackKey)
+            guard let name else { return }
+            if let existing = rememberedRunway, existing.confirmed, !confirmed { return }
+            rememberedRunway = (name, confirmed)
+        }
+
         func shouldLog(signature: String, now: Date) -> Bool {
             if signature != lastLogSignature {
                 lastLogSignature = signature
@@ -199,6 +212,7 @@ struct FlightRow: View {
             lastTaxiEtaSeconds = nil
             lastTaxiEtaChangeAt = nil
             landedAt = nil
+            rememberedRunway = nil
             lastLogSignature = nil
             lastLogAt = nil
             lastTaxiLogSignature = nil
@@ -250,6 +264,8 @@ struct FlightRow: View {
     @State private var fullMapAircraft: Aircraft?
 
     @State private var matchedAircraft: Aircraft?
+    @State private var flightStatsEstimate: FlightStatsArrivalEstimate?
+    @ObservedObject private var weather = WeatherService.shared
     @State private var pinnedICAO24: String?
 
     // ------------------------------------------------------------
@@ -274,8 +290,10 @@ struct FlightRow: View {
         let liveArrival = liveArrivalMetrics(now: now)
         let state = liveArrival?.state ?? vm.state(now: now)
         let liveProgress = liveArrival?.progress ?? vm.liveProgress(now: now)
-        let statusColor = liveArrival.map(statusColor(for:)) ?? vm.statusColor()
-        let rightPillText = resolvedRightPillText(now: now, liveArrival: liveArrival)
+        let baseStatusColor = liveArrival.map { self.statusColor(for: $0) } ?? vm.statusColor()
+        let ramp = flight.isArrival ? rampSnapshot(now: now, liveArrival: liveArrival) : nil
+        let rightPillText = ramp?.headline ?? resolvedRightPillText(now: now, liveArrival: liveArrival)
+        let statusColor = ramp.map { rampColor(for: $0.stage) } ?? baseStatusColor
 
         VStack(spacing: 0) {
 
@@ -337,13 +355,14 @@ struct FlightRow: View {
 
                                     Button {
                                         let txt = flight.isArrival
-                                            ? (liveArrival?.statusText ?? vm.stateTextForArrival(state: state, now: now))
+                                            ? (ramp?.headline ?? liveArrival?.statusText ?? vm.stateTextForArrival(state: state, now: now))
                                             : vm.stateTextForDeparture(state: state, now: now)
 
                                         startOrToggleTracking(
                                             liveProgress: liveProgress,
                                             stateText: txt,
-                                            liveArrival: liveArrival
+                                            liveArrival: liveArrival,
+                                            ramp: ramp
                                         )
                                     } label: {
                                         HStack(spacing: 4) {
@@ -421,7 +440,7 @@ struct FlightRow: View {
                         .foregroundColor(statusColor)
                         .clipShape(Capsule())
 
-                    if let secondary = liveArrival?.secondaryStatusText {
+                    if ramp == nil, let secondary = liveArrival?.secondaryStatusText {
                         Text(secondary)
                             .font(.caption2)
                             .foregroundColor(.secondary)
@@ -429,6 +448,14 @@ struct FlightRow: View {
                 }
             }
             .padding()
+
+            // ───────────── RAMP ARRIVAL STRIP ─────────────
+            if let ramp, ramp.stage != .cancelled {
+                RampArrivalStrip(snapshot: ramp, now: now, color: statusColor)
+                    .padding(.horizontal)
+                    .padding(.top, -8)
+                    .padding(.bottom, isExpanded ? 4 : 14)
+            }
 
             // ───────────── EXPANDED DETAILS ─────────────
             if isExpanded {
@@ -488,6 +515,23 @@ struct FlightRow: View {
                     }()
 
                     infoRow("Gate", gateDetail)
+                    if let ramp {
+                        infoRow("Arrival", ramp.stage.title)
+                        if let landing = ramp.landingTime {
+                            infoRow(ramp.stage.isAirborne ? "Lands" : "Landed",
+                                    RampArrivalPlanner.airportTime(landing))
+                        }
+                        if let gateTime = ramp.gateTime, ramp.stage != .atGate {
+                            infoRow("At gate", "~" + RampArrivalPlanner.airportTime(gateTime))
+                        }
+                        if let from = ramp.approachFrom {
+                            infoRow("Coming from", "the \(from)")
+                        }
+                        if let runway = ramp.runway {
+                            infoRow("Runway", ramp.runwayConfirmed ? runway : "\(runway) (likely, from wind)")
+                        }
+                        infoRow("Times from", ramp.source.rawValue)
+                    }
                     if let aircraft = matchedAircraft {
                         infoRow("Live data", liveDataDescription(for: aircraft))
                     }
@@ -523,28 +567,32 @@ struct FlightRow: View {
         }
 
         // ✅ Push Live Activity updates while tracking
-        .task(id: liveProgress) {
+        // Re-run on progress changes and on any change the ramp view shows
+        // (stage, minutes, gate…); progress alone stops moving after touchdown,
+        // which froze the Live Activity during taxi.
+        .task(id: "\(Int(liveProgress * 1000))|\(ramp?.updateKey ?? "")|\(isTracking)") {
             guard isTracking else { return }
 
             let now = Date()
 
             if flight.isArrival {
                 let currentState = liveArrival?.state ?? vm.state(now: now)
-                let txt = liveArrival?.statusText ?? vm.stateTextForArrival(state: currentState, now: now)
+                let txt = ramp?.headline ?? liveArrival?.statusText ?? vm.stateTextForArrival(state: currentState, now: now)
                 let window = liveArrival?.window ?? {
                     let duration = vm.routeDuration()
                     return duration.flatMap { vm.flightTimeWindow(duration: $0) }
                 }()
 
-                let terminal = vm.isTerminalStatusForArrival(txt)
+                let terminal = ramp.map { !$0.stage.isAirborne } ?? vm.isTerminalStatusForArrival(txt)
                 let progressToSend = terminal ? 1.0 : liveProgress
 
                 FlightLiveActivityManager.update(
                     status: txt,
                     progress: progressToSend,
-                    eta: terminal ? nil : window?.end,
+                    eta: terminal ? nil : (ramp?.landingTime ?? window?.end),
                     startTime: terminal ? nil : window?.start,
-                    endTime: terminal ? nil : window?.end
+                    endTime: terminal ? nil : window?.end,
+                    ramp: ramp
                 )
                 trackedStore.updateLive(
                     id: vm.trackID,
@@ -594,6 +642,10 @@ struct FlightRow: View {
 
             aircraftData.beginUpdates()
             resolveAircraftMatch()
+            if flight.isArrival {
+                // Wind tells us which runway is in use.
+                Task { await weather.refresh() }
+            }
 
             aircraftFetcher.fetchAircraftTypeAndArrivalGate(
                 airline: vm.flightStatsAirlineCode,
@@ -604,6 +656,11 @@ struct FlightRow: View {
                     if let t = type { liveAircraftType = t }
                     if let tn = tail, !tn.isEmpty { tailNumber = tn.uppercased() }
                     fetcher.cacheArrivalGateFromFlightStats(for: flight, gate: arrivalGate)
+                    flightStatsEstimate = AircraftFetcher.arrivalEstimate(
+                        airline: vm.flightStatsAirlineCode,
+                        flight: flight.flightNumber,
+                        date: flight.date
+                    )
                 }
             }
         }
@@ -845,7 +902,8 @@ struct FlightRow: View {
     private func startOrToggleTracking(
         liveProgress: Double,
         stateText: String,
-        liveArrival: LiveArrivalMetrics?
+        liveArrival: LiveArrivalMetrics?,
+        ramp: RampArrivalSnapshot?
     ) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
@@ -872,7 +930,7 @@ struct FlightRow: View {
             }
         }()
 
-        let terminal = vm.isTerminalStatus(stateText)
+        let terminal = ramp.map { !$0.stage.isAirborne } ?? vm.isTerminalStatus(stateText)
         let progressToSend: Double = terminal ? 1.0 : liveProgress
 
         let started = FlightLiveActivityManager.start(
@@ -887,9 +945,10 @@ struct FlightRow: View {
             tailNumber: displayTailNumber,
             status: stateText,
             progress: progressToSend,
-            eta: terminal ? nil : window?.end,
+            eta: terminal ? nil : (ramp?.landingTime ?? window?.end),
             startTime: terminal ? nil : window?.start,
-            endTime: terminal ? nil : window?.end
+            endTime: terminal ? nil : window?.end,
+            ramp: ramp
         )
 
         isTracking = started
@@ -1095,13 +1154,10 @@ struct FlightRow: View {
             trackKey: trackKey,
             now: now
         )
-        let secondaryStatusText = liveSecondaryStatusText(
-            phase: etaResult.phase,
-            aircraft: aircraft,
-            trackKey: trackKey,
-            now: now,
-            trackerAge: trackerAge
-        )
+        let taxi: TaxiEtaResult? = etaResult.phase == .landed
+            ? taxiEtaResult(aircraft: aircraft, trackKey: trackKey, now: now, trackerAge: trackerAge)
+            : nil
+        let secondaryStatusText = taxi?.statusText
         let target = displayedEta.map { now.addingTimeInterval(TimeInterval($0 * 60)) }
         let window = etaResult.phase == .landing || etaResult.phase == .landed
             ? nil
@@ -1117,7 +1173,18 @@ struct FlightRow: View {
             confidence: etaResult.confidence,
             reason: etaResult.reason,
             etaMinutes: displayedEta,
-            distanceToDestinationNM: remainingDistanceNM
+            distanceToDestinationNM: remainingDistanceNM,
+            rampInput: RampLiveInput(
+                phase: rampPhase(etaResult.phase),
+                etaMinutes: displayedEta,
+                coordinate: trackerCoordinate,
+                trackDegrees: aircraft.movementBearingDegrees ?? aircraft.displayHeading,
+                groundSpeedKnots: aircraft.speedKnots,
+                landedAt: etaResult.phase == .landed
+                    ? liveArrivalSmoothing.landedTime(trackKey: trackKey, now: now)
+                    : nil,
+                taxiSecondsRemaining: taxi?.secondsRemaining
+            )
         )
         logArrivalCard(metrics, aircraft: aircraft, oldProgress: smoothedProgress.oldValue, now: now)
         return metrics
@@ -1247,20 +1314,56 @@ struct FlightRow: View {
         }
     }
 
-    private func liveSecondaryStatusText(
-        phase: LiveArrivalPhase,
-        aircraft: Aircraft,
-        trackKey: String,
-        now: Date,
-        trackerAge: TimeInterval
-    ) -> String? {
-        guard phase == .landed else { return nil }
-        return taxiEtaResult(
-            aircraft: aircraft,
-            trackKey: trackKey,
+    // ------------------------------------------------------------
+    // MARK: Ramp arrival (stage, best times, direction)
+    // ------------------------------------------------------------
+    private func rampPhase(_ phase: LiveArrivalPhase) -> RampLiveInput.Phase {
+        switch phase {
+        case .stale:         return .stale
+        case .enroute:       return .enroute
+        case .approach:      return .approach
+        case .finalApproach: return .finalApproach
+        case .landing:       return .landing
+        case .landed:        return .landed
+        }
+    }
+
+    private func rampSnapshot(now: Date, liveArrival: LiveArrivalMetrics?) -> RampArrivalSnapshot {
+        let boardTime = vm.arrivalTargetDate()
+        let revised = vm.dateWithTime(flight.remarks, on: flight.date) != nil
+        let trackKey = "\(vm.trackID)_\(matchedAircraft?.icao24 ?? "none")"
+
+        let snapshot = RampArrivalPlanner.plan(
             now: now,
-            trackerAge: trackerAge
-        ).statusText
+            live: liveArrival?.rampInput,
+            flightStats: flightStatsEstimate,
+            boardTime: boardTime,
+            boardTimeIsRevised: revised,
+            remarks: flight.remarks,
+            gate: gateDetailForThisFlight(),
+            isCancelled: vm.isCancelled,
+            isAirborneBySchedule: vm.state(now: now) == .inFlight,
+            windDirection: weather.report?.windIsVariable == true ? nil : weather.report?.windDirection,
+            windSpeedKnots: weather.report?.windSpeedKnots,
+            rememberedRunway: liveArrivalSmoothing.rememberedRunway
+        )
+        liveArrivalSmoothing.rememberRunway(
+            trackKey: trackKey,
+            name: snapshot.runway,
+            confirmed: snapshot.runwayConfirmed
+        )
+        return snapshot
+    }
+
+    private func rampColor(for stage: ArrivalStage) -> Color {
+        switch stage {
+        case .scheduled, .enroute: return .blue
+        case .approaching:         return .orange
+        case .finalApproach:       return .red
+        case .landed, .taxiing:    return .green
+        case .atGate:              return .green
+        case .cancelled:           return .red
+        }
     }
 
     private func isLanded(
@@ -1726,5 +1829,123 @@ struct FlightRow: View {
 
     private func feet(_ value: Double) -> Double {
         value * 0.3048
+    }
+}
+
+// ------------------------------------------------------------
+// MARK: Ramp arrival strip (stage, direction, runway, best times)
+// ------------------------------------------------------------
+private struct RampArrivalStrip: View {
+    let snapshot: RampArrivalSnapshot
+    let now: Date
+    let color: Color
+
+    private static let steps: [(stage: ArrivalStage, label: String)] = [
+        (.approaching, "10 min"),
+        (.finalApproach, "Final"),
+        (.landed, "Landed"),
+        (.taxiing, "Taxi"),
+        (.atGate, "Gate")
+    ]
+
+    private var currentStep: Int {
+        switch snapshot.stage {
+        case .approaching:   return 0
+        case .finalApproach: return 1
+        case .landed:        return 2
+        case .taxiing:       return 3
+        case .atGate:        return 4
+        default:             return -1
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+
+            // Stage + where it's coming from
+            HStack(spacing: 6) {
+                Label(snapshot.stage.title, systemImage: snapshot.stage.symbol)
+                    .font(.caption.bold())
+                    .foregroundColor(color)
+                    .lineLimit(1)
+
+                if let from = snapshot.approachFrom {
+                    chip("From \(from)")
+                }
+                if let runway = snapshot.runway {
+                    chip(snapshot.runwayConfirmed ? "RWY \(runway)" : "RWY \(runway)?")
+                }
+                Spacer(minLength: 0)
+            }
+
+            // Best times
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                if let landing = snapshot.landingTime {
+                    timeItem(
+                        title: snapshot.stage.isAirborne ? "Lands" : "Landed",
+                        date: landing,
+                        showCountdown: snapshot.stage.isAirborne
+                    )
+                }
+                if let gateTime = snapshot.gateTime, snapshot.stage != .atGate {
+                    timeItem(
+                        title: snapshot.gateLabel == "gate" ? "At gate" : snapshot.gateLabel,
+                        date: gateTime,
+                        showCountdown: true
+                    )
+                }
+                Spacer(minLength: 0)
+                Text(snapshot.source.rawValue)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+
+            // Approach → final → landed → taxi → gate
+            HStack(spacing: 4) {
+                ForEach(Array(Self.steps.enumerated()), id: \.offset) { index, step in
+                    VStack(spacing: 2) {
+                        Capsule()
+                            .fill(index <= currentStep ? color : Color.secondary.opacity(0.2))
+                            .frame(height: 4)
+                        Text(step.label)
+                            .font(.system(size: 9, weight: index == currentStep ? .bold : .regular))
+                            .foregroundColor(index == currentStep ? color : .secondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func chip(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2.bold())
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color.gray.opacity(0.15))
+            .clipShape(Capsule())
+            .lineLimit(1)
+    }
+
+    private func timeItem(title: String, date: Date, showCountdown: Bool) -> some View {
+        let clock = RampArrivalPlanner.airportTime(date)
+        let countdown = date > now ? RampArrivalPlanner.minutesText(until: date, now: now) : nil
+        return HStack(spacing: 3) {
+            Text(title)
+                .font(.caption2)
+                .foregroundColor(.secondary)
+            Text(clock)
+                .font(.caption.bold())
+                .monospacedDigit()
+            if showCountdown, let countdown {
+                Text("(\(countdown))")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .monospacedDigit()
+            }
+        }
+        .lineLimit(1)
     }
 }

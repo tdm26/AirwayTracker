@@ -532,3 +532,424 @@ private enum RampRouteEstimator {
         }
     }
 }
+
+// ============================================================
+// MARK: - Ramp arrival planner
+// ============================================================
+//
+// Turns whatever we know about an inbound flight into what a ramp agent needs:
+// which stage it's in (10 min out, final, landed, taxiing to gate N), when it
+// touches down, when it'll be at the gate, and which way it's coming in from.
+// Times come from the best source available, in this order:
+//   1. Live radar (ADS-B position, speed and distance to BGR)
+//   2. FlightStats estimated runway / gate arrival
+//   3. The arrivals board's revised time, then the scheduled time
+
+enum RampTimeSource: String {
+    case live = "Live radar"
+    case flightStats = "FlightStats"
+    case board = "Arrivals board"
+    case schedule = "Schedule"
+}
+
+/// Live-radar input, already worked out by the flight card.
+struct RampLiveInput {
+    enum Phase {
+        case enroute, approach, finalApproach, landing, landed, stale
+    }
+
+    let phase: Phase
+    let etaMinutes: Int?
+    let coordinate: CLLocationCoordinate2D
+    let trackDegrees: Double?
+    let groundSpeedKnots: Double?
+    let landedAt: Date?
+    /// Seconds left to the gate while taxiing (0 = at the gate), nil if unknown.
+    let taxiSecondsRemaining: Double?
+}
+
+/// FlightStats' own estimate for the arrival.
+struct FlightStatsArrivalEstimate: Equatable {
+    let time: Date
+    /// True when the time is a runway (touchdown) time, false for a gate time.
+    let isRunwayTime: Bool
+    /// True when FlightStats says the time is actual, not estimated.
+    let isActual: Bool
+}
+
+struct RampArrivalSnapshot: Equatable {
+    let stage: ArrivalStage
+    let landingTime: Date?
+    let gateTime: Date?
+    let approachFrom: String?
+    let runway: String?
+    let runwayConfirmed: Bool
+    let gate: String?
+    let source: RampTimeSource
+    /// Short text for the status pill and the Live Activity, e.g. "Lands in 9m".
+    let headline: String
+
+    var gateLabel: String { RampArrivalPlanner.gateLabel(gate) }
+
+    /// Changes whenever something the Live Activity shows changes (to the minute).
+    var updateKey: String {
+        [
+            stage.rawValue,
+            headline,
+            landingTime.map { "\(Int($0.timeIntervalSince1970 / 60))" } ?? "-",
+            gateTime.map { "\(Int($0.timeIntervalSince1970 / 60))" } ?? "-",
+            approachFrom ?? "-",
+            runway ?? "-",
+            gate ?? "-",
+            source.rawValue
+        ].joined(separator: "|")
+    }
+}
+
+enum RampArrivalPlanner {
+
+    /// Typical BGR runway-to-gate taxi, used until the aircraft is actually taxiing.
+    static let typicalTaxi: TimeInterval = 5 * 60
+    /// "About 10 minutes out" — a bit of slack so the agent gets the heads-up in time.
+    static let approachingWindow: TimeInterval = 12 * 60
+    /// Last few minutes before touchdown.
+    static let finalWindow: TimeInterval = 4 * 60
+
+    static func plan(
+        now: Date,
+        live: RampLiveInput?,
+        flightStats: FlightStatsArrivalEstimate?,
+        boardTime: Date?,
+        boardTimeIsRevised: Bool,
+        remarks: String,
+        gate: String?,
+        isCancelled: Bool,
+        isAirborneBySchedule: Bool,
+        windDirection: Int?,
+        windSpeedKnots: Int?,
+        rememberedRunway: (name: String, confirmed: Bool)?
+    ) -> RampArrivalSnapshot {
+
+        if isCancelled {
+            return RampArrivalSnapshot(
+                stage: .cancelled, landingTime: nil, gateTime: nil,
+                approachFrom: nil, runway: nil, runwayConfirmed: false,
+                gate: gate, source: .schedule, headline: "CANCELLED"
+            )
+        }
+
+        var stage: ArrivalStage
+        var landingTime: Date?
+        var gateTime: Date?
+        let source: RampTimeSource
+
+        if let live, live.phase != .stale {
+            source = .live
+            let speed = live.groundSpeedKnots ?? 0
+
+            switch live.phase {
+            case .landed:
+                landingTime = live.landedAt ?? now
+                let sinceTouchdown = now.timeIntervalSince(landingTime ?? now)
+                if let taxi = live.taxiSecondsRemaining {
+                    gateTime = now.addingTimeInterval(max(taxi, 0))
+                    if taxi <= 0 {
+                        stage = .atGate
+                    } else if speed > 40 || sinceTouchdown < 45 {
+                        stage = .landed
+                    } else {
+                        stage = .taxiing
+                    }
+                } else {
+                    gateTime = (landingTime ?? now).addingTimeInterval(typicalTaxi)
+                    stage = (speed > 40 || sinceTouchdown < 45) ? .landed : .taxiing
+                }
+
+            case .landing:
+                stage = .finalApproach
+                landingTime = now
+
+            case .finalApproach:
+                stage = .finalApproach
+                landingTime = now.addingTimeInterval(TimeInterval(max(live.etaMinutes ?? 1, 1) * 60))
+
+            case .approach:
+                stage = .approaching
+                landingTime = now.addingTimeInterval(TimeInterval(max(live.etaMinutes ?? 5, 1) * 60))
+
+            case .enroute, .stale:
+                let eta = live.etaMinutes.map { TimeInterval($0 * 60) }
+                landingTime = eta.map { now.addingTimeInterval($0) }
+                if let eta, eta <= approachingWindow {
+                    stage = .approaching
+                } else {
+                    stage = .enroute
+                }
+            }
+
+            if gateTime == nil, let landingTime {
+                gateTime = landingTime.addingTimeInterval(typicalTaxi)
+            }
+        } else {
+            // No usable live position: estimate from the published times.
+            if let fs = flightStats, isPlausible(fs.time, near: boardTime) {
+                source = .flightStats
+                if fs.isRunwayTime {
+                    landingTime = fs.time
+                    gateTime = fs.time.addingTimeInterval(typicalTaxi)
+                } else {
+                    gateTime = fs.time
+                    landingTime = fs.time.addingTimeInterval(-typicalTaxi)
+                }
+            } else if let boardTime {
+                // Airline boards show gate (in-block) times.
+                source = boardTimeIsRevised ? .board : .schedule
+                gateTime = boardTime
+                landingTime = boardTime.addingTimeInterval(-typicalTaxi)
+            } else {
+                source = .schedule
+            }
+
+            let upperRemarks = remarks.uppercased()
+            if upperRemarks.contains("ARRIVED") || (flightStats?.isActual == true && flightStats?.isRunwayTime == false) {
+                stage = .atGate
+            } else if upperRemarks.contains("LANDED") || (flightStats?.isActual == true) {
+                stage = .landed
+            } else if let landingTime {
+                let remaining = landingTime.timeIntervalSince(now)
+                if remaining <= 0 {
+                    stage = .landed
+                } else if remaining <= finalWindow {
+                    stage = .finalApproach
+                } else if remaining <= approachingWindow {
+                    stage = .approaching
+                } else {
+                    stage = isAirborneBySchedule ? .enroute : .scheduled
+                }
+            } else {
+                stage = .scheduled
+            }
+        }
+
+        // ── Direction and runway ──
+        var approachFrom: String?
+        var runway: String?
+        var runwayConfirmed = false
+
+        if stage.isAirborne {
+            if let live, live.phase != .stale {
+                approachFrom = BGRApproachGeometry.compassPoint(
+                    BGRApproachGeometry.bearingFromAirport(to: live.coordinate)
+                )
+                if let aligned = BGRApproachGeometry.runwayAligned(
+                    coordinate: live.coordinate,
+                    trackDegrees: live.trackDegrees
+                ) {
+                    runway = aligned.name
+                    runwayConfirmed = true
+                }
+            }
+            if runway == nil,
+               let windRunway = BGRApproachGeometry.runwayIntoWind(
+                   direction: windDirection,
+                   speedKnots: windSpeedKnots
+               ) {
+                runway = windRunway.name
+                runwayConfirmed = false
+            }
+        }
+        if runway == nil, let rememberedRunway {
+            runway = rememberedRunway.name
+            runwayConfirmed = rememberedRunway.confirmed
+        }
+
+        let headline = headlineText(
+            stage: stage,
+            now: now,
+            landingTime: landingTime,
+            gateTime: gateTime,
+            gate: gate,
+            isLive: source == .live,
+            isTouchingDown: live?.phase == .landing
+        )
+
+        return RampArrivalSnapshot(
+            stage: stage,
+            landingTime: landingTime,
+            gateTime: gateTime,
+            approachFrom: approachFrom,
+            runway: runway,
+            runwayConfirmed: runwayConfirmed,
+            gate: gate,
+            source: source,
+            headline: headline
+        )
+    }
+
+    // MARK: Text
+
+    static func gateLabel(_ gate: String?) -> String {
+        guard let raw = gate?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty, raw != "-" else { return "gate" }
+        return raw.uppercased().hasPrefix("GATE") ? raw : "Gate \(raw)"
+    }
+
+    static func minutesText(until date: Date?, now: Date) -> String? {
+        guard let date else { return nil }
+        let minutes = max(1, Int(ceil(date.timeIntervalSince(now) / 60)))
+        return "\(minutes)m"
+    }
+
+    private static func headlineText(
+        stage: ArrivalStage,
+        now: Date,
+        landingTime: Date?,
+        gateTime: Date?,
+        gate: String?,
+        isLive: Bool,
+        isTouchingDown: Bool
+    ) -> String {
+        let gateName = gateLabel(gate)
+        switch stage {
+        case .cancelled:
+            return "CANCELLED"
+        case .scheduled:
+            if let due = gateTime ?? landingTime { return "Due \(airportTime(due))" }
+            return "Scheduled"
+        case .enroute:
+            if let m = minutesText(until: landingTime, now: now) { return "Lands in \(m)" }
+            return "En route"
+        case .approaching:
+            if let m = minutesText(until: landingTime, now: now) { return "Approaching • \(m)" }
+            return "Approaching"
+        case .finalApproach:
+            if isTouchingDown { return "Touching down" }
+            if let m = minutesText(until: landingTime, now: now) { return "Final • \(m)" }
+            return "Final approach"
+        case .landed:
+            if !isLive, let landingTime { return "Landed ~\(airportTime(landingTime))" }
+            if let landingTime { return "Landed \(airportTime(landingTime))" }
+            return "Landed"
+        case .taxiing:
+            if let gateTime, gateTime.timeIntervalSince(now) < 60 { return "Pulling in to \(gateName)" }
+            if let m = minutesText(until: gateTime, now: now) { return "To \(gateName) • \(m)" }
+            return "Taxiing to \(gateName)"
+        case .atGate:
+            return gateName == "gate" ? "At gate" : "At \(gateName)"
+        }
+    }
+
+    static func airportTime(_ date: Date) -> String {
+        airportTimeFormatter.string(from: date)
+            .replacingOccurrences(of: "AM", with: "A")
+            .replacingOccurrences(of: "PM", with: "P")
+    }
+
+    private static let airportTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+        formatter.dateFormat = "h:mma"
+        return formatter
+    }()
+
+    /// FlightStats sometimes serves a different day's instance; ignore times
+    /// that are nowhere near what the board says.
+    private static func isPlausible(_ time: Date, near boardTime: Date?) -> Bool {
+        guard let boardTime else { return true }
+        return abs(time.timeIntervalSince(boardTime)) < 8 * 3600
+    }
+}
+
+// ============================================================
+// MARK: - BGR approach geometry
+// ============================================================
+
+enum BGRApproachGeometry {
+    struct Runway {
+        let name: String
+        /// True course flown when landing on this runway.
+        let trueHeading: Double
+        let threshold: CLLocationCoordinate2D
+    }
+
+    /// Airport reference point.
+    static let airport = CLLocationCoordinate2D(latitude: 44.8074444, longitude: -68.8281389)
+
+    /// Runway 15/33 (11,440 ft). Magnetic 150°/330°, variation 16°W.
+    /// Thresholds from the FAA data on AirNav.
+    static let runways: [Runway] = [
+        Runway(name: "15", trueHeading: 134,
+               threshold: CLLocationCoordinate2D(latitude: 44.818371, longitude: -68.843931)),
+        Runway(name: "33", trueHeading: 314,
+               threshold: CLLocationCoordinate2D(latitude: 44.796504, longitude: -68.812323))
+    ]
+
+    /// 8-point compass name for a bearing, e.g. 225 → "SW".
+    static func compassPoint(_ degrees: Double) -> String {
+        let points = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        let index = Int((normalized(degrees) + 22.5) / 45) % 8
+        return points[index]
+    }
+
+    /// Bearing from the airport out to the aircraft: the side it's coming in from.
+    static func bearingFromAirport(to coordinate: CLLocationCoordinate2D) -> Double {
+        bearing(from: airport, to: coordinate)
+    }
+
+    /// The runway the aircraft is lined up for: within ~20 NM, flying roughly the
+    /// runway heading, and sitting out on that runway's extended centerline side.
+    static func runwayAligned(coordinate: CLLocationCoordinate2D, trackDegrees: Double?) -> Runway? {
+        guard let trackDegrees else { return nil }
+        for runway in runways {
+            let distanceNM = distanceMeters(from: runway.threshold, to: coordinate) / 1852
+            guard distanceNM <= 20 else { continue }
+            let headingOff = abs(angleDelta(trackDegrees, runway.trueHeading))
+            // Behind the threshold = opposite the landing direction.
+            let sideOff = abs(angleDelta(
+                bearing(from: runway.threshold, to: coordinate),
+                normalized(runway.trueHeading + 180)
+            ))
+            if headingOff <= 30 && sideOff <= 35 {
+                return runway
+            }
+        }
+        return nil
+    }
+
+    /// Aircraft land into the wind; with 5 kt or more of wind that tells us the runway.
+    static func runwayIntoWind(direction: Int?, speedKnots: Int?) -> Runway? {
+        guard let direction, let speedKnots, speedKnots >= 5 else { return nil }
+        return runways.min {
+            abs(angleDelta(Double(direction), $0.trueHeading)) < abs(angleDelta(Double(direction), $1.trueHeading))
+        }
+    }
+
+    // MARK: Math
+
+    private static func bearing(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D) -> Double {
+        let lat1 = start.latitude * .pi / 180
+        let lat2 = end.latitude * .pi / 180
+        let dLon = (end.longitude - start.longitude) * .pi / 180
+        let y = sin(dLon) * cos(lat2)
+        let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
+        return normalized(atan2(y, x) * 180 / .pi)
+    }
+
+    private static func distanceMeters(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) -> Double {
+        CLLocation(latitude: a.latitude, longitude: a.longitude)
+            .distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))
+    }
+
+    private static func angleDelta(_ a: Double, _ b: Double) -> Double {
+        var delta = (b - a).truncatingRemainder(dividingBy: 360)
+        if delta > 180 { delta -= 360 }
+        if delta < -180 { delta += 360 }
+        return delta
+    }
+
+    private static func normalized(_ degrees: Double) -> Double {
+        let value = degrees.truncatingRemainder(dividingBy: 360)
+        return value < 0 ? value + 360 : value
+    }
+}

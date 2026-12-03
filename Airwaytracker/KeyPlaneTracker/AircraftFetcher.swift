@@ -40,6 +40,22 @@ final class AircraftFetcher: ObservableObject {
     /// a cached entry after this long.
     private static let cacheLifetime: TimeInterval = 20 * 60
 
+    /// FlightStats' estimated/actual arrival time per flight, same keys as `sharedCache`.
+    /// Only touched on the main thread.
+    private static var arrivalEstimates: [String: FlightStatsArrivalEstimate] = [:]
+
+    /// FlightStats' latest arrival estimate for a flight, if a lookup has found one.
+    static func arrivalEstimate(airline: String, flight: String, date: Date) -> FlightStatsArrivalEstimate? {
+        guard let key = cacheKey(airline: airline, flight: flight, date: date) else { return nil }
+        return arrivalEstimates[key]
+    }
+
+    private static func cacheKey(airline: String, flight: String, date: Date) -> String? {
+        let comps = airportCalendar.dateComponents([.year, .month, .day], from: date)
+        guard let year = comps.year, let month = comps.month, let day = comps.day else { return nil }
+        return "\(airline)\(flight)-\(year)-\(month)-\(day)"
+    }
+
     var cache: [String: LookupResult] {
         Self.sharedCache.mapValues(\.result)
     }
@@ -102,11 +118,15 @@ final class AircraftFetcher: ObservableObject {
             }
 
             let parsed = self.parseFlightInfo(fromHTML: html, targetDate: date)
+            let estimate = self.parseArrivalEstimate(fromHTML: html, targetDate: date)
             let normalizedType = AircraftFetcher.normalize(parsed.rawType)
             let tail = parsed.tail?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
             let arrivalGate = parsed.arrivalGate?.trimmingCharacters(in: .whitespacesAndNewlines)
 
             DispatchQueue.main.async {
+                if let estimate {
+                    Self.arrivalEstimates[cacheKey] = estimate
+                }
                 if normalizedType != nil || tail != nil || arrivalGate != nil {
                     Self.sharedCache[cacheKey] = ((normalizedType, tail, arrivalGate), Date())
                 }
@@ -284,6 +304,57 @@ final class AircraftFetcher: ObservableObject {
         let arrivalGate = firstMatch(pattern: #""arrivalGate"\s*:\s*"([^"]+)""#, in: html)
 
         return (rawType, tail, arrivalGate)
+    }
+
+    /// FlightStats keeps its best arrival time in `schedule.estimatedActualArrivalUTC`,
+    /// with `estimatedActualArrivalRunway` saying whether it's a runway or gate time
+    /// and `estimatedActualArrivalTitle` saying "Estimated" or "Actual".
+    private func parseArrivalEstimate(fromHTML html: String, targetDate: Date) -> FlightStatsArrivalEstimate? {
+        // Prefer the flight entry for the right day, so we don't read yesterday's times.
+        var text = html
+        if let jsonBlock = extractNextDataJSON(from: html),
+           let data = jsonBlock.data(using: .utf8),
+           let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            let initialState =
+            (root["props"] as? [String: Any])?["initialState"] as? [String: Any]
+            ?? ((root["props"] as? [String: Any])?["pageProps"] as? [String: Any])?["initialState"] as? [String: Any]
+            if let tracker = initialState?["FlightTracker"] as? [String: Any] {
+                let dayKey = isoDayString(from: targetDate)
+                let chosen: [String: Any]? = {
+                    if let flights = tracker["flights"] as? [[String: Any]], !flights.isEmpty {
+                        return flights.first(where: { dictContainsISODate($0, dayKey: dayKey) }) ?? flights.first
+                    }
+                    return tracker["flight"] as? [String: Any]
+                }()
+                if let chosen,
+                   let chosenData = try? JSONSerialization.data(withJSONObject: chosen),
+                   let chosenText = String(data: chosenData, encoding: .utf8) {
+                    text = chosenText
+                }
+            }
+        }
+
+        guard let utc = firstMatch(pattern: #""estimatedActualArrivalUTC"\s*:\s*"([^"]+)""#, in: text),
+              let time = Self.parseISODate(utc) else {
+            return nil
+        }
+        let runwayFlag = firstMatch(pattern: #""estimatedActualArrivalRunway"\s*:\s*(true|false)"#, in: text)
+        let title = firstMatch(pattern: #""estimatedActualArrivalTitle"\s*:\s*"([^"]+)""#, in: text)
+
+        return FlightStatsArrivalEstimate(
+            time: time,
+            isRunwayTime: runwayFlag?.lowercased() == "true",
+            isActual: title?.lowercased().contains("actual") == true
+        )
+    }
+
+    private static func parseISODate(_ text: String) -> Date? {
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = withFraction.date(from: text) { return date }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        return plain.date(from: text)
     }
 
     private func extractEquipment(from flightDict: [String: Any]) -> String? {
