@@ -20,6 +20,8 @@ struct RootView: View {
             }
         }
         .onAppear {
+            // onAppear can fire more than once; don't stack auth listeners.
+            guard authListenerHandle == nil else { return }
             authListenerHandle = Auth.auth().addStateDidChangeListener { _, user in
                 guard let user = user else {
                     isLoggedIn = false
@@ -41,6 +43,7 @@ struct RootView: View {
         .onDisappear {
             if let handle = authListenerHandle {
                 Auth.auth().removeStateDidChangeListener(handle)
+                authListenerHandle = nil
             }
         }
     }

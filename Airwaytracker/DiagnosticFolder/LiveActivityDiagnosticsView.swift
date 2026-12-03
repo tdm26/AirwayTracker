@@ -51,10 +51,6 @@ final class LiveActivityDiagnosticsModel: ObservableObject {
             refresh()
             return
         }
-        enum FlightPhase: String, Codable, Hashable {
-            case arrival
-            case departure
-        }
         let attributes = FlightAttributes(
             id: "AA123_2026-01-28",          // internal unique id
             flightNumber: "AA 123",          // display-friendly

@@ -44,10 +44,24 @@ struct FlightProgressBar: View {
             if let label = label {
                 Text(label)
                     .font(.caption.bold())
-                    .foregroundColor(label == "LANDED" ? .green : .blue.opacity(0.8))
+                    .foregroundColor(labelColor(for: label))
+                    // "CANCELLED" didn't fit in 60pt and was cut off.
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .frame(width: 60, alignment: .leading)
                     .transition(.opacity)
             }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Flight progress")
+        .accessibilityValue(label ?? "\(Int(max(0, min(progress, 1)) * 100)) percent")
+    }
+
+    private func labelColor(for label: String) -> Color {
+        switch label {
+        case "LANDED": return .green
+        case "CANCELLED": return .red
+        default: return .blue.opacity(0.8)
         }
     }
 }

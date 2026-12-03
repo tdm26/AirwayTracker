@@ -39,7 +39,7 @@ struct AirportCardView: View {
                 }
 
                 HStack(spacing: 4) {
-                    Text("Departure")
+                    Text("Departures")
                         .font(.caption)
                         .fontWeight(.bold)
                         .foregroundColor(.blue)
