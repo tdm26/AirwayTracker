@@ -699,6 +699,65 @@ struct OpenSkyProvider: AircraftProvider {
     }
 }
 
+/// Finds one plane anywhere in the world, not just inside the radar circle
+/// around BGR. Flight cards use it for inbound flights that are still far
+/// away (e.g. an E175 halfway from DCA), which the shared BGR feed can't see.
+/// Tries the registration first (most exact), then the ICAO hex, then each
+/// possible callsign, on Airplanes.live and then adsb.lol. No API key needed.
+enum AircraftWorldLookup {
+    static func find(
+        registration: String?,
+        hex: String?,
+        callsigns: [String]
+    ) async -> Aircraft? {
+        var paths: [String] = []
+        if let reg = registration?
+            .uppercased()
+            .replacingOccurrences(of: " ", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !reg.isEmpty, reg != "—" {
+            paths.append("reg/\(reg)")
+        }
+        if let hex = hex?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines), !hex.isEmpty {
+            paths.append("hex/\(hex)")
+        }
+        for callsign in callsigns {
+            let cs = callsign.uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            // Only ICAO-style callsigns (AAL123, RPA4420) are broadcast; skip "AA123".
+            guard cs.count >= 4, cs.prefix(3).allSatisfy(\.isLetter) else { continue }
+            paths.append("callsign/\(cs)")
+        }
+
+        let feeds: [(base: String, kind: AircraftProviderKind)] = [
+            ("https://api.airplanes.live/v2/", .airplanesLive),
+            ("https://api.adsb.lol/v2/", .adsbLol)
+        ]
+
+        for feed in feeds {
+            for path in paths {
+                if Task.isCancelled { return nil }
+                guard let url = URL(string: feed.base + path) else { continue }
+                do {
+                    let (data, response) = try await session.data(from: url)
+                    try checkHTTP(response)
+                    let decoded = try JSONDecoder().decode(ADSBXResponse.self, from: data)
+                    let seenAt = Date()
+                    let found = decoded.aircraft
+                        .compactMap { makeAircraft(from: $0, provider: feed.kind, seenAt: seenAt) }
+                        // Newest position first, in case a callsign matched two planes.
+                        .sorted { ($0.positionTimestamp ?? .distantPast) > ($1.positionTimestamp ?? .distantPast) }
+                    if let plane = found.first { return plane }
+                } catch {
+                    continue
+                }
+                // Airplanes.live asks for about one request a second.
+                try? await Task.sleep(nanoseconds: 1_100_000_000)
+            }
+        }
+        return nil
+    }
+}
+
 @MainActor
 final class AircraftDataFetcher: ObservableObject {
     /// One radar feed around Bangor shared by every flight card. Each card used to

@@ -270,6 +270,9 @@ struct FlightRow: View {
     @ObservedObject private var originService = OriginDepartureService.shared
     @ObservedObject private var weather = WeatherService.shared
     @State private var pinnedICAO24: String?
+    /// The plane found by tail/hex/callsign anywhere in the world, for inbound
+    /// flights still outside the radar circle around BGR.
+    @State private var worldAircraft: Aircraft?
 
     // ------------------------------------------------------------
     // MARK: Init (needed for StateObject vm)
@@ -712,6 +715,31 @@ struct FlightRow: View {
             }
         }
 
+        // Live position anywhere en route: when the card is open or tracked and
+        // the BGR radar feed doesn't have the plane yet, look it up worldwide by
+        // tail, hex or callsign every 20 seconds.
+        .task(id: "\(isExpanded)|\(isTracking)|\(displayTailNumber ?? "")|\(flight.flightNumber)") {
+            guard isExpanded || isTracking else { return }
+            while !Task.isCancelled {
+                if vm.isWithinLiveTrackingWindow(now: Date()) {
+                    let inFeed = matchedAircraft.map { matched in
+                        aircraftData.aircrafts.contains { $0.icao24 == matched.icao24 }
+                    } ?? false
+                    if !inFeed {
+                        let found = await AircraftWorldLookup.find(
+                            registration: displayTailNumber,
+                            hex: pinnedICAO24,
+                            callsigns: normalizedCallsign(for: flight)
+                        )
+                        if Task.isCancelled { return }
+                        worldAircraft = found
+                        resolveAircraftMatch()
+                    }
+                }
+                try? await Task.sleep(nanoseconds: 20 * 1_000_000_000)
+            }
+        }
+
         .onDisappear {
             aircraftData.endUpdates()
         }
@@ -919,7 +947,15 @@ struct FlightRow: View {
         let normalizedTail = normalizedRegistration(displayTailNumber)
         let expectedType = fallbackAircraftType
 
-        let candidates = (latest ?? aircraftData.aircrafts)
+        let nearby = latest ?? aircraftData.aircrafts
+        // A plane still far from BGR (e.g. leaving DCA) isn't in the shared
+        // radar feed, so also consider the one found by the worldwide lookup.
+        var pool = nearby
+        if let worldAircraft, !nearby.contains(where: { $0.icao24 == worldAircraft.icao24 }) {
+            pool.append(worldAircraft)
+        }
+
+        let candidates = pool
             .map {
                 matchCandidate(
                     for: $0,
