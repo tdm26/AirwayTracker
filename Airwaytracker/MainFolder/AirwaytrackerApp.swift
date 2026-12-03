@@ -16,6 +16,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             print("Notification permission:", granted, "error:", String(describing: error))
         }
 
+        // Takeoff / landing / delay alerts, in the app and as push from the server.
+        PushAlertsSetup.shared.configure(application)
+
         return true
     }
 }

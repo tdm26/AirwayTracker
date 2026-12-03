@@ -570,7 +570,9 @@ struct FlightRow: View {
         // Re-run on progress changes and on any change the ramp view shows
         // (stage, minutes, gate…); progress alone stops moving after touchdown,
         // which froze the Live Activity during taxi.
-        .task(id: "\(Int(liveProgress * 1000))|\(ramp?.updateKey ?? "")|\(isTracking)") {
+        // The board remarks and a once-a-minute tick are in the key too, so delay
+        // and "departed" alerts fire even while progress isn't moving.
+        .task(id: "\(Int(liveProgress * 1000))|\(ramp?.updateKey ?? "")|\(isTracking)|\(flight.remarks)|\(Int(now.timeIntervalSince1970 / 60))") {
             guard isTracking else { return }
 
             let now = Date()
@@ -601,6 +603,7 @@ struct FlightRow: View {
                     eta: terminal ? nil : window?.end,
                     aircraft: matchedAircraft
                 )
+                sendFlightAlerts(ramp: ramp, now: now)
             } else {
                 let currentState = vm.state(now: now)
                 let txt = vm.stateTextForDeparture(state: currentState, now: now)
@@ -624,6 +627,7 @@ struct FlightRow: View {
                     eta: terminal ? nil : window?.end,
                     aircraft: matchedAircraft
                 )
+                sendFlightAlerts(ramp: nil, now: now)
             }
         }
 
@@ -717,7 +721,7 @@ struct FlightRow: View {
         .sheet(item: $fullMapAircraft) { aircraft in
             FullAircraftMapView(aircraft: aircraft)
         }
-        .alert("Live Activities are off", isPresented: $showLiveActivitiesDisabledAlert) {
+        .alert("Tracking with notifications", isPresented: $showLiveActivitiesDisabledAlert) {
             Button("Open Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(url)
@@ -725,7 +729,7 @@ struct FlightRow: View {
             }
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Turn on Live Activities for Airwaytracker in Settings to track this flight on your Lock Screen.")
+            Text("You'll still get a notification when this flight takes off, lands or is delayed. Turn on Live Activities for Airwaytracker in Settings to also see it on your Lock Screen.")
         }
     }
 
@@ -964,8 +968,11 @@ struct FlightRow: View {
 
         isTracking = started
         if !started {
+            // Live Activities are off: still track, with plain notifications
+            // for takeoff, landing and delays.
+            FlightLiveActivityManager.startAlertsOnly(id: vm.trackID)
+            isTracking = true
             showLiveActivitiesDisabledAlert = true
-            return
         }
 
         // Sync to the account so other devices and followers see it.
@@ -995,6 +1002,64 @@ struct FlightRow: View {
             liveSources: matchedAircraft?.confirmingSources ?? [],
             deviceName: UIDevice.current.name
         ))
+    }
+
+    // ------------------------------------------------------------
+    // MARK: Flight alerts (takeoff / landing / delay notifications)
+    // ------------------------------------------------------------
+    /// Sends a notification the first time the tracked flight takes off, lands,
+    /// gets delayed or is cancelled. Only counts things we actually know (radar,
+    /// the board, FlightStats), not schedule guesses.
+    private func sendFlightAlerts(ramp: RampArrivalSnapshot?, now: Date) {
+        let remarks = flight.remarks.uppercased()
+        let scheduled = vm.dateWithTime(flight.time, on: flight.date)
+
+        let input: FlightAlertInput
+        if flight.isArrival {
+            let stage = ramp?.stage
+            let onGround = stage == .landed || stage == .taxiing || stage == .atGate
+            let landedConfirmed = onGround && (
+                ramp?.source == .live
+                || remarks.contains("LANDED")
+                || remarks.contains("ARRIVED")
+                || flightStatsEstimate?.isActual == true
+            )
+            let airborneConfirmed = ramp?.source == .live && (stage?.isAirborne ?? false) && stage != .scheduled
+            input = FlightAlertInput(
+                id: vm.trackID,
+                flightLabel: "\(vm.shortAirline) \(flight.flightNumber)",
+                city: flight.city,
+                isArrival: true,
+                isAirborne: airborneConfirmed,
+                hasLanded: landedConfirmed,
+                hasDeparted: false,
+                isCancelled: vm.isCancelled,
+                scheduledTime: scheduled,
+                expectedTime: vm.arrivalTargetDate()
+            )
+        } else {
+            let expected = vm.expectedDepartureDate()
+            let boardSaysGone = ["DEPART", "AIRBORNE", "WHEELS UP"].contains { remarks.contains($0) }
+            let radarSaysGone = (matchedAircraft?.altitude ?? 0) > 150
+            let wellPastTime = expected.map { now.timeIntervalSince($0) > 15 * 60 } ?? false
+            input = FlightAlertInput(
+                id: vm.trackID,
+                flightLabel: "\(vm.shortAirline) \(flight.flightNumber)",
+                city: flight.city,
+                isArrival: false,
+                isAirborne: false,
+                hasLanded: false,
+                hasDeparted: boardSaysGone || radarSaysGone || wellPastTime,
+                isCancelled: vm.isCancelled,
+                scheduledTime: scheduled,
+                expectedTime: expected
+            )
+        }
+
+        FlightAlertNotifier.evaluate(
+            input,
+            liveActivityRunning: FlightLiveActivityManager.hasLiveActivity(id: vm.trackID)
+        )
     }
 
     /// Tracked from another device signed in to the same account.
