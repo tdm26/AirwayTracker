@@ -25,8 +25,6 @@
 		3D5A1B0C2F4E4A1B9C0D0007 /* FlightRouteService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D5A1B0C2F4E4A1B9C0D0008 /* FlightRouteService.swift */; };
 		E7700A1B2C3D4E5F60718201 /* EmergencySquawk.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7700A1B2C3D4E5F60718202 /* EmergencySquawk.swift */; };
 		7E0A1C2D3F4B5A6978000001 /* BGRRouteNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E0A1C2D3F4B5A6978000002 /* BGRRouteNetwork.swift */; };
-		3D5A1B0C2F4E4A1B9C0D0005 /* AircraftModelStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D5A1B0C2F4E4A1B9C0D0006 /* AircraftModelStyle.swift */; };
-		3D5A1B0C2F4E4A1B9C0D0007 /* FlightRouteService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D5A1B0C2F4E4A1B9C0D0008 /* FlightRouteService.swift */; };
 		7E0A1C2D3F4B5A6978000003 /* OriginDepartureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E0A1C2D3F4B5A6978000004 /* OriginDepartureService.swift */; };
 		3D5A1B0C2F4E4A1B9C0D0009 /* FlightTrail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D5A1B0C2F4E4A1B9C0D000A /* FlightTrail.swift */; };
 		5A1C0D7E2F8B4C3DA1E9F001 /* AircraftPhotoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0D7E2F8B4C3DA1E9F002 /* AircraftPhotoView.swift */; };
@@ -157,8 +155,6 @@
 		3D5A1B0C2F4E4A1B9C0D0008 /* FlightRouteService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightRouteService.swift; sourceTree = "<group>"; };
 		E7700A1B2C3D4E5F60718202 /* EmergencySquawk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmergencySquawk.swift; sourceTree = "<group>"; };
 		7E0A1C2D3F4B5A6978000002 /* BGRRouteNetwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BGRRouteNetwork.swift; sourceTree = "<group>"; };
-		3D5A1B0C2F4E4A1B9C0D0006 /* AircraftModelStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftModelStyle.swift; sourceTree = "<group>"; };
-		3D5A1B0C2F4E4A1B9C0D0008 /* FlightRouteService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightRouteService.swift; sourceTree = "<group>"; };
 		7E0A1C2D3F4B5A6978000004 /* OriginDepartureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginDepartureService.swift; sourceTree = "<group>"; };
 		3D5A1B0C2F4E4A1B9C0D000A /* FlightTrail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightTrail.swift; sourceTree = "<group>"; };
 		5A1C0D7E2F8B4C3DA1E9F002 /* AircraftPhotoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftPhotoView.swift; sourceTree = "<group>"; };
