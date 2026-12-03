@@ -26,6 +26,20 @@ struct FlightListView: View {
         return calendar
     }()
 
+    // The list is rebuilt on every body evaluation (and every 60s), and these
+    // used to be created per flight per call. Build them once.
+    private static func makeFormatter(_ format: String) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = airportTimeZone
+        formatter.dateFormat = format
+        return formatter
+    }
+    private static let timeFormatter = makeFormatter("h:mma")
+    private static let stableIDFormatter = makeFormatter("yyyy-MM-dd'T'HH:mm")
+    private static let dayFormatter = makeFormatter("yyyy-MM-dd")
+    private static let airportTimeRegex = try? NSRegularExpression(pattern: #"(\d{1,2}:\d{2})\s*([AP])M?"#)
+
     var body: some View {
         ZStack {
             LinearGradient(
@@ -505,12 +519,7 @@ struct FlightListView: View {
             return nil
         }
 
-        let timeFormatter = DateFormatter()
-        timeFormatter.locale = Locale(identifier: "en_US_POSIX")
-        timeFormatter.timeZone = Self.airportTimeZone
-        timeFormatter.dateFormat = "h:mma"
-
-        guard let timeOnly = timeFormatter.date(from: timeString) else {
+        guard let timeOnly = Self.timeFormatter.date(from: timeString) else {
             return nil
         }
 
@@ -525,7 +534,7 @@ struct FlightListView: View {
 
     private func normalizedAirportTimeString(from rawValue: String) -> String? {
         let upper = rawValue.uppercased()
-        guard let regex = try? NSRegularExpression(pattern: #"(\d{1,2}:\d{2})\s*([AP])M?"#) else {
+        guard let regex = Self.airportTimeRegex else {
             return nil
         }
 
@@ -540,10 +549,7 @@ struct FlightListView: View {
     }
 
     private func stableID(for flight: Flight, mode: FlightListMode, scheduledTime: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = Self.airportTimeZone
-        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        let formatter = Self.stableIDFormatter
 
         let city = stableKeyPart(flight.city)
         let flightNumber = stableKeyPart("\(shortAirlineCode(for: flight))\(flight.flightNumber)")
@@ -552,10 +558,7 @@ struct FlightListView: View {
     }
 
     private func trackingID(for flight: Flight) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = Self.airportTimeZone
-        formatter.dateFormat = "yyyy-MM-dd"
+        let formatter = Self.dayFormatter
 
         return "\(shortAirlineCode(for: flight))\(flight.flightNumber)_\(formatter.string(from: flight.date))"
     }
