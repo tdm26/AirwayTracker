@@ -299,7 +299,8 @@ struct FlightRow: View {
         let baseStatusColor = liveArrival.map { self.statusColor(for: $0) } ?? vm.statusColor()
         let ramp = flight.isArrival ? rampSnapshot(now: now, liveArrival: liveArrival) : nil
         let rightPillText = ramp?.headline ?? resolvedRightPillText(now: now, liveArrival: liveArrival)
-        let statusColor = ramp.map { rampColor(for: $0.stage) } ?? baseStatusColor
+        let statusColor = ramp.map { rampColor(for: $0.stage) }
+            ?? (rightPillText == "LANDED" ? Color.green : baseStatusColor)
 
         VStack(spacing: 0) {
 
@@ -406,9 +407,11 @@ struct FlightRow: View {
                         if flight.isArrival {
                             let gateRaw = fetcher.gateForArrival(flight) ?? ""
                             let gate = gateRaw.trimmingCharacters(in: .whitespacesAndNewlines)
-                            let display = (gate.isEmpty || gate == "-") ? "–" : gate
+                            let gateKnown = !(gate.isEmpty || gate == "-")
 
-                            Text("Gate \(display)")
+                            // A landed flight with no known gate showed "Gate –";
+                            // leave the slot empty instead.
+                            Text(gateKnown ? "Gate \(gate)" : (state == .arrived ? "" : "Gate –"))
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                                 .frame(width: 60, alignment: .leading)
@@ -840,8 +843,9 @@ struct FlightRow: View {
         switch state {
         case .notDeparted: return nil
         case .inFlight:    return "\(Int(progress * 100))%"
-        case .arrived:     return "LANDED"
-        case .cancelled:   return "CANCELLED"
+        // The status pill already says LANDED / CANCELLED.
+        case .arrived:     return nil
+        case .cancelled:   return nil
         }
     }
 

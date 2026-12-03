@@ -128,6 +128,12 @@ final class FlightRowViewModel: ObservableObject {
             }
         }
 
+        // A landed arrival read "ON TIME" next to its "LANDED" bar because the
+        // board's last remark was still the on-time one.
+        if flight.isArrival, arrivalState(at: now) == .arrived {
+            return "LANDED"
+        }
+
         let r = flight.remarks.trimmingCharacters(in: .whitespacesAndNewlines)
         return r.isEmpty ? "ON TIME" : r
     }
