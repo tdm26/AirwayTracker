@@ -238,6 +238,9 @@ struct MapairplaneView: View {
     @AppStorage("tracker.selectedAudience") private var selectedAudienceRawValue = AircraftAudience.traveler.rawValue
     /// 3D planes and a tilted map, like a flight simulator's outside view.
     @AppStorage("tracker.map3DEnabled") private var map3DEnabled = true
+    /// Map filters: where the plane is (ground/low/high) and what kind it is.
+    @AppStorage("tracker.mapAltitudeFilter") private var mapAltitudeFilterRawValue = AircraftAltitudeFilter.all.rawValue
+    @AppStorage("tracker.mapKindFilter") private var mapKindFilterRawValue = AircraftKindFilter.all.rawValue
 
     @State private var cameraPosition: MapCameraPosition = .region(RadarAirport.bangor.defaultRegion)
     @State private var searchText = ""
@@ -270,15 +273,26 @@ struct MapairplaneView: View {
         AirlineFilterMode(rawValue: airlineFilterModeRawValue) ?? .operatingCarrierOnly
     }
 
+    private var mapFilters: AircraftMapFilters {
+        AircraftMapFilters(
+            altitude: AircraftAltitudeFilter(rawValue: mapAltitudeFilterRawValue) ?? .all,
+            kind: AircraftKindFilter(rawValue: mapKindFilterRawValue) ?? .all
+        )
+    }
+
     private var selectedAircraft: Aircraft? {
         guard let selectedAircraftID else { return nil }
         return dataFetcher.aircrafts.first { $0.icao24 == selectedAircraftID }
     }
 
     private var filteredAircrafts: [Aircraft] {
-        dataFetcher.aircrafts.filter { aircraft in
+        let filters = mapFilters
+        return dataFetcher.aircrafts.filter { aircraft in
             selectedAirline.matches(aircraft, mode: currentAirlineFilterMode) &&
-            distance(from: aircraft.coordinate, to: selectedAirport.coordinate) <= radarFilterRadiusMeters
+            distance(from: aircraft.coordinate, to: selectedAirport.coordinate) <= radarFilterRadiusMeters &&
+            // The plane you tapped stays on the map even if it climbs or
+            // lands out of the filter while you're following it.
+            (aircraft.icao24 == selectedAircraftID || filters.matches(aircraft, airport: selectedAirport.coordinate))
         }
     }
 
@@ -461,6 +475,14 @@ struct MapairplaneView: View {
             logAirlineFilterAudit()
             guard let selectedAircraft, !selectedAirline.matches(selectedAircraft, mode: currentAirlineFilterMode) else { return }
             selectedAircraftID = nil
+        }
+        .onChange(of: mapAltitudeFilterRawValue) { _, newValue in
+            print("[Preferences] saved mapAltitudeFilter=\(newValue)")
+            deselectAircraftHiddenByMapFilters()
+        }
+        .onChange(of: mapKindFilterRawValue) { _, newValue in
+            print("[Preferences] saved mapKindFilter=\(newValue)")
+            deselectAircraftHiddenByMapFilters()
         }
         .onChange(of: selectedAudience) { _, newValue in
             selectedAudienceRawValue = newValue.rawValue
@@ -715,6 +737,8 @@ struct MapairplaneView: View {
                     TrackerChip(icon: "line.3.horizontal.decrease.circle", text: selectedAirline.rawValue)
                 }
 
+                mapFiltersMenu
+
                 Button {
                     focus(on: selectedAirport, closeZoom: true)
                 } label: {
@@ -774,6 +798,61 @@ struct MapairplaneView: View {
         }
     }
 
+    /// One chip with two short lists: where the planes are, and what kind.
+    /// Picking the checked option again does nothing; "Show all planes"
+    /// clears both.
+    private var mapFiltersMenu: some View {
+        let filters = mapFilters
+        return Menu {
+            Section("Where") {
+                ForEach(AircraftAltitudeFilter.allCases) { option in
+                    Button {
+                        mapAltitudeFilterRawValue = option.rawValue
+                    } label: {
+                        Label(option.title, systemImage: option == filters.altitude ? "checkmark" : option.systemImage)
+                    }
+                }
+            }
+
+            Section("Type of plane") {
+                ForEach(AircraftKindFilter.allCases) { option in
+                    Button {
+                        mapKindFilterRawValue = option.rawValue
+                    } label: {
+                        Label(option.title, systemImage: option == filters.kind ? "checkmark" : option.systemImage)
+                    }
+                }
+            }
+
+            if !filters.isDefault {
+                Section {
+                    Button(role: .destructive) {
+                        mapAltitudeFilterRawValue = AircraftAltitudeFilter.all.rawValue
+                        mapKindFilterRawValue = AircraftKindFilter.all.rawValue
+                    } label: {
+                        Label("Show all planes", systemImage: "arrow.counterclockwise")
+                    }
+                }
+            }
+        } label: {
+            TrackerChip(
+                icon: "slider.horizontal.3",
+                text: filters.chipText
+            )
+            .overlay(
+                Capsule()
+                    .stroke(Color.blue.opacity(filters.isDefault ? 0 : 0.7), lineWidth: 1.5)
+            )
+        }
+        .accessibilityLabel(filters.isDefault ? "Map filters. Showing all planes" : "Map filters. Showing \(filters.chipText)")
+    }
+
+    private func deselectAircraftHiddenByMapFilters() {
+        guard let selectedAircraft,
+              !mapFilters.matches(selectedAircraft, airport: selectedAirport.coordinate) else { return }
+        selectedAircraftID = nil
+    }
+
     private var trackerHealthColor: Color {
         if dataFetcher.lastSource == "Unavailable" {
             return .red
@@ -817,6 +896,24 @@ struct MapairplaneView: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
+
+            // Remind people a filter is hiding planes, with a one-tap way out,
+            // so an empty-looking map never feels broken.
+            if !mapFilters.isDefault {
+                HStack(spacing: 6) {
+                    Image(systemName: "slider.horizontal.3")
+                    Text("Showing only: \(mapFilters.chipText)")
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Button("Show all") {
+                        mapAltitudeFilterRawValue = AircraftAltitudeFilter.all.rawValue
+                        mapKindFilterRawValue = AircraftKindFilter.all.rawValue
+                    }
+                    .font(.caption2.weight(.semibold))
+                }
+                .font(.caption2)
+                .foregroundStyle(.blue)
+            }
 
             if let error = dataFetcher.lastError, !error.isEmpty {
                 Text(error)
