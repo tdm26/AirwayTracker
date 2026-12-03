@@ -38,6 +38,11 @@ enum FlightLiveActivityManager {
         }
         lastSent = nil
         lastAlertedStage = ramp?.stage
+        if let other = FlightAlertNotifier.alertsOnlyFlightID, other != id {
+            TrackedFlightsStore.shared.untrack(id: other)
+        }
+        FlightAlertNotifier.alertsOnlyFlightID = nil
+        FlightAlertNotifier.forget(id: id)
 
         Task {
             // Single-flight tracking: end any existing activities (and drop them
@@ -206,6 +211,11 @@ enum FlightLiveActivityManager {
 
     @MainActor
     static func stop() {
+        if let id = FlightAlertNotifier.alertsOnlyFlightID {
+            TrackedFlightsStore.shared.untrack(id: id)
+            FlightAlertNotifier.alertsOnlyFlightID = nil
+            NotificationCenter.default.post(name: .liveActivityStateChanged, object: nil)
+        }
         guard #available(iOS 16.1, *) else { return }
         lastSent = nil
         lastAlertedStage = nil
@@ -217,9 +227,36 @@ enum FlightLiveActivityManager {
         }
     }
 
+    /// True when this flight is tracked: with a Live Activity, or with
+    /// notifications only because Live Activities are off.
     static func isTracking(id: String) -> Bool {
+        if UserDefaults.standard.string(forKey: alertsOnlyKey) == id { return true }
+        return hasLiveActivity(id: id)
+    }
+
+    /// True only when a Live Activity is on screen for this flight.
+    static func hasLiveActivity(id: String) -> Bool {
         guard #available(iOS 16.1, *) else { return false }
         return Activity<FlightAttributes>.activities.contains { $0.attributes.id == id }
+    }
+
+    /// Same key as FlightAlertNotifier.alertsOnlyFlightID (read here without
+    /// hopping to the main actor).
+    private static let alertsOnlyKey = "flightAlerts.alertsOnlyFlight"
+
+    /// Track with notifications only (no Live Activity). Replaces whatever was
+    /// tracked before, like `start` does.
+    @MainActor
+    static func startAlertsOnly(id: String) {
+        if #available(iOS 16.1, *) {
+            for act in Activity<FlightAttributes>.activities where act.attributes.id != id {
+                TrackedFlightsStore.shared.untrack(id: act.attributes.id)
+            }
+        }
+        stop()
+        FlightAlertNotifier.forget(id: id)
+        FlightAlertNotifier.alertsOnlyFlightID = id
+        NotificationCenter.default.post(name: .liveActivityStateChanged, object: nil)
     }
 
     private static func clamp(_ v: Double) -> Double { min(max(v, 0), 1) }
