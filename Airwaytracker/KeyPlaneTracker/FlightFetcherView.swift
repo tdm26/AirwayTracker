@@ -182,11 +182,7 @@ final class FlightFetcher: ObservableObject {
     }
 
     private func arrivalGateKey(for flight: Flight) -> String {
-        let df = DateFormatter()
-        df.dateFormat = "yyyy-MM-dd"
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.timeZone = Self.airportTimeZone
-        return "\(flightStatsCarrierCode(for: flight))\(flight.flightNumber)_\(df.string(from: flight.date))"
+        "\(flightStatsCarrierCode(for: flight))\(flight.flightNumber)_\(Self.localDayFormatter.string(from: flight.date))"
     }
 
     func cacheArrivalGateFromFlightStats(for flight: Flight, gate: String?) {
@@ -299,8 +295,15 @@ final class FlightFetcher: ObservableObject {
         var result: [Flight] = []
         var lastSeenTime: Date? = nil
 
-        for (_, flight) in flights.enumerated() {
-            guard let time = formatter.date(from: flight.time.uppercased()) else { continue }
+        for flight in flights {
+            // Keep departures whose time can't be parsed (e.g. "TBD") instead of
+            // silently dropping them; arrivals already did this.
+            guard let time = formatter.date(from: flight.time.uppercased()) else {
+                var updated = flight
+                updated.date = currentDate
+                result.append(updated)
+                continue
+            }
 
             var rolledOver = false
             // If time goes backwards → new day
@@ -419,15 +422,27 @@ final class FlightFetcher: ObservableObject {
     // MARK: - TIME HELPERS
     // ======================================================
 
-    private func parseTimeOfDay(_ t: String) -> Date? {
-        let cleaned = t.trimmingCharacters(in: .whitespaces).uppercased()
-
+    /// Shared formatter: this runs inside sort comparators on every refresh, and
+    /// building a new DateFormatter per call made sorting the board slow.
+    private static let timeOfDayFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = Self.airportTimeZone
+        f.timeZone = airportTimeZone
         f.dateFormat = "h:mma"
+        return f
+    }()
 
-        return f.date(from: cleaned)
+    fileprivate static let localDayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = airportTimeZone
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private func parseTimeOfDay(_ t: String) -> Date? {
+        let cleaned = t.trimmingCharacters(in: .whitespaces).uppercased()
+        return Self.timeOfDayFormatter.date(from: cleaned)
     }
 
     private func shouldAdvanceToNextDay(previous: Date, current: Date, calendar: Calendar) -> Bool {
@@ -650,11 +665,13 @@ final class FlightFetcher: ObservableObject {
     }
 
 
+    private static let fontColumnRegex = try! NSRegularExpression(
+        pattern: "<FONT[^>]*>(.*?)</FONT>",
+        options: [.caseInsensitive, .dotMatchesLineSeparators]
+    )
+
     private func extractFontColumns(from row: String) -> [String] {
-        let regex = try! NSRegularExpression(
-            pattern: "<FONT[^>]*>(.*?)</FONT>",
-            options: [.caseInsensitive, .dotMatchesLineSeparators]
-        )
+        let regex = Self.fontColumnRegex
 
         let matches = regex.matches(in: row, range: NSRange(row.startIndex..., in: row))
 
@@ -676,14 +693,27 @@ private extension FlightFetcher {
             return
         }
 
+        // uniqueKeysWithValues traps on a duplicate key, which would crash at launch
+        // if the stored cache ever contained one. Keep the last entry instead.
         dailyScheduleCaches = Dictionary(
-            uniqueKeysWithValues: persisted.map {
+            persisted.map {
                 (cacheKey(airportCode: $0.airportCode, mode: $0.mode, airportLocalDate: $0.airportLocalDate), $0.cache)
-            }
+            },
+            uniquingKeysWith: { _, latest in latest }
         )
+        pruneOldScheduleCaches()
+    }
+
+    /// Only today's board is ever shown, but every day's cache was kept in
+    /// UserDefaults forever. Keep yesterday and today, drop the rest.
+    func pruneOldScheduleCaches(now: Date = Date()) {
+        guard let yesterday = Self.airportCalendar.date(byAdding: .day, value: -1, to: now) else { return }
+        let keep: Set<String> = [airportLocalDateString(for: yesterday), airportLocalDateString(for: now)]
+        dailyScheduleCaches = dailyScheduleCaches.filter { keep.contains($0.value.airportLocalDate) }
     }
 
     func persistScheduleCaches() {
+        pruneOldScheduleCaches()
         let persisted = dailyScheduleCaches.values.map(PersistedScheduleCache.init)
 
         guard let data = try? JSONEncoder().encode(persisted) else {
@@ -807,11 +837,7 @@ private extension FlightFetcher {
     }
 
     func airportLocalDateString(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = Self.airportTimeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        Self.localDayFormatter.string(from: date)
     }
 
     func cacheKey(
