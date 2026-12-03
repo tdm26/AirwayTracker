@@ -98,6 +98,31 @@ private struct WidgetProgressBar: View {
     }
 }
 
+/// Live Activities are rendered as snapshots: a TimelineView does not keep
+/// re-rendering on the Lock Screen, so a bar computed from `now` freezes until
+/// the app pushes an update (which stops once the app is in the background).
+/// When we know the flight window, let the system animate the bar instead.
+private struct LiveProgressBar: View {
+    let state: FlightAttributes.ContentState
+
+    var body: some View {
+        if !isTerminalStatus(state.status),
+           let start = state.startTime,
+           let end = state.endTime,
+           end > start {
+            ProgressView(timerInterval: start...end, countsDown: false) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+            .progressViewStyle(.linear)
+            .tint(.cyan)
+        } else {
+            WidgetProgressBar(progress: isTerminalStatus(state.status) ? 1.0 : state.progress)
+        }
+    }
+}
+
 struct FlightLiveActivityExtensionLiveActivity: Widget {
 
     var body: some WidgetConfiguration {
@@ -106,13 +131,6 @@ struct FlightLiveActivityExtensionLiveActivity: Widget {
             // ✅ 1-second refresh so countdown looks smooth and never "sticks"
             TimelineView(.periodic(from: Date(), by: 1)) { timeline in
                 let now = timeline.date
-
-                let p = timeProgress(now: now, start: context.state.startTime, end: context.state.endTime)
-
-                let displayProgress: Double = {
-                    if isTerminalStatus(context.state.status) { return 1.0 }
-                    return p ?? context.state.progress
-                }()
 
                 // ✅ Always show a real ticking countdown when eta exists and is in the future
                 let showTimerLine: Bool = {
@@ -171,9 +189,13 @@ struct FlightLiveActivityExtensionLiveActivity: Widget {
                         }
                     }
 
-                    WidgetProgressBar(progress: displayProgress)
+                    LiveProgressBar(state: context.state)
                 }
                 .padding()
+                // The background tint is a fixed near-white, so pin the content to the
+                // light palette; otherwise .primary/.secondary text turns white in Dark Mode
+                // and disappears.
+                .environment(\.colorScheme, .light)
                 .activityBackgroundTint(Color.white.opacity(0.92))
                 .activitySystemActionForegroundColor(.primary)
             }
@@ -211,12 +233,6 @@ struct FlightLiveActivityExtensionLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     TimelineView(.periodic(from: Date(), by: 1)) { timeline in
                         let now = timeline.date
-                        let p = timeProgress(now: now, start: context.state.startTime, end: context.state.endTime)
-
-                        let displayProgress: Double = {
-                            if isTerminalStatus(context.state.status) { return 1.0 }
-                            return p ?? context.state.progress
-                        }()
 
                         let showTimerLine: Bool = {
                             guard !isTerminalStatus(context.state.status) else { return false }
@@ -255,7 +271,7 @@ struct FlightLiveActivityExtensionLiveActivity: Widget {
                                 }
                             }
 
-                            WidgetProgressBar(progress: displayProgress)
+                            LiveProgressBar(state: context.state)
                         }
                     }
                 }
@@ -263,9 +279,20 @@ struct FlightLiveActivityExtensionLiveActivity: Widget {
             } compactLeading: {
                 Text("✈️")
             } compactTrailing: {
-                Text("\(Int(context.state.progress * 100))%")
-                    .font(.caption2)
-                    .monospacedDigit()
+                // Show a live countdown when we have an ETA; a static percentage
+                // never moved once the app was in the background.
+                if !isTerminalStatus(context.state.status),
+                   let eta = context.state.eta,
+                   eta > Date() {
+                    Text(timerInterval: Date()...eta, countsDown: true)
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .frame(maxWidth: 52)
+                } else {
+                    Text(isTerminalStatus(context.state.status) ? "Done" : "\(Int(context.state.progress * 100))%")
+                        .font(.caption2)
+                        .monospacedDigit()
+                }
             } minimal: {
                 Text("✈️")
             }
