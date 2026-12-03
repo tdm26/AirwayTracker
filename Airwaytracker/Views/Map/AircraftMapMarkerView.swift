@@ -15,6 +15,8 @@ struct AircraftMapMarkerView: View {
     let mapPitchDegrees: Double
     let isSelected: Bool
     let prefers3D: Bool
+    /// "PHL → BGR" for the selected plane, when the route is known.
+    var routeText: String? = nil
 
     var body: some View {
         let side = Self.planeSide(for: aircraft, isSelected: isSelected, prefers3D: prefers3D)
@@ -125,6 +127,10 @@ struct AircraftMapMarkerView: View {
         HStack(spacing: 5) {
             Text(callsignText)
                 .font(.caption2.weight(.bold))
+            if let routeText {
+                Text(routeText)
+                    .font(.caption2.weight(.semibold))
+            }
             Text(phase.title)
                 .font(.caption2.weight(.semibold))
                 .padding(.horizontal, 5)
@@ -170,7 +176,7 @@ struct AircraftMapMarkerView: View {
     /// is flat or the plane is on the ground, more the higher it flies.
     private static func liftHeight(for aircraft: Aircraft, phase: AircraftMapPhase, mapPitchDegrees: Double, prefers3D: Bool) -> CGFloat {
         guard prefers3D, phase.isAirborne else { return 0 }
-        let altitudeFraction: Double = min(max((aircraft.altitude ?? 0) / 35_000, 0), 1)
+        let altitudeFraction: Double = min(max((aircraft.altitudeFeet ?? 0) / 35_000, 0), 1)
         let tilt: Double = sin(min(75, max(0, mapPitchDegrees)) * .pi / 180)
         // Round so small camera moves don't relayout every marker.
         let lift: Double = ((6 + 26 * altitudeFraction) * tilt / 2).rounded() * 2

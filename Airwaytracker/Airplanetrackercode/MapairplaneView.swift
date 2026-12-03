@@ -222,6 +222,7 @@ private enum AirlineFilter: String, CaseIterable, Identifiable {
 struct MapairplaneView: View {
     @StateObject private var dataFetcher = AircraftDataFetcher()
     @StateObject private var airportSearch = AirportSearchService()
+    @ObservedObject private var routeService = FlightRouteService.shared
 
     @AppStorage("showTrails") private var showTrails = true
     @AppStorage("mapStyle") private var mapStyle = "Standard"
@@ -294,6 +295,26 @@ struct MapairplaneView: View {
         }
 
         return trail
+    }
+
+    /// Altitude-colored pieces of the selected plane's flown path.
+    private var selectedTrailSegments: [FlightTrailSegment] {
+        guard let selectedAircraft, let selectedAircraftID else { return [] }
+        return FlightTrail.segments(
+            coordinates: dataFetcher.trails[selectedAircraftID] ?? [],
+            altitudesMeters: dataFetcher.trailAltitudes[selectedAircraftID] ?? [],
+            currentPosition: selectedAircraft.coordinate,
+            currentAltitudeMeters: selectedAircraft.altitude
+        )
+    }
+
+    /// Origin and destination of the selected plane, when known and the
+    /// plane is actually between them.
+    private var selectedRoute: FlightRoute? {
+        guard let aircraft = selectedAircraft,
+              let route = routeService.route(for: aircraft.callsign),
+              route.isPlausible(for: aircraft.coordinate) else { return nil }
+        return route
     }
 
     private var searchAircraftMatches: [Aircraft] {
@@ -379,7 +400,15 @@ struct MapairplaneView: View {
                 }
 
                 Spacer()
+
+                if showTrails, selectedAircraft != nil {
+                    FlightTrailLegend()
+                        .padding(.bottom, 28)
+                }
             }
+        }
+        .task(id: selectedAircraft?.callsign) {
+            await routeService.load(callsign: selectedAircraft?.callsign)
         }
         .navigationTitle("Aircraft Tracker")
         .navigationBarTitleDisplayMode(.inline)
@@ -457,12 +486,49 @@ struct MapairplaneView: View {
 
     private var mapLayer: some View {
         Map(position: $cameraPosition) {
+            if showTrails, let route = selectedRoute, let aircraft = selectedAircraft {
+                // Where it came from: origin airport to where we first saw it.
+                MapPolyline(
+                    coordinates: [route.origin.coordinate, selectedTrail.first ?? aircraft.coordinate],
+                    contourStyle: .geodesic
+                )
+                .stroke(
+                    Color.gray.opacity(0.75),
+                    style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 6])
+                )
+
+                // Where it's going: straight on to the destination airport.
+                MapPolyline(
+                    coordinates: [aircraft.coordinate, route.destination.coordinate],
+                    contourStyle: .geodesic
+                )
+                .stroke(
+                    Color.black.opacity(0.6),
+                    style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [8, 6])
+                )
+
+                ForEach(routeAirportsToPin(route)) { pin in
+                    Annotation(pin.airport.name, coordinate: pin.airport.coordinate) {
+                        routeAirportPin(pin)
+                    }
+                }
+            }
+
             if showTrails, selectedTrail.count > 1 {
-                MapPolyline(coordinates: selectedTrail)
+                // Smoke: a soft white band under the flown path.
+                MapPolyline(coordinates: selectedTrail + (selectedAircraft.map { [$0.coordinate] } ?? []))
                     .stroke(
-                        .blue.opacity(0.85),
-                        style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)
+                        Color.white.opacity(0.55),
+                        style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round)
                     )
+
+                ForEach(selectedTrailSegments) { segment in
+                    MapPolyline(coordinates: segment.coordinates)
+                        .stroke(
+                            segment.color,
+                            style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)
+                        )
+                }
             }
 
             if showTrails, let predictor = selectedPredictorCoordinates(), predictor.count == 2 {
@@ -473,7 +539,7 @@ struct MapairplaneView: View {
                     )
             }
 
-            if showTrails, let guide = selectedGuideCoordinates(), guide.count == 2 {
+            if showTrails, selectedRoute == nil, let guide = selectedGuideCoordinates(), guide.count == 2 {
                 MapPolyline(coordinates: guide)
                     .stroke(
                         .orange.opacity(0.9),
@@ -798,12 +864,47 @@ struct MapairplaneView: View {
                 mapHeadingDegrees: mapCameraHeadingDegrees,
                 mapPitchDegrees: mapCameraPitchDegrees,
                 isSelected: isSelected,
-                prefers3D: shouldUse3DMarker(for: aircraft)
+                prefers3D: shouldUse3DMarker(for: aircraft),
+                routeText: isSelected ? selectedRoute?.label : nil
             )
         }
         .buttonStyle(.plain)
         // Higher planes draw over lower ones, the way they'd overlap in 3D.
         .zIndex(isSelected ? 100_000 : (aircraft.altitude ?? 0) / 10)
+    }
+
+    private struct RouteAirportPin: Identifiable {
+        let airport: FlightRouteAirport
+        let isOrigin: Bool
+        var id: String { "\(isOrigin ? "from" : "to")-\(airport.code)" }
+    }
+
+    /// Origin and destination pins, skipping the airport already pinned.
+    private func routeAirportsToPin(_ route: FlightRoute) -> [RouteAirportPin] {
+        let pinnedCodes = Set(visibleAirports.map { $0.displayCode.uppercased() })
+        return [
+            RouteAirportPin(airport: route.origin, isOrigin: true),
+            RouteAirportPin(airport: route.destination, isOrigin: false)
+        ]
+        .filter { !pinnedCodes.contains($0.airport.code.uppercased()) }
+    }
+
+    private func routeAirportPin(_ pin: RouteAirportPin) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: pin.isOrigin ? "airplane.departure" : "airplane.arrival")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(pin.isOrigin ? Color.gray : Color.black.opacity(0.75), in: Circle())
+
+            Text(pin.airport.code)
+                .font(.caption2.weight(.bold))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(.regularMaterial, in: Capsule())
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(pin.isOrigin ? "From" : "To") \(pin.airport.name)")
     }
 
     private func shouldUse3DMarker(for aircraft: Aircraft) -> Bool {

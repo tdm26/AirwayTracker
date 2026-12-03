@@ -112,7 +112,7 @@ enum AircraftMapPhase: String, CaseIterable, Hashable {
 
         // Feeds report "ground" as a missing altitude; some send 0.
         let isOnGround: Bool
-        if let altitude = aircraft.altitude {
+        if let altitude = aircraft.altitudeFeet {
             isOnGround = altitude < 50 || (altitude < 400 && speed < 40)
         } else {
             isOnGround = speed < 200
@@ -127,7 +127,7 @@ enum AircraftMapPhase: String, CaseIterable, Hashable {
             return .onRunway
         }
 
-        let altitude = aircraft.altitude ?? 0
+        let altitude = aircraft.altitudeFeet ?? 0
 
         if verticalRate > 300 {
             return (altitude < 3_000 && distanceNM < 8) ? .takeoff : .climbing
@@ -154,9 +154,14 @@ enum AircraftMapPhase: String, CaseIterable, Hashable {
 }
 
 extension Aircraft {
+    /// `altitude` is stored in meters; the phase rules and labels use feet.
+    var altitudeFeet: Double? {
+        altitude.map { $0 / 0.3048 }
+    }
+
     /// "FL350" at flight levels, "4,500 ft" below, nil on the ground.
     var altitudeLabel: String? {
-        guard let altitude, altitude >= 50 else { return nil }
+        guard let altitude = altitudeFeet, altitude >= 50 else { return nil }
         if altitude >= 18_000 {
             return "FL\(Int((altitude / 100).rounded()))"
         }

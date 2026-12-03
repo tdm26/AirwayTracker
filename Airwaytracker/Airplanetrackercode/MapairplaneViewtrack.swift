@@ -700,6 +700,9 @@ final class AircraftDataFetcher: ObservableObject {
 
     @Published var aircrafts: [Aircraft] = []
     @Published var trails: [String: [CLLocationCoordinate2D]] = [:]
+    /// Altitude (meters) at each point of `trails`, same order and count,
+    /// so the map can color the flown path by altitude.
+    @Published var trailAltitudes: [String: [Double?]] = [:]
     @Published var lastSource: String = "Unavailable"
     @Published var lastError: String?
     @Published var lastRefresh: Date?
@@ -1032,38 +1035,50 @@ final class AircraftDataFetcher: ObservableObject {
     private func updateTrails(with aircraft: [Aircraft]) {
         let activeIDs = Set(aircraft.map(\.icao24))
         trails = trails.filter { activeIDs.contains($0.key) }
+        trailAltitudes = trailAltitudes.filter { activeIDs.contains($0.key) }
 
         for plane in aircraft {
             var trail = trails[plane.icao24] ?? []
+            var altitudes = trailAltitudes[plane.icao24] ?? []
+            if altitudes.count != trail.count {
+                altitudes = Array(repeating: nil, count: trail.count)
+            }
 
             if trail.isEmpty,
                let lastPosition = plane.lastPosition,
-               (plane.lastPositionAge ?? 0) <= 120 {
-                append(lastPosition, to: &trail, minimumDistance: 0)
+               (plane.lastPositionAge ?? 0) <= 120,
+               append(lastPosition, to: &trail, minimumDistance: 0) {
+                altitudes.append(plane.altitude)
             }
 
             let distanceToQueryCenter = distanceMeters(from: plane.coordinate, to: center)
             let minimumTrailSpacing = trailMinimumSpacingMeters(distanceToQueryCenter: distanceToQueryCenter)
-            append(plane.coordinate, to: &trail, minimumDistance: minimumTrailSpacing)
+            if append(plane.coordinate, to: &trail, minimumDistance: minimumTrailSpacing) {
+                altitudes.append(plane.altitude)
+            }
 
             let pointLimit = trailPointLimit(distanceToQueryCenter: distanceToQueryCenter)
             if trail.count > pointLimit {
                 trail.removeFirst(trail.count - pointLimit)
+                altitudes.removeFirst(max(0, altitudes.count - pointLimit))
             }
 
             trails[plane.icao24] = trail
+            trailAltitudes[plane.icao24] = altitudes
             logTrailIfNeeded(plane, pointCount: trail.count, distanceToQueryCenter: distanceToQueryCenter)
         }
     }
 
+    @discardableResult
     private func append(_ coordinate: CLLocationCoordinate2D,
                         to trail: inout [CLLocationCoordinate2D],
-                        minimumDistance: CLLocationDistance) {
+                        minimumDistance: CLLocationDistance) -> Bool {
         if let last = trail.last,
            distanceMeters(from: last, to: coordinate) < minimumDistance {
-            return
+            return false
         }
         trail.append(coordinate)
+        return true
     }
 
     private func trailMinimumSpacingMeters(distanceToQueryCenter: CLLocationDistance) -> CLLocationDistance {
