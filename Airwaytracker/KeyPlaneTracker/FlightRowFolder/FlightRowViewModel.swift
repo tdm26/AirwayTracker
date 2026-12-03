@@ -255,10 +255,24 @@ final class FlightRowViewModel: ObservableObject {
     // ------------------------------------------------------------
     // MARK: Departure Engine (your current logic)
     // ------------------------------------------------------------
-    func departureTimeWindow() -> (start: Date, end: Date)? {
+    /// Departure time to count down to: the board's new time when the flight is
+    /// delayed (remarks like "11:45P"), otherwise the scheduled time. Previously a
+    /// delayed flight flipped to "Departed" as soon as its original time passed.
+    func expectedDepartureDate() -> Date? {
         guard let sched = dateWithTime(flight.time, on: flight.date) else { return nil }
-        let start = sched.addingTimeInterval(-45 * 60)
-        let end = sched
+        guard let revised = dateWithTime(flight.remarks, on: flight.date) else { return sched }
+
+        // Handle a delay that crosses midnight (sched 11:30P, remarks 12:15A).
+        var adjusted = revised
+        if sched.timeIntervalSince(adjusted) > 12 * 3600 {
+            adjusted = adjusted.addingTimeInterval(24 * 3600)
+        }
+        return adjusted > sched ? adjusted : sched
+    }
+
+    func departureTimeWindow() -> (start: Date, end: Date)? {
+        guard let end = expectedDepartureDate() else { return nil }
+        let start = end.addingTimeInterval(-45 * 60)
         return (start, end)
     }
 
@@ -281,7 +295,7 @@ final class FlightRowViewModel: ObservableObject {
     }
 
     private func departsInText(at now: Date) -> String {
-        guard let sched = dateWithTime(flight.time, on: flight.date) else { return "Scheduled" }
+        guard let sched = expectedDepartureDate() else { return "Scheduled" }
         if now >= sched { return "Departed" }
         let mins = Int(sched.timeIntervalSince(now) / 60)
         return "Departs in \(max(mins, 0))m"
