@@ -29,7 +29,9 @@ struct AddFlashcardView: View {
                 .textFieldStyle(RoundedBorderTextFieldStyle())
                 .padding(.horizontal)
 
-            TextField("Enter answer", text: $answer)
+            // Answers are often a sentence or two, so let the field grow.
+            TextField("Enter answer", text: $answer, axis: .vertical)
+                .lineLimit(2...6)
                 .textFieldStyle(RoundedBorderTextFieldStyle())
                 .padding(.horizontal)
 
@@ -37,34 +39,37 @@ struct AddFlashcardView: View {
                 Text("Save")
                     .frame(maxWidth: .infinity)
                     .padding()
-                    .background((question.isEmpty || answer.isEmpty || isSaving) ? Color.gray : Color.blue)
+                    .background(canSave ? Color.blue : Color.gray)
                     .foregroundColor(.white)
                     .cornerRadius(10)
                     .padding(.horizontal)
             }
-            .disabled(question.isEmpty || answer.isEmpty || isSaving)
+            .disabled(!canSave)
 
             Spacer()
-            // 🧪 Temporary button for uploading training flashcards
-                       if !flashcardsUploaded {
-                           Button("Upload Training Flashcards") {
-                               uploadTrainingFlashcards()
-                               flashcardsUploaded = true
-                           }
-                           .padding()
-                           .background(Color.orange)
-                           .foregroundColor(.white)
-                           .cornerRadius(12)
-                           .padding(.bottom)
-                       }
-            // 🔁 Reset Button (for development or re-uploading)
-                       Button("Reset Upload Flag") {
-                           flashcardsUploaded = false
-                       }
-                       .padding()
-                       .background(Color.red)
-                       .foregroundColor(.white)
-                       .cornerRadius(12)
+
+            if !flashcardsUploaded {
+                Button("Add Training Flashcards") {
+                    // Only mark as done if the upload could actually start (user signed in).
+                    flashcardsUploaded = uploadTrainingFlashcards()
+                }
+                .padding()
+                .background(Color.orange)
+                .foregroundColor(.white)
+                .cornerRadius(12)
+                .padding(.bottom)
+            }
+
+            #if DEBUG
+            // Developer-only: was visible to every user as a big red button.
+            Button("Reset Upload Flag") {
+                flashcardsUploaded = false
+            }
+            .padding()
+            .background(Color.red)
+            .foregroundColor(.white)
+            .cornerRadius(12)
+            #endif
         }
         
         .padding()
@@ -80,8 +85,16 @@ struct AddFlashcardView: View {
         )
     }
 
+    private var trimmedQuestion: String { question.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmedAnswer: String { answer.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Whitespace-only questions/answers used to be accepted and saved as blank cards.
+    private var canSave: Bool {
+        !trimmedQuestion.isEmpty && !trimmedAnswer.isEmpty && !isSaving
+    }
+
     private func saveFlashcard() {
-        guard !isSaving else { return }
+        guard canSave else { return }
         isSaving = true
         loadingMessage = "Adding Flashcard to Deck..."
 
@@ -93,7 +106,7 @@ struct AddFlashcardView: View {
         }
 
         let db = Firestore.firestore()
-        let data = ["question": question, "answer": answer]
+        let data = ["question": trimmedQuestion, "answer": trimmedAnswer]
 
         db.collection("users")
             .document(user.uid)
