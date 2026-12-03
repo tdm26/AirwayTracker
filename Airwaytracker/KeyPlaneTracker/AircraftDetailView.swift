@@ -118,21 +118,28 @@ struct AircraftDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             header
 
-            Text(operatorLabel)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(operatorLabel)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
 
-            Text(aircraftSummaryLabel.isEmpty ? aircraftName : aircraftSummaryLabel)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                    Text(aircraftSummaryLabel.isEmpty ? aircraftName : aircraftSummaryLabel)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
 
-            Text(routeStatus)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.blue)
-                .lineLimit(2)
+                    Text(routeStatus)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.blue)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                AircraftPhotoView(icao24: aircraft.icao24)
+            }
 
             compactMetrics
 
@@ -172,6 +179,12 @@ struct AircraftDetailView: View {
         .onChange(of: aircraft.icao24) { _, _ in
             isExpanded = false
             logCardMode("compact")
+        }
+        .task(id: aircraft.icao24) {
+            await AircraftPhotoService.shared.load(
+                icao24: aircraft.icao24,
+                registration: aircraft.registration
+            )
         }
     }
 
