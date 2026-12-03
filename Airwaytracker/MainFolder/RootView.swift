@@ -10,6 +10,9 @@ import FirebaseAuth
 struct RootView: View {
     @State private var isLoggedIn = false
     @State private var authListenerHandle: AuthStateDidChangeListenerHandle?
+    // The Settings "Dark Mode" switch wasn't applied anywhere. On = always dark,
+    // off = follow the system setting.
+    @AppStorage("darkMode") private var darkMode = false
 
     var body: some View {
         Group {
@@ -38,6 +41,15 @@ struct RootView: View {
                         print("✅ Auth listener triggered. Email verified: \(user.isEmailVerified)")
                     }
                 }
+            }
+        }
+        .preferredColorScheme(darkMode ? .dark : nil)
+        // Start/stop syncing tracked flights with the signed-in account.
+        .onChange(of: isLoggedIn) {
+            if isLoggedIn {
+                TrackedFlightsStore.shared.start()
+            } else {
+                TrackedFlightsStore.shared.stop()
             }
         }
         .onDisappear {

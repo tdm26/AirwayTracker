@@ -315,6 +315,29 @@ final class FlightRowViewModel: ObservableObject {
     }
 
     // ------------------------------------------------------------
+    // MARK: Live Matching Window
+    // ------------------------------------------------------------
+    /// Whether live ADS-B data could belong to this row right now. Flight numbers
+    /// repeat every day, so without this check tomorrow's AA5891 row would pick up
+    /// tonight's AA5891 aircraft and show it as "Landed".
+    func isWithinLiveTrackingWindow(now: Date) -> Bool {
+        if flight.isArrival {
+            guard let target = arrivalTargetDate() else { return true }
+            let duration = routeDuration() ?? 3 * 3600
+            // From shortly before it should leave the origin until a bit after it lands.
+            let opens = target.addingTimeInterval(-(duration + 2 * 3600))
+            let closes = target.addingTimeInterval(2 * 3600)
+            return now >= opens && now <= closes
+        } else {
+            guard let departure = expectedDepartureDate() else { return true }
+            // From when the inbound aircraft is on the ground here until it's well gone.
+            let opens = departure.addingTimeInterval(-3 * 3600)
+            let closes = departure.addingTimeInterval(2 * 3600)
+            return now >= opens && now <= closes
+        }
+    }
+
+    // ------------------------------------------------------------
     // MARK: Origin Code
     // ------------------------------------------------------------
     private var originAirport: RampAirportProfile? {

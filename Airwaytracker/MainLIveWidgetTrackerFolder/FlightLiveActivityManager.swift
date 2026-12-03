@@ -35,10 +35,15 @@ enum FlightLiveActivityManager {
             print("⚠️ Live Activities are turned off for this app in Settings.")
             return false
         }
+        lastSent = nil
 
         Task {
-            // Single-flight tracking: end any existing activities
+            // Single-flight tracking: end any existing activities (and drop them
+            // from the synced list, so other devices don't show them as tracked).
             for act in Activity<FlightAttributes>.activities {
+                if act.attributes.id != id {
+                    TrackedFlightsStore.shared.untrack(id: act.attributes.id)
+                }
                 await act.end(nil, dismissalPolicy: .immediate)
             }
 
@@ -90,9 +95,24 @@ enum FlightLiveActivityManager {
         return true
     }
 
+    /// Last state sent, so we don't flood ActivityKit now that the live position
+    /// refreshes every second.
+    @MainActor private static var lastSent: (status: String, progress: Double, eta: Date?, at: Date)?
+
     @MainActor
     static func update(status: String, progress: Double, eta: Date? = nil, startTime: Date? = nil, endTime: Date? = nil) {
         guard #available(iOS 16.1, *) else { return }
+
+        let now = Date()
+        if let last = lastSent,
+           last.status == status,
+           abs(last.progress - progress) < 0.01,
+           abs((last.eta ?? .distantPast).timeIntervalSince(eta ?? .distantPast)) < 60,
+           now.timeIntervalSince(last.at) < 30 {
+            return
+        }
+        lastSent = (status, progress, eta, now)
+
         Task {
             guard let activity = Activity<FlightAttributes>.activities.first else { return }
 
@@ -111,6 +131,7 @@ enum FlightLiveActivityManager {
     @MainActor
     static func stop() {
         guard #available(iOS 16.1, *) else { return }
+        lastSent = nil
         Task {
             for act in Activity<FlightAttributes>.activities {
                 await act.end(nil, dismissalPolicy: .immediate)

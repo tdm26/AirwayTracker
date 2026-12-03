@@ -235,7 +235,10 @@ struct FlightRow: View {
     // MARK: Data / UI State
     // ------------------------------------------------------------
     @StateObject private var aircraftFetcher = AircraftFetcher()
-    @StateObject private var aircraftData = AircraftDataFetcher()
+    // One shared radar feed for all cards (see AircraftDataFetcher.shared).
+    @ObservedObject private var aircraftData = AircraftDataFetcher.shared
+    // Flights tracked on this account's other devices (Firestore sync).
+    @ObservedObject private var trackedStore = TrackedFlightsStore.shared
     @StateObject private var liveArrivalSmoothing = LiveArrivalSmoothingState()
 
     @State private var liveAircraftType: String?
@@ -344,10 +347,12 @@ struct FlightRow: View {
                                         )
                                     } label: {
                                         HStack(spacing: 4) {
-                                            Image(systemName: isTracking ? "dot.radiowaves.left.and.right" : "location.fill")
+                                            Image(systemName: isTracking
+                                                  ? "dot.radiowaves.left.and.right"
+                                                  : (trackedElsewhere ? "icloud.fill" : "location.fill"))
                                                 .font(.caption2)
 
-                                            Text(isTracking ? "Tracking" : "Track")
+                                            Text(isTracking ? "Tracking" : (trackedElsewhere ? "On other device" : "Track"))
                                                 .font(.caption2.bold())
                                         }
                                         .padding(.horizontal, 6)
@@ -483,6 +488,9 @@ struct FlightRow: View {
                     }()
 
                     infoRow("Gate", gateDetail)
+                    if let aircraft = matchedAircraft {
+                        infoRow("Live data", liveDataDescription(for: aircraft))
+                    }
                     infoRow("Operator", flight.airline)
                     infoRow("Route", flight.city)
                 }
@@ -538,6 +546,13 @@ struct FlightRow: View {
                     startTime: terminal ? nil : window?.start,
                     endTime: terminal ? nil : window?.end
                 )
+                trackedStore.updateLive(
+                    id: vm.trackID,
+                    status: txt,
+                    progress: progressToSend,
+                    eta: terminal ? nil : window?.end,
+                    aircraft: matchedAircraft
+                )
             } else {
                 let currentState = vm.state(now: now)
                 let txt = vm.stateTextForDeparture(state: currentState, now: now)
@@ -553,6 +568,13 @@ struct FlightRow: View {
                     eta: terminal ? nil : window?.end,
                     startTime: terminal ? nil : window?.start,
                     endTime: terminal ? nil : window?.end
+                )
+                trackedStore.updateLive(
+                    id: vm.trackID,
+                    status: txt,
+                    progress: progressToSend,
+                    eta: terminal ? nil : window?.end,
+                    aircraft: matchedAircraft
                 )
             }
         }
@@ -570,6 +592,7 @@ struct FlightRow: View {
         .onAppear {
             isTracking = FlightLiveActivityManager.isTracking(id: vm.trackID)
 
+            aircraftData.beginUpdates()
             resolveAircraftMatch()
 
             aircraftFetcher.fetchAircraftTypeAndArrivalGate(
@@ -585,13 +608,21 @@ struct FlightRow: View {
             }
         }
 
+        .onDisappear {
+            aircraftData.endUpdates()
+        }
+
         .onChange(of: isExpanded) {
             if isExpanded {
                 resolveAircraftMatch()
             }
         }
-        .onChange(of: aircraftData.aircrafts) {
-            resolveAircraftMatch()
+        // `aircrafts` compares by aircraft id only, so onChange(of:) never fired when
+        // a plane moved and the card kept showing its first position. React to
+        // every publish instead, using the new value (onReceive fires before the
+        // property is updated).
+        .onReceive(aircraftData.$aircrafts) { latest in
+            resolveAircraftMatch(using: latest)
         }
         .onChange(of: tailNumber) {
             resolveAircraftMatch()
@@ -639,6 +670,16 @@ struct FlightRow: View {
             Spacer()
             Text(value).multilineTextAlignment(.trailing)
         }
+    }
+
+    /// Which radar feeds back up the position shown, e.g.
+    /// "Airplanes.live + adsb.lol ✓" when two feeds agree.
+    private func liveDataDescription(for aircraft: Aircraft) -> String {
+        let sources = aircraft.confirmingSources.isEmpty ? [aircraft.source] : aircraft.confirmingSources
+        let joined = sources.joined(separator: " + ")
+        let age = Int(max(0, Date().timeIntervalSince(aircraft.positionTimestamp ?? aircraft.lastSeen)))
+        let ageText = age < 60 ? "\(age)s ago" : "\(age / 60)m ago"
+        return aircraft.isCrossChecked ? "\(joined) ✓ · \(ageText)" : "\(joined) · \(ageText)"
     }
 
     private func resolvedRightPillText(
@@ -742,12 +783,21 @@ struct FlightRow: View {
         }
     }
 
-    private func resolveAircraftMatch() {
+    private func resolveAircraftMatch(using latest: [Aircraft]? = nil) {
+        // Don't attach a live aircraft to a row for another day's flight.
+        guard vm.isWithinLiveTrackingWindow(now: Date()) else {
+            if matchedAircraft != nil {
+                matchedAircraft = nil
+                pinnedICAO24 = nil
+            }
+            return
+        }
+
         let expectedCallsigns = normalizedCallsign(for: flight)
         let normalizedTail = normalizedRegistration(displayTailNumber)
         let expectedType = fallbackAircraftType
 
-        let candidates = aircraftData.aircrafts
+        let candidates = (latest ?? aircraftData.aircrafts)
             .map {
                 matchCandidate(
                     for: $0,
@@ -801,6 +851,7 @@ struct FlightRow: View {
 
         if FlightLiveActivityManager.isTracking(id: vm.trackID) {
             FlightLiveActivityManager.stop()
+            trackedStore.untrack(id: vm.trackID)
             isTracking = false
             return
         }
@@ -844,7 +895,41 @@ struct FlightRow: View {
         isTracking = started
         if !started {
             showLiveActivitiesDisabledAlert = true
+            return
         }
+
+        // Sync to the account so other devices and followers see it.
+        let position = matchedAircraft.map { $0.realCoordinate ?? $0.coordinate }
+        trackedStore.track(TrackedFlightRecord(
+            id: vm.trackID,
+            ownerUid: "",
+            ownerName: "",
+            airlineCode: vm.shortAirline,
+            flightNumber: flight.flightNumber,
+            city: flight.city,
+            originCode: flight.isArrival ? origin : "BGR",
+            destinationCode: flight.isArrival ? "BGR" : origin,
+            isArrival: flight.isArrival,
+            scheduledTime: flight.time,
+            flightDate: flight.date,
+            status: stateText,
+            progress: progressToSend,
+            eta: terminal ? nil : window?.end,
+            gate: gateDetailForThisFlight(),
+            aircraftType: displayAircraftType,
+            tailNumber: displayTailNumber,
+            latitude: position?.latitude,
+            longitude: position?.longitude,
+            altitudeFeet: matchedAircraft?.altitude.map { $0 * 3.28084 },
+            speedKnots: matchedAircraft?.speedKnots,
+            liveSources: matchedAircraft?.confirmingSources ?? [],
+            deviceName: UIDevice.current.name
+        ))
+    }
+
+    /// Tracked from another device signed in to the same account.
+    private var trackedElsewhere: Bool {
+        !isTracking && trackedStore.isTrackedOnAnyDevice(id: vm.trackID)
     }
 
     private func gateDetailForThisFlight() -> String? {

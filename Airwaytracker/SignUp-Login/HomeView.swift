@@ -63,35 +63,29 @@ struct ScrollOffsetPreferenceKey: PreferenceKey {
 struct HomeView: View {
     @Binding var isLoggedIn: Bool
 
+    @Environment(\.scenePhase) private var scenePhase
+
     @State private var displayName: String = ""
     @StateObject private var flightFetcher = FlightFetcher()
-
-    @State private var isLoadingMETAR = false
-    @State private var temperature: String?
-    @State private var feelsLike: String?
-    @State private var skyCondition: String?
-    @State private var wind: String?
-    @State private var visibility: String?
-    @State private var pressure: String?
+    @ObservedObject private var weather = WeatherService.shared
+    @ObservedObject private var trackedStore = TrackedFlightsStore.shared
 
     @State private var showPlane = true
     @State private var planeRefreshID = UUID()
 
+    private let quickColumns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
+    ]
+
     var body: some View {
         NavigationView {
             ZStack {
-
-                // Background
-                LinearGradient(
-                    gradient: Gradient(colors: [.black, .blue.opacity(0.7)]),
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .ignoresSafeArea()
+                AppBackground()
 
                 ScrollView(.vertical, showsIndicators: false) {
 
-                    // ✅ Best place to track scrolling: very top of scroll content
+                    // Track scrolling at the very top of the scroll content
                     GeometryReader { geo in
                         Color.clear
                             .preference(
@@ -101,7 +95,7 @@ struct HomeView: View {
                     }
                     .frame(height: 0)
 
-                    VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
 
                         // ✈️ Plane header (only shows near top)
                         if showPlane {
@@ -113,103 +107,78 @@ struct HomeView: View {
                                 .transition(.opacity)
                         }
 
-                        // Greeting
-                        VStack(alignment: .leading, spacing: 1) {
-                            Divider()
-                                .frame(width: 215)
-                                .background(Color.white.opacity(0.8))
-                                .padding(.horizontal)
-
-                            Text("Hello, \(displayName)")
-                                .font(.title)
-                                .fontWeight(.bold)
-                                .foregroundColor(.white)
-                                .padding(.horizontal)
-                        }
-
-                       
-                        
+                        greeting
 
                         // Quick Access
-                        Text("Quick Access")
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .padding(.horizontal)
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader("Quick Access", systemImage: "square.grid.2x2.fill")
 
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 16) {
-
+                            LazyVGrid(columns: quickColumns, spacing: 12) {
                                 NavigationLink(destination: MapairplaneView()) {
                                     FeatureCardView(
                                         title: "Track Aircraft",
                                         subtitle: "Live radar map",
-                                        icon: "map",
-                                        color: .blue
+                                        icon: "map.fill",
+                                        color: AppTheme.accent
+                                    )
+                                }
+
+                                NavigationLink(destination: SharedFlightsView()) {
+                                    FeatureCardView(
+                                        title: "Shared Flights",
+                                        subtitle: sharedFlightsSubtitle,
+                                        icon: "person.2.wave.2.fill",
+                                        color: Color(red: 0.62, green: 0.48, blue: 1.0)
                                     )
                                 }
 
                                 NavigationLink(destination: BagTagView()) {
                                     FeatureCardView(
                                         title: "Bag Tag",
-                                        subtitle: "Scan & View",
+                                        subtitle: "Scan & view",
                                         icon: "barcode.viewfinder",
-                                        color: .green
+                                        color: AppTheme.positive
                                     )
                                 }
 
                                 NavigationLink(destination: FlashcardsView()) {
                                     FeatureCardView(
-                                        title: "Flash Card",
-                                        subtitle: "Quiz & Test",
-                                        icon: "book.closed",
-                                        color: .red
+                                        title: "Flash Cards",
+                                        subtitle: "Quiz & test",
+                                        icon: "book.closed.fill",
+                                        color: AppTheme.danger
                                     )
                                 }
                             }
-                            .padding(.vertical, 8)
-                            .padding(.horizontal)
+                            .buttonStyle(.plain)
                         }
 
-                        // Recent Airports
-                        Text("Recent Airports")
-                            .foregroundColor(.white)
-                            .font(.headline)
-                            .padding(.horizontal)
+                        // Airports
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader("Airports", systemImage: "building.columns.fill")
 
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 16) {
-                                NavigationLink(destination: FlightListView()) {
-                                    AirportCardView(
-                                        code: "BGR",
-                                        city: "Bangor Today",
-                                        arrivals: flightFetcher.todayAAArrivals.count,
-                                        departures: flightFetcher.todayAADepartures.count
-                                    )
-                                }
-                                .buttonStyle(.plain)
+                            NavigationLink(destination: FlightListView()) {
+                                AirportCardView(
+                                    code: "BGR",
+                                    city: "Bangor · Today",
+                                    arrivals: flightFetcher.todayAAArrivals.count,
+                                    departures: flightFetcher.todayAADepartures.count
+                                )
                             }
-                            .padding(.vertical, 8)
-                            .padding(.horizontal)
+                            .buttonStyle(.plain)
                         }
 
                         // Weather Panel
-                        WeatherPView(
-                            isLoading: $isLoadingMETAR,
-                            temperature: temperature,
-                            feelsLike: feelsLike,
-                            skyCondition: skyCondition,
-                            wind: wind,
-                            visibility: visibility,
-                            pressure: pressure
-                        )
+                        WeatherPView(service: weather)
 
                         Spacer(minLength: 20)
                     }
+                    .padding(.horizontal, AppTheme.screenPadding)
                     .padding(.top, 20)
                     .onAppear {
                         loadUserName()
-                        fetchMETARForBGR()
                         flightFetcher.fetchBGR()
+                        trackedStore.start()
 
                         // 🔁 recreate airplane animation when returning to Home
                         planeRefreshID = UUID()
@@ -222,25 +191,63 @@ struct HomeView: View {
                         showPlane = value > -20
                     }
                 }
+                .refreshable {
+                    await weather.refresh(force: true)
+                    await MainActor.run { flightFetcher.fetchBGR() }
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     NavigationLink(destination: ProfileView(isLoggedIn: $isLoggedIn)) {
                         Image(systemName: "person.crop.circle")
-                            .font(.title)
-                            .foregroundColor(.white)
+                            .font(.title2)
+                            .foregroundStyle(.white)
                     }
+                    .accessibilityLabel("Profile")
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
+            // Keep weather live while Home is on screen.
+            .onAppear { weather.startAutoRefresh() }
+            .onDisappear { weather.stopAutoRefresh() }
+            .onChange(of: scenePhase) {
+                if scenePhase == .active {
+                    Task { await weather.refresh() }
+                }
+            }
         }
         .navigationViewStyle(.stack)
+    }
+
+    private var greeting: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(AppTheme.secondaryText)
+
+            Text("Hello, \(displayName)")
+                .font(.largeTitle.weight(.bold))
+                .foregroundStyle(AppTheme.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .padding(.top, 8)
+    }
+
+    private var sharedFlightsSubtitle: String {
+        let mine = trackedStore.myFlights.count
+        let friends = trackedStore.friendsFlights.count
+        if mine == 0 && friends == 0 { return "Sync & share" }
+        var parts: [String] = []
+        if mine > 0 { parts.append("\(mine) yours") }
+        if friends > 0 { parts.append("\(friends) friends'") }
+        return parts.joined(separator: " · ")
     }
 
     // MARK: - User Information
     func loadUserName() {
         if let user = Auth.auth().currentUser {
-            if let name = user.displayName {
+            if let name = user.displayName, !name.isEmpty {
                 displayName = name
             } else if let email = user.email {
                 displayName = String(email.split(separator: "@").first ?? "")
@@ -248,61 +255,6 @@ struct HomeView: View {
                 displayName = "Traveler"
             }
         }
-    }
-
-    // MARK: - METAR Fetch
-    func fetchMETARForBGR() {
-        isLoadingMETAR = true
-        let url = URL(string: "https://aviationweather.gov/api/data/metar?ids=KBGR&format=json")!
-
-        URLSession.shared.dataTask(with: url) { data, _, error in
-            DispatchQueue.main.async {
-                isLoadingMETAR = false
-                guard let data = data, error == nil else {
-                    print("METAR fetch failed:", error?.localizedDescription ?? "Unknown error")
-                    return
-                }
-
-                do {
-                    if let decoded = try JSONSerialization.jsonObject(with: data, options: []) as? [[String: Any]],
-                       let metar = decoded.first {
-
-                        if let tempC = metar["temp"] as? Double {
-                            temperature = String(format: "%.1f°F", tempC * 9/5 + 32)
-                        }
-
-                        if let wx = metar["wxString"] as? String {
-                            skyCondition = wx
-                        } else if let cloudArray = metar["clouds"] as? [[String: Any]],
-                                  let firstLayer = cloudArray.first,
-                                  let cover = firstLayer["cover"] as? String,
-                                  let base = firstLayer["base"] as? Int {
-                            skyCondition = "\(cover) clouds @ \(base) ft"
-                        } else {
-                            skyCondition = "Clear"
-                        }
-
-                        if let wdir = metar["wdir"] as? Int,
-                           let wspd = metar["wspd"] as? Int {
-                            wind = "\(wdir)° at \(wspd) kt"
-                        }
-
-                        if let vis = metar["visib"] as? String {
-                            visibility = vis
-                        }
-
-                        if let altim = metar["altim"] as? Double {
-                            pressure = String(format: "%.2f hPa", altim)
-                        }
-
-                    } else {
-                        print("METAR decoding failed")
-                    }
-                } catch {
-                    print("Decoding error:", error)
-                }
-            }
-        }.resume()
     }
 }
 
@@ -315,27 +267,27 @@ struct FeatureCardView: View {
     var color: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                Circle()
-                    .fill(color.opacity(0.3))
-                    .frame(width: 40, height: 40)
-                Image(systemName: icon)
-                    .font(.title2)
-                    .foregroundColor(.black)
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: icon)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(color)
+                .frame(width: 40, height: 40)
+                .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.primaryText)
+                    .lineLimit(1)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.secondaryText)
+                    .lineLimit(1)
             }
-            Text(title)
-                .font(.headline)
-                .foregroundColor(.black)
-            Text(subtitle)
-                .font(.caption)
-                .foregroundColor(.black.opacity(0.7))
         }
-        .padding()
-        .frame(width: 150, height: 110)
-        .background(Color.white.opacity(0.1).background(.ultraThinMaterial))
-        .cornerRadius(16)
-        .shadow(color: color.opacity(0.4), radius: 10, x: 0, y: 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(padding: 14)
+        .contentShape(Rectangle())
     }
 }
 

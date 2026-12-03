@@ -26,8 +26,23 @@ final class AircraftFetcher: ObservableObject {
         return calendar
     }()
 
-    /// Cache keyed by "AA5416-2025-12-11" → (type, tail, arrivalGate)
-    @Published var cache: [String: (type: String?, tail: String?, arrivalGate: String?)] = [:]
+    typealias LookupResult = (type: String?, tail: String?, arrivalGate: String?)
+
+    /// Cache keyed by "AA5416-2025-12-11" → (type, tail, arrivalGate).
+    /// Shared by every flight card (each card has its own fetcher), so scrolling the
+    /// list or reopening it doesn't scrape FlightStats again for the same flight.
+    /// Only touched on the main thread.
+    private static var sharedCache: [String: (result: LookupResult, fetchedAt: Date)] = [:]
+    /// Callers waiting on a lookup that's already running, so two cards for the
+    /// same flight make one request.
+    private static var pending: [String: [(String?, String?, String?) -> Void]] = [:]
+    /// Tail numbers and gates change during the day (aircraft swaps), so refresh
+    /// a cached entry after this long.
+    private static let cacheLifetime: TimeInterval = 20 * 60
+
+    var cache: [String: LookupResult] {
+        Self.sharedCache.mapValues(\.result)
+    }
 
     // MARK: - Public API
 
@@ -50,10 +65,24 @@ final class AircraftFetcher: ObservableObject {
 
         let cacheKey = "\(airline)\(flight)-\(year)-\(month)-\(day)"
 
-        // 1) Cache hit
-        if let cached = cache[cacheKey] {
-            completion(cached.type, cached.tail, cached.arrivalGate)
+        // 1) Cache hit (fresh enough)
+        if let cached = Self.sharedCache[cacheKey],
+           Date().timeIntervalSince(cached.fetchedAt) < Self.cacheLifetime {
+            completion(cached.result.type, cached.result.tail, cached.result.arrivalGate)
             return
+        }
+
+        // 1b) Same lookup already running: wait for it instead of firing another.
+        if Self.pending[cacheKey] != nil {
+            Self.pending[cacheKey]?.append(completion)
+            return
+        }
+        Self.pending[cacheKey] = [completion]
+
+        // Hand the result to everyone waiting on this key.
+        let finish: (String?, String?, String?) -> Void = { type, tail, gate in
+            let waiters = Self.pending.removeValue(forKey: cacheKey) ?? []
+            for waiter in waiters { waiter(type, tail, gate) }
         }
 
         // 2) Try date-specific URL first (prevents parsing the wrong day's instance of the flight)
@@ -61,7 +90,14 @@ final class AircraftFetcher: ObservableObject {
 
         fetchFirstWorkingHTML(from: urls) { [weak self] html in
             guard let self = self, let html = html else {
-                DispatchQueue.main.async { completion(nil, nil, nil) }
+                DispatchQueue.main.async {
+                    // Keep serving an older cached answer rather than nothing.
+                    if let stale = Self.sharedCache[cacheKey]?.result {
+                        finish(stale.type, stale.tail, stale.arrivalGate)
+                    } else {
+                        finish(nil, nil, nil)
+                    }
+                }
                 return
             }
 
@@ -72,9 +108,9 @@ final class AircraftFetcher: ObservableObject {
 
             DispatchQueue.main.async {
                 if normalizedType != nil || tail != nil || arrivalGate != nil {
-                    self.cache[cacheKey] = (normalizedType, tail, arrivalGate)
+                    Self.sharedCache[cacheKey] = ((normalizedType, tail, arrivalGate), Date())
                 }
-                completion(normalizedType, tail, arrivalGate)
+                finish(normalizedType, tail, arrivalGate)
             }
         }
     }

@@ -87,6 +87,11 @@
 		AA069894BAF9419B8E1DCF7F /* AircraftMapMarkerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 839CA4B725E041EBA0ABC1D2 /* AircraftMapMarkerView.swift */; };
 		C8C506DDF6694F7988F690B9 /* AircraftMotionSmoother.swift in Sources */ = {isa = PBXBuildFile; fileRef = 757EF2C5244F455E9DAB2D6C /* AircraftMotionSmoother.swift */; };
 		F5B68A554A184FCBB983F23B /* AircraftRealityViewRepresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 298682260AEA422784C6E642 /* AircraftRealityViewRepresentable.swift */; };
+		D21CFCD266F0B4007F15EE71 /* TrackedFlightRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E45EF51909569999CD91E6A /* TrackedFlightRecord.swift */; };
+		6BED34EFCD47B9776386A9B4 /* TrackedFlightsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1137D0E0499671EED19A4F /* TrackedFlightsStore.swift */; };
+		470350706E7878B04CDF9871 /* SharedFlightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6DBE10911BA4F1CC827BB9 /* SharedFlightsView.swift */; };
+		2981EB830BB0FD5D5FD31280 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F878C369E62AC4EDBBDC435 /* AppTheme.swift */; };
+		B94175A34914A9F9297F0932 /* WeatherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 533D5D9FF1D1CAC6218C217C /* WeatherService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -175,6 +180,11 @@
 		9214CE117DB34FB19A1ECD11 /* Aircraft3DMarkerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Aircraft3DMarkerView.swift; sourceTree = "<group>"; };
 		C35C60D5348A4184A9DE8015 /* AircraftRenderAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftRenderAsset.swift; sourceTree = "<group>"; };
 		F602FEC49568473AA04AAA08 /* Models */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Models; path = Airwaytracker/Resources/Models; sourceTree = SOURCE_ROOT; };
+		4E45EF51909569999CD91E6A /* TrackedFlightRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackedFlightRecord.swift; sourceTree = "<group>"; };
+		8A1137D0E0499671EED19A4F /* TrackedFlightsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackedFlightsStore.swift; sourceTree = "<group>"; };
+		AA6DBE10911BA4F1CC827BB9 /* SharedFlightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedFlightsView.swift; sourceTree = "<group>"; };
+		2F878C369E62AC4EDBBDC435 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
+		533D5D9FF1D1CAC6218C217C /* WeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -388,6 +398,9 @@
 			children = (
 				D7F8E0A388394E658F54E42A /* Models */,
 				87B098F479D442F49BC1C494 /* Services */,
+				A51313EB588F4C1199F05318 /* Sync */,
+				1CC235DE0176E4326ABC8746 /* Theme */,
+				C73AA782416B6D513478417F /* Weather */,
 				F75F1E0DF98A46408B1FE1FB /* Views */,
 				5E0444980E1441DB8E4A8E5F /* Resources */,
 				8CB3AB6E2F2B0A4400C16CEC /* MainLIveWidgetTrackerFolder */,
@@ -451,6 +464,32 @@
 				0B39E703362840F195359116 /* Map */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		A51313EB588F4C1199F05318 /* Sync */ = {
+			isa = PBXGroup;
+			children = (
+				4E45EF51909569999CD91E6A /* TrackedFlightRecord.swift */,
+				8A1137D0E0499671EED19A4F /* TrackedFlightsStore.swift */,
+				AA6DBE10911BA4F1CC827BB9 /* SharedFlightsView.swift */,
+			);
+			path = Sync;
+			sourceTree = "<group>";
+		};
+		1CC235DE0176E4326ABC8746 /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				2F878C369E62AC4EDBBDC435 /* AppTheme.swift */,
+			);
+			path = Theme;
+			sourceTree = "<group>";
+		};
+		C73AA782416B6D513478417F /* Weather */ = {
+			isa = PBXGroup;
+			children = (
+				533D5D9FF1D1CAC6218C217C /* WeatherService.swift */,
+			);
+			path = Weather;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -560,6 +599,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D21CFCD266F0B4007F15EE71 /* TrackedFlightRecord.swift in Sources */,
+				6BED34EFCD47B9776386A9B4 /* TrackedFlightsStore.swift in Sources */,
+				470350706E7878B04CDF9871 /* SharedFlightsView.swift in Sources */,
+				2981EB830BB0FD5D5FD31280 /* AppTheme.swift in Sources */,
+				B94175A34914A9F9297F0932 /* WeatherService.swift in Sources */,
 				A3157130710047058C0A5BBE /* AircraftRenderAsset.swift in Sources */,
 				80B5A2450964457BB5D1D869 /* AircraftModelCache.swift in Sources */,
 				C8C506DDF6694F7988F690B9 /* AircraftMotionSmoother.swift in Sources */,

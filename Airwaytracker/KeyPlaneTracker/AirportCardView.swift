@@ -14,45 +14,47 @@ struct AirportCardView: View {
     let departures: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(code)
+                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .foregroundStyle(AppTheme.primaryText)
 
-            Text(code)
-                .font(.title)
-                .fontWeight(.bold)
-
-            Text(city)
-                .font(.caption)
-                .foregroundColor(.secondary)
-
-            Divider()
-
-            HStack(spacing: 16) {
-
-                HStack(spacing: 4) {
-                    Text("Arrivals")
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundColor(.green)
-
-                    Text("\(arrivals)")
-                        .font(.caption)
-                }
-
-                HStack(spacing: 4) {
-                    Text("Departures")
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundColor(.blue)
-
-                    Text("\(departures)")
-                        .font(.caption)
-                }
+                Text(city)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.secondaryText)
             }
 
+            Spacer()
+
+            HStack(spacing: 18) {
+                counter(value: arrivals, label: "Arrivals", icon: "airplane.arrival", color: AppTheme.positive)
+                counter(value: departures, label: "Departures", icon: "airplane.departure", color: AppTheme.accent)
+            }
+
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(AppTheme.tertiaryText)
         }
-        .padding()
-        .frame(width: 180, height: 110)
-        .background(.ultraThinMaterial)
-        .cornerRadius(16)
+        .glassCard()
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(code), \(arrivals) arrivals, \(departures) departures")
+        .accessibilityHint("Opens the flight board")
+    }
+
+    private func counter(value: Int, label: String, icon: String, color: Color) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(color)
+            Text("\(value)")
+                .font(.title3.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(AppTheme.primaryText)
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(AppTheme.secondaryText)
+        }
     }
 }

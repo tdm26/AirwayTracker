@@ -61,6 +61,14 @@ struct Aircraft: Identifiable, Equatable {
     var headingSource: HeadingSource = .unavailable
     var headingConfidence: HeadingConfidence = .unavailable
     var movementBearingDegrees: Double?
+    /// When the position was actually measured (fetch time minus the feed's
+    /// reported position age). Used to prefer the freshest report across feeds.
+    var positionTimestamp: Date? = nil
+    /// Feeds whose position for this aircraft agreed with the one shown.
+    /// Two or more means the position was cross-checked.
+    var confirmingSources: [String] = []
+
+    var isCrossChecked: Bool { confirmingSources.count >= 2 }
 
     var trackerHeadingDegrees: Double? {
         AircraftHeadingResolver.validHeading(trueHeading)
@@ -76,6 +84,9 @@ struct Aircraft: Identifiable, Equatable {
         lhs.icao24 == rhs.icao24
     }
 }
+
+// Plain value type; safe to hand between the feed tasks and the main actor.
+extension Aircraft: @unchecked Sendable {}
 
 enum AircraftHeadingResolver {
     static func resolve(
@@ -361,7 +372,7 @@ enum AircraftProviderKind: String {
     case openSky = "OpenSky"
 }
 
-protocol AircraftProvider {
+protocol AircraftProvider: Sendable {
     var kind: AircraftProviderKind { get }
     func fetch(center: CLLocationCoordinate2D,
                radiusNM: Double) async throws -> [Aircraft]
@@ -505,6 +516,9 @@ private extension KeyedDecodingContainer {
     }
 }
 
+/// Older positions than this are discarded by every feed.
+private let maxUsablePositionAge: TimeInterval = 300
+
 private func makeAircraft(from sourceAircraft: ADSBXAircraft,
                           provider: AircraftProviderKind,
                           seenAt: Date) -> Aircraft? {
@@ -529,7 +543,13 @@ private func makeAircraft(from sourceAircraft: ADSBXAircraft,
 
     let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)
 
-    return Aircraft(
+    // Positions older than 5 minutes are not "live" any more; drop them instead
+    // of drawing the aircraft somewhere it left long ago. (Younger-but-old
+    // positions are still flagged as stale by the flight card.)
+    let positionAge = max(0, sourceAircraft.seen_pos ?? 0)
+    if positionAge > maxUsablePositionAge { return nil }
+
+    var aircraft = Aircraft(
         icao24: hex,
         callsign: normalizedCallsign(sourceAircraft.flight),
         registration: normalizedRegistration(sourceAircraft.r),
@@ -553,6 +573,9 @@ private func makeAircraft(from sourceAircraft: ADSBXAircraft,
         lastPositionAge: sourceAircraft.lastPosition?.seenPos ?? sourceAircraft.seen_pos,
         headingChangeDegreesPerSecond: nil
     )
+    aircraft.positionTimestamp = seenAt.addingTimeInterval(-positionAge)
+    aircraft.confirmingSources = [provider.rawValue]
+    return aircraft
 }
 
 struct AirplanesLiveProvider: AircraftProvider {
@@ -627,7 +650,17 @@ struct OpenSkyProvider: AircraftProvider {
 
             let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)
 
-            return Aircraft(
+            // state[3] is when the position was measured (Unix seconds).
+            let positionTime = (state[3] as? Double).map { Date(timeIntervalSince1970: $0) }
+            let positionAge = positionTime.map { max(0, seenAt.timeIntervalSince($0)) }
+            if let positionAge, positionAge > maxUsablePositionAge { return nil }
+
+            // state[13] is geometric altitude, state[7] barometric (both meters).
+            let altitudeMeters = (state.count > 13 ? state[13] as? Double : nil) ?? (state[7] as? Double)
+            // state[11] is vertical rate in m/s.
+            let verticalRateFPM = (state.count > 11 ? state[11] as? Double : nil).map { $0 * 196.850394 }
+
+            var aircraft = Aircraft(
                 icao24: icao.lowercased(),
                 callsign: normalizedCallsign(state[1] as? String),
                 registration: nil,
@@ -636,27 +669,35 @@ struct OpenSkyProvider: AircraftProvider {
                 operatorName: nil,
                 coordinate: coordinate,
                 realCoordinate: coordinate,
-                altitude: state[7] as? Double,
+                altitude: altitudeMeters,
                 heading: state[10] as? Double,
                 trueHeading: nil,
                 navHeading: nil,
                 speedKnots: (state[9] as? Double).map(metersPerSecondToKnots),
-                verticalRateFPM: nil,
+                verticalRateFPM: verticalRateFPM,
                 distanceNauticalMiles: nil,
                 category: nil,
                 emergency: nil,
                 source: kind.rawValue,
                 lastSeen: seenAt,
                 lastPosition: nil,
-                lastPositionAge: nil,
+                lastPositionAge: positionAge,
                 headingChangeDegreesPerSecond: nil
             )
+            aircraft.positionTimestamp = positionTime ?? seenAt
+            aircraft.confirmingSources = [kind.rawValue]
+            return aircraft
         }
     }
 }
 
 @MainActor
 final class AircraftDataFetcher: ObservableObject {
+    /// One radar feed around Bangor shared by every flight card. Each card used to
+    /// create its own fetcher, so a list of 20 flights fired 60 requests every 10 s,
+    /// which got the free feeds to rate-limit us and made live matches drop out.
+    static let shared = AircraftDataFetcher(pausesWithoutConsumers: true)
+
     @Published var aircrafts: [Aircraft] = []
     @Published var trails: [String: [CLLocationCoordinate2D]] = [:]
     @Published var lastSource: String = "Unavailable"
@@ -690,12 +731,18 @@ final class AircraftDataFetcher: ObservableObject {
     private var center: CLLocationCoordinate2D
     private var radiusNM: Double
 
+    /// The shared feed stops polling when no flight card is on screen.
+    private let pausesWithoutConsumers: Bool
+    private var consumerCount = 0
+
     init(center: CLLocationCoordinate2D = .bgr,
          radiusNM: Double = 140,
-         refreshInterval: TimeInterval = 10) {
+         refreshInterval: TimeInterval = 10,
+         pausesWithoutConsumers: Bool = false) {
         self.center = center
         self.radiusNM = radiusNM
         self.refreshInterval = refreshInterval
+        self.pausesWithoutConsumers = pausesWithoutConsumers
 
         Task { @MainActor in
             self.fetchNow()
@@ -704,7 +751,7 @@ final class AircraftDataFetcher: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: refreshInterval, repeats: true) { [weak self] _ in
             guard let self else { return }
             Task { @MainActor in
-                self.fetchNow()
+                self.refreshIfIdle()
             }
         }
 
@@ -737,26 +784,97 @@ final class AircraftDataFetcher: ObservableObject {
         return true
     }
 
+    /// Starts a fresh fetch, cancelling one in flight (used when the map moves).
     func fetchNow() {
         task?.cancel()
-        task = Task { await fetchWithFallback() }
+        isFetching = true
+        fetchGeneration += 1
+        let generation = fetchGeneration
+        task = Task { [weak self] in
+            await self?.fetchWithFallback()
+            // A cancelled older fetch must not clear the flag of the one that replaced it.
+            if self?.fetchGeneration == generation {
+                self?.isFetching = false
+            }
+        }
     }
+
+    private var fetchGeneration = 0
+
+    /// Timer tick: only start a fetch when the previous one has finished. Cancelling
+    /// on every tick meant a slow feed (8 s timeout + retry) never got to finish.
+    private func refreshIfIdle() {
+        guard !isFetching else { return }
+        if pausesWithoutConsumers && consumerCount == 0 { return }
+        fetchNow()
+    }
+
+    /// Call from `onAppear` of a view that shows live positions.
+    func beginUpdates() {
+        consumerCount += 1
+        let isStale = lastRefresh.map { Date().timeIntervalSince($0) > refreshInterval } ?? true
+        if consumerCount == 1, isStale, !isFetching {
+            fetchNow()
+        }
+    }
+
+    /// Call from `onDisappear` of the same view.
+    func endUpdates() {
+        consumerCount = max(0, consumerCount - 1)
+    }
+
+    private var isFetching = false
 
     private func fetchWithFallback() async {
         let refreshStart = Date()
-        var merged: [String: Aircraft] = [:]
         var successes: [String] = []
         var failures: [String] = []
+        var batches: [[Aircraft]] = []
 
-        for provider in providers {
-            do {
-                let planes = try await fetch(provider: provider)
-                successes.append("\(provider.kind.rawValue) \(planes.count)")
-                merge(planes, into: &merged)
-            } catch {
-                failures.append("\(provider.kind.rawValue): \(error.localizedDescription)")
+        // Ask every feed at the same time instead of one after another.
+        let queryCenter = center
+        let queryRadius = radiusNM
+        let retries = retryCount
+        let providers = self.providers
+        let results = await withTaskGroup(of: (AircraftProviderKind, Result<[Aircraft], Error>).self) { group in
+            for provider in providers {
+                group.addTask {
+                    do {
+                        let planes = try await AircraftDataFetcher.fetch(
+                            provider: provider,
+                            center: queryCenter,
+                            radiusNM: queryRadius,
+                            retryCount: retries
+                        )
+                        return (provider.kind, .success(planes))
+                    } catch {
+                        return (provider.kind, .failure(error))
+                    }
+                }
+            }
+
+            var collected: [(AircraftProviderKind, Result<[Aircraft], Error>)] = []
+            for await result in group {
+                collected.append(result)
+            }
+            return collected
+        }
+
+        if Task.isCancelled { return }
+
+        for (kind, result) in results.sorted(by: {
+            providerPriority[$0.0.rawValue, default: Int.max] < providerPriority[$1.0.rawValue, default: Int.max]
+        }) {
+            switch result {
+            case .success(let planes):
+                successes.append("\(kind.rawValue) \(planes.count)")
+                batches.append(planes)
+            case .failure(let error):
+                failures.append("\(kind.rawValue): \(error.localizedDescription)")
             }
         }
+
+        let merged = crossCheckedMerge(batches)
 
         if merged.isEmpty {
             pruneStaleAircraft(reference: refreshStart)
@@ -803,7 +921,12 @@ final class AircraftDataFetcher: ObservableObject {
         log("refresh complete; active aircraft=\(aircrafts.count); sources=\(lastSource)")
     }
 
-    private func fetch(provider: AircraftProvider) async throws -> [Aircraft] {
+    nonisolated private static func fetch(
+        provider: AircraftProvider,
+        center: CLLocationCoordinate2D,
+        radiusNM: Double,
+        retryCount: Int
+    ) async throws -> [Aircraft] {
         var lastFailure: Error?
 
         for attempt in 0...retryCount {
@@ -812,8 +935,9 @@ final class AircraftDataFetcher: ObservableObject {
                 return try await provider.fetch(center: center, radiusNM: radiusNM)
             } catch {
                 lastFailure = error
+                if error is CancellationError { break }
                 if attempt < retryCount {
-                    log("\(provider.kind.rawValue) retry \(attempt + 1) after error: \(error.localizedDescription)")
+                    print("[Radar] \(provider.kind.rawValue) retry \(attempt + 1) after error: \(error.localizedDescription)")
                     try? await Task.sleep(for: .milliseconds(350))
                 }
             }
@@ -822,45 +946,83 @@ final class AircraftDataFetcher: ObservableObject {
         throw lastFailure ?? URLError(.cannotLoadFromNetwork)
     }
 
-    private func merge(_ planes: [Aircraft], into merged: inout [String: Aircraft]) {
-        for aircraft in planes {
-            if let existing = merged[aircraft.icao24] {
-                if shouldReplace(existing: existing, with: aircraft) {
-                    merged[aircraft.icao24] = aircraft
-                }
-            } else {
-                merged[aircraft.icao24] = aircraft
+    // MARK: - Cross-checking the feeds
+
+    /// Combines what every feed reported. For each aircraft we:
+    /// 1. prefer the most recently measured position (not just a fixed feed order),
+    /// 2. throw out a position that disagrees with the other feeds (a glitchy report),
+    /// 3. fill gaps (tail, type, operator, speed) from the other feeds,
+    /// 4. remember which feeds agreed, so the UI can show "Confirmed by 2 feeds".
+    private func crossCheckedMerge(_ batches: [[Aircraft]]) -> [String: Aircraft] {
+        var grouped: [String: [Aircraft]] = [:]
+        for batch in batches {
+            for aircraft in batch {
+                grouped[aircraft.icao24, default: []].append(aircraft)
             }
+        }
+
+        return grouped.mapValues { reports in
+            reconcile(reports)
         }
     }
 
-    private func shouldReplace(existing: Aircraft, with candidate: Aircraft) -> Bool {
-        let existingPriority = providerPriority[existing.source, default: Int.max]
-        let candidatePriority = providerPriority[candidate.source, default: Int.max]
-
-        if candidatePriority != existingPriority {
-            return candidatePriority < existingPriority
+    private func reconcile(_ reports: [Aircraft]) -> Aircraft {
+        let ordered = reports.sorted { lhs, rhs in
+            let lt = lhs.positionTimestamp ?? lhs.lastSeen
+            let rt = rhs.positionTimestamp ?? rhs.lastSeen
+            if abs(lt.timeIntervalSince(rt)) > 1 { return lt > rt }
+            return providerPriority[lhs.source, default: Int.max] < providerPriority[rhs.source, default: Int.max]
         }
 
-        let candidateQuality =
-            (candidate.registration == nil ? 0 : 1) +
-            (candidate.typeCode == nil ? 0 : 1) +
-            (candidate.speedKnots == nil ? 0 : 1) +
-            (candidate.operatorName == nil ? 0 : 1) +
-            (candidate.lastPosition == nil ? 0 : 1)
+        guard ordered.count > 1 else { return ordered[0] }
 
-        let existingQuality =
-            (existing.registration == nil ? 0 : 1) +
-            (existing.typeCode == nil ? 0 : 1) +
-            (existing.speedKnots == nil ? 0 : 1) +
-            (existing.operatorName == nil ? 0 : 1) +
-            (existing.lastPosition == nil ? 0 : 1)
+        // Freshest report that at least one other feed agrees with. When no two
+        // feeds agree we fall back to the freshest one.
+        let primary = ordered.first { candidate in
+            ordered.contains { other in
+                other.source != candidate.source && positionsAgree(candidate, other)
+            }
+        } ?? ordered[0]
 
-        if candidateQuality != existingQuality {
-            return candidateQuality > existingQuality
+        var result = primary
+        let agreeing = ordered.filter { $0.source == primary.source || positionsAgree(primary, $0) }
+        result.confirmingSources = Array(Set(agreeing.map(\.source))).sorted {
+            providerPriority[$0, default: Int.max] < providerPriority[$1, default: Int.max]
         }
 
-        return candidate.lastSeen > existing.lastSeen
+        for other in ordered where other.source != primary.source {
+            if result.callsign == nil { result.callsign = other.callsign }
+            if result.registration == nil { result.registration = other.registration }
+            if result.typeCode == nil { result.typeCode = other.typeCode }
+            if result.typeDescription == nil { result.typeDescription = other.typeDescription }
+            if result.operatorName == nil { result.operatorName = other.operatorName }
+            if result.category == nil { result.category = other.category }
+            if result.emergency == nil || result.emergency == "none" {
+                if let emergency = other.emergency, emergency != "none" { result.emergency = emergency }
+            }
+
+            // Kinematics only from feeds whose position agreed with ours.
+            guard positionsAgree(primary, other) else { continue }
+            if result.altitude == nil { result.altitude = other.altitude }
+            if result.speedKnots == nil { result.speedKnots = other.speedKnots }
+            if result.verticalRateFPM == nil { result.verticalRateFPM = other.verticalRateFPM }
+            if result.heading == nil { result.heading = other.heading }
+            if result.trueHeading == nil { result.trueHeading = other.trueHeading }
+            if result.lastPosition == nil { result.lastPosition = other.lastPosition }
+        }
+
+        return result
+    }
+
+    /// Two reports agree when they're within ~1.5 NM of each other after allowing
+    /// for how far the aircraft could move between the two measurement times.
+    private func positionsAgree(_ lhs: Aircraft, _ rhs: Aircraft) -> Bool {
+        let lt = lhs.positionTimestamp ?? lhs.lastSeen
+        let rt = rhs.positionTimestamp ?? rhs.lastSeen
+        let seconds = abs(lt.timeIntervalSince(rt))
+        let speed = max(lhs.speedKnots ?? 0, rhs.speedKnots ?? 0, 250)
+        let allowanceNM = 1.5 + speed * seconds / 3600 * 1.2
+        return distanceMeters(from: lhs.coordinate, to: rhs.coordinate) / 1852 <= allowanceNM
     }
 
     private func pruneStaleAircraft(reference: Date) {
