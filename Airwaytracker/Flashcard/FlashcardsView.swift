@@ -37,14 +37,18 @@ struct FlashcardsView: View {
     @State private var reviewedFlashcards: [Flashcard] = []
     @State private var needsReviewFlashcards: [Flashcard] = []
 
+    @State private var isLoading = true
+    @State private var loadError: String?
+    @State private var flashcardsListener: ListenerRegistration?
+
     private var currentUser: User? {
         Auth.auth().currentUser
     }
 
     var body: some View {
         ZStack {
-            // Full-screen background
-            Color.white
+            // Full-screen background (adapts to Dark Mode; the card itself stays white)
+            Color(.systemGroupedBackground)
                 .ignoresSafeArea()
 
             VStack {
@@ -53,9 +57,9 @@ struct FlashcardsView: View {
                     Text("Flashcards")
                         .font(.system(size: 20, weight: .bold))
                     Spacer()
-                    Text("\(flashcards.count) Total-Cards")
+                    Text("\(flashcards.count) \(flashcards.count == 1 ? "card" : "cards")")
                         .font(.headline)
-                        .foregroundColor(.gray)
+                        .foregroundColor(.secondary)
                     HStack(spacing: 16) {
                         Button {
                             isEditing.toggle()
@@ -67,6 +71,7 @@ struct FlashcardsView: View {
                                 .frame(width: 30, height: 30)
                                 .foregroundColor(.orange)
                         }
+                        .accessibilityLabel(isEditing ? "Done editing" : "Edit flashcards")
                         Button {
                             navigateToAddCard = true
                         } label: {
@@ -75,6 +80,7 @@ struct FlashcardsView: View {
                                 .frame(width: 30, height: 30)
                                 .foregroundColor(.blue)
                         }
+                        .accessibilityLabel("Add flashcard")
                     }
                 }
                 .padding(.horizontal)
@@ -92,9 +98,31 @@ struct FlashcardsView: View {
 
                 // Card stack
                 if flashcards.isEmpty {
-                    Text("Loading...")
-                        .foregroundColor(.gray)
-                        .padding()
+                    // Previously this said "Loading..." forever when the deck was empty,
+                    // the user was signed out, or Firestore returned an error.
+                    VStack(spacing: 12) {
+                        if isLoading {
+                            ProgressView()
+                            Text("Loading…")
+                                .foregroundColor(.secondary)
+                        } else if let loadError {
+                            Image(systemName: "exclamationmark.triangle")
+                                .font(.title)
+                                .foregroundColor(.orange)
+                            Text(loadError)
+                                .multilineTextAlignment(.center)
+                                .foregroundColor(.secondary)
+                        } else {
+                            Image(systemName: "rectangle.stack.badge.plus")
+                                .font(.largeTitle)
+                                .foregroundColor(.secondary)
+                            Text("No flashcards yet")
+                                .font(.headline)
+                            Text("Tap + to add your first card.")
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .padding()
                 } else {
                     ZStack {
                         VStack(spacing: 0) {
@@ -112,15 +140,18 @@ struct FlashcardsView: View {
                             }
 
                             VStack(spacing: 16) {
-                                let card = flashcards[currentCardIndex]
+                                let card = flashcards[min(currentCardIndex, flashcards.count - 1)]
                                 Text(card.question)
                                     .font(.title)
                                     .foregroundColor(.black)
                                     .multilineTextAlignment(.center)
+                                    .minimumScaleFactor(0.6)
                                 if showAnswer {
                                     Text(card.answer)
                                         .font(.title2)
                                         .foregroundColor(.green)
+                                        .multilineTextAlignment(.center)
+                                        .minimumScaleFactor(0.6)
                                 } else {
                                     Spacer().frame(height: 30)
                                 }
@@ -145,7 +176,9 @@ struct FlashcardsView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(Color.white)
                         }
-                        .frame(width: 330, height: 600)
+                        // A fixed 330x600 card overflowed smaller iPhones (SE / mini) and
+                        // pushed the buttons off screen. Size to the available space instead.
+                        .frame(maxWidth: 360, maxHeight: 600)
                         .background(Color.white)
                         .cornerRadius(12)
                         .shadow(radius: 10)
@@ -189,6 +222,7 @@ struct FlashcardsView: View {
                     }
                 }
                 .padding(.bottom, 16)
+                .disabled(flashcards.isEmpty)
             }
             .padding(.horizontal)
 
@@ -211,7 +245,7 @@ struct FlashcardsView: View {
                     if success {
                         flashcardAddedMessage = "Flashcard Added Successfully"
                         messageColor = .green
-                        fetchFlashcards()
+                        // The snapshot listener already picks up the new card.
                     } else {
                         flashcardAddedMessage = "Failed to Add Flashcard"
                         messageColor = .red
@@ -229,6 +263,10 @@ struct FlashcardsView: View {
             if let user = currentUser {
                 checkIfUserHasSeenTutorial(user: user)
             }
+        }
+        .onDisappear {
+            flashcardsListener?.remove()
+            flashcardsListener = nil
         }
         .navigationTitle("Flashcards")
         .navigationBarTitleDisplayMode(.inline)
@@ -248,7 +286,8 @@ struct FlashcardsView: View {
                 }
             }
             .onEnded { value in
-                if abs(value.translation.width) > swipeThreshold {
+                if abs(value.translation.width) > swipeThreshold,
+                   flashcards.indices.contains(currentCardIndex) {
                     let card = flashcards[currentCardIndex]
                     if value.translation.width > swipeThreshold {
                         reviewedFlashcards.append(card)
@@ -273,14 +312,32 @@ struct FlashcardsView: View {
         cardOffset = .zero
     }
 
+    /// Attaches one Firestore listener for the deck. This used to add a new
+    /// listener on every appear (and after every add), so listeners piled up and
+    /// each update reset the deck to the first card several times.
     private func fetchFlashcards() {
-        guard let user = currentUser else { return }
-        Firestore.firestore()
+        guard flashcardsListener == nil else { return }
+        guard let user = currentUser else {
+            isLoading = false
+            loadError = "Sign in to see your flashcards."
+            return
+        }
+        isLoading = true
+        loadError = nil
+        flashcardsListener = Firestore.firestore()
             .collection("users")
             .document(user.uid)
             .collection("flashcards")
             .addSnapshotListener { snapshot, error in
-                guard let docs = snapshot?.documents else { return }
+                isLoading = false
+                guard let docs = snapshot?.documents else {
+                    loadError = "Couldn't load flashcards. \(error?.localizedDescription ?? "")"
+                    return
+                }
+                loadError = nil
+                let previousID = flashcards.indices.contains(currentCardIndex)
+                    ? flashcards[currentCardIndex].id
+                    : nil
                 flashcards = docs.map {
                     Flashcard(
                         id: $0.documentID,
@@ -288,7 +345,9 @@ struct FlashcardsView: View {
                         answer: $0["answer"] as? String ?? ""
                     )
                 }
-                currentCardIndex = 0
+                // Stay on the same card when the deck changes (e.g. after adding one).
+                currentCardIndex = previousID
+                    .flatMap { id in flashcards.firstIndex { $0.id == id } } ?? 0
             }
     }
 
@@ -338,6 +397,7 @@ struct TutorialOverlay: View {
     var onGotIt: () -> Void
 
     var body: some View {
+        ZStack {
         Color.black.opacity(0.5)
             .ignoresSafeArea()
         VStack(spacing: 20) {
@@ -363,9 +423,12 @@ Tap "Show Answer" to view the answer.
             .cornerRadius(10)
         }
         .padding(40)
-        .background(Color.white)
+        // Adaptive so the dialog text stays readable in Dark Mode.
+        .background(Color(.systemBackground))
         .cornerRadius(20)
         .shadow(radius: 10)
+        .padding(.horizontal, 24)
+        }
     }
 }
 
