@@ -10,7 +10,10 @@ import ActivityKit
 
 enum FlightLiveActivityManager {
 
+    /// Starts tracking a flight. Returns `false` when Live Activities are unavailable
+    /// or turned off, so callers don't show a "Tracking" state that never started.
     @MainActor
+    @discardableResult
     static func start(
         id: String,
         flightNumber: String,
@@ -26,9 +29,12 @@ enum FlightLiveActivityManager {
         eta: Date?,
         startTime: Date?,
         endTime: Date?
-    ) {
-        guard #available(iOS 16.1, *) else { return }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+    ) -> Bool {
+        guard #available(iOS 16.1, *) else { return false }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            print("⚠️ Live Activities are turned off for this app in Settings.")
+            return false
+        }
 
         Task {
             // Single-flight tracking: end any existing activities
@@ -81,6 +87,7 @@ enum FlightLiveActivityManager {
                 NotificationCenter.default.post(name: .liveActivityStateChanged, object: nil)
             }
         }
+        return true
     }
 
     @MainActor

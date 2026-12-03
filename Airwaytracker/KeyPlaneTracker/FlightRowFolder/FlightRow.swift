@@ -242,6 +242,7 @@ struct FlightRow: View {
     @State private var tailNumber: String?
 
     @State private var isTracking = false
+    @State private var showLiveActivitiesDisabledAlert = false
     @State private var showAircraftInfo = false
     @State private var fullMapAircraft: Aircraft?
 
@@ -605,6 +606,16 @@ struct FlightRow: View {
         .sheet(item: $fullMapAircraft) { aircraft in
             FullAircraftMapView(aircraft: aircraft)
         }
+        .alert("Live Activities are off", isPresented: $showLiveActivitiesDisabledAlert) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Turn on Live Activities for Airwaytracker in Settings to track this flight on your Lock Screen.")
+        }
     }
 
     // ------------------------------------------------------------
@@ -801,7 +812,7 @@ struct FlightRow: View {
         let terminal = vm.isTerminalStatus(stateText)
         let progressToSend: Double = terminal ? 1.0 : liveProgress
 
-        FlightLiveActivityManager.start(
+        let started = FlightLiveActivityManager.start(
             id: vm.trackID,
             flightNumber: "\(vm.shortAirline)\(flight.flightNumber)",
             origin: origin,
@@ -818,7 +829,10 @@ struct FlightRow: View {
             endTime: terminal ? nil : window?.end
         )
 
-        isTracking = true
+        isTracking = started
+        if !started {
+            showLiveActivitiesDisabledAlert = true
+        }
     }
 
     private func gateDetailForThisFlight() -> String? {
