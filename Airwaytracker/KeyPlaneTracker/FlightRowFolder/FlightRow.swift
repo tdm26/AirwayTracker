@@ -355,6 +355,10 @@ struct FlightRow: View {
                                         .foregroundColor(isTracking ? .green : .blue)
                                         .clipShape(Capsule())
                                     }
+                                    // Inside a List row a default-style Button claims taps on the
+                                    // whole row, so tapping anywhere on the card toggled tracking.
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel(isTracking ? "Stop tracking flight" : "Track flight")
                                 }
                             }
                             .padding(.vertical, 1)
@@ -478,7 +482,7 @@ struct FlightRow: View {
         .frame(minHeight: 96)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.white.opacity(0.9))
+                .fill(Color(.secondarySystemGroupedBackground))
                 .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 4)
         )
         .padding(.vertical, 4)
