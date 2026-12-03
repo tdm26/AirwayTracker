@@ -235,6 +235,8 @@ struct MapairplaneView: View {
     @AppStorage("tracker.selectedAirlineFilter") private var selectedAirlineRawValue = AirlineFilter.american.rawValue
     @AppStorage("tracker.airlineFilterMode") private var airlineFilterModeRawValue = AirlineFilterMode.operatingCarrierOnly.rawValue
     @AppStorage("tracker.selectedAudience") private var selectedAudienceRawValue = AircraftAudience.traveler.rawValue
+    /// 3D planes and a tilted map, like a flight simulator's outside view.
+    @AppStorage("tracker.map3DEnabled") private var map3DEnabled = true
 
     @State private var cameraPosition: MapCameraPosition = .region(RadarAirport.bangor.defaultRegion)
     @State private var searchText = ""
@@ -245,6 +247,10 @@ struct MapairplaneView: View {
     @State private var showingSettingsSheet = false
     @State private var showingUpgradeSheet = false
     @State private var mapCameraHeadingDegrees: Double = 0
+    @State private var mapCameraPitchDegrees: Double = 0
+    /// Last camera center/distance, kept in a plain object so panning
+    /// doesn't redraw the whole screen every frame.
+    @State private var lastMapCamera = LastMapCamera()
     @State private var didRestorePreferences = false
     @State private var airlineFilterLogSignatures: [String: String] = [:]
     @State private var routeRoleLogSignatures: [String: String] = [:]
@@ -318,15 +324,20 @@ struct MapairplaneView: View {
     }
 
     private var currentMapStyle: MapStyle {
+        // Realistic elevation shows terrain and 3D buildings when tilted.
+        let elevation: MapStyle.Elevation = map3DEnabled ? .realistic : .automatic
         switch mapStyle {
         case "Hybrid":
-            return .hybrid
+            return .hybrid(elevation: elevation)
         case "Satellite":
-            return .imagery
+            return .imagery(elevation: elevation)
         default:
-            return .standard
+            return .standard(elevation: elevation)
         }
     }
+
+    /// Map tilt used when 3D view is on, in degrees away from straight down.
+    private static let tiltedMapPitch: Double = 55
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -489,6 +500,13 @@ struct MapairplaneView: View {
         }
         .onMapCameraChange(frequency: .continuous) { context in
             mapCameraHeadingDegrees = context.camera.heading
+            // 3D plane pictures change in 5° steps; only redraw on a new step.
+            let roundedPitch = (context.camera.pitch / 5).rounded() * 5
+            if roundedPitch != mapCameraPitchDegrees {
+                mapCameraPitchDegrees = roundedPitch
+            }
+            lastMapCamera.center = context.camera.centerCoordinate
+            lastMapCamera.distance = context.camera.distance
             let roundedCameraHeading = Int(round(mapCameraHeadingDegrees))
             if abs(mapCameraHeadingDegrees) > 1,
                lastLoggedMapCameraHeading != roundedCameraHeading {
@@ -655,6 +673,14 @@ struct MapairplaneView: View {
                 .buttonStyle(.plain)
 
                 Button {
+                    toggleMap3D()
+                } label: {
+                    TrackerChip(icon: map3DEnabled ? "view.3d" : "view.2d", text: map3DEnabled ? "3D" : "2D")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(map3DEnabled ? "3D view on. Switch to flat map" : "Flat map. Switch to 3D view")
+
+                Button {
                     showingUpgradeSheet = true
                 } label: {
                     TrackerChip(icon: "sparkles", text: "Pro")
@@ -759,6 +785,7 @@ struct MapairplaneView: View {
 
     private func aircraftButton(for aircraft: Aircraft) -> some View {
         let isSelected = selectedAircraftID == aircraft.icao24
+        let phase = AircraftMapPhase.resolve(for: aircraft, airport: selectedAirport.coordinate)
 
         return Button {
             let willSelect = selectedAircraftID != aircraft.icao24
@@ -767,21 +794,53 @@ struct MapairplaneView: View {
         } label: {
             AircraftMapMarkerView(
                 aircraft: aircraft,
+                phase: phase,
                 mapHeadingDegrees: mapCameraHeadingDegrees,
+                mapPitchDegrees: mapCameraPitchDegrees,
                 isSelected: isSelected,
                 prefers3D: shouldUse3DMarker(for: aircraft)
             )
-            .frame(width: isSelected ? 98 : 74, height: isSelected ? 98 : 74)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .frame(width: isSelected ? 98 : 74, height: isSelected ? 98 : 74)
-        .contentShape(Rectangle())
-        .zIndex(isSelected ? 1000 : (shouldUse3DMarker(for: aircraft) ? 500 : 100))
+        // Higher planes draw over lower ones, the way they'd overlap in 3D.
+        .zIndex(isSelected ? 100_000 : (aircraft.altitude ?? 0) / 10)
     }
 
     private func shouldUse3DMarker(for aircraft: Aircraft) -> Bool {
-        aircraft.renderAsset != nil
+        map3DEnabled && AircraftSpriteRenderer.shared.isAvailable
+    }
+
+    private func toggleMap3D() {
+        map3DEnabled.toggle()
+        withAnimation(.easeInOut(duration: 0.35)) {
+            cameraPosition = .camera(
+                MapCamera(
+                    centerCoordinate: lastMapCamera.center,
+                    distance: lastMapCamera.distance,
+                    heading: mapCameraHeadingDegrees,
+                    pitch: map3DEnabled ? Self.tiltedMapPitch : 0
+                )
+            )
+        }
+    }
+
+    /// Moves the map to a spot. In 3D view keeps the tilt and rotation
+    /// instead of snapping back to a flat, north-up map.
+    private func moveCamera(to center: CLLocationCoordinate2D, span: MKCoordinateSpan) {
+        withAnimation(.easeInOut(duration: 0.25)) {
+            if map3DEnabled {
+                cameraPosition = .camera(
+                    MapCamera(
+                        centerCoordinate: center,
+                        distance: span.latitudeDelta * 111_000 * 1.6,
+                        heading: mapCameraHeadingDegrees,
+                        pitch: Self.tiltedMapPitch
+                    )
+                )
+            } else {
+                cameraPosition = .region(MKCoordinateRegion(center: center, span: span))
+            }
+        }
     }
 
     private func logAircraftTap(_ aircraft: Aircraft, selected: Bool) {
@@ -934,11 +993,7 @@ struct MapairplaneView: View {
         ? MKCoordinateSpan(latitudeDelta: 1.3, longitudeDelta: 1.3)
         : MKCoordinateSpan(latitudeDelta: 3.1, longitudeDelta: 3.1)
 
-        withAnimation(.easeInOut(duration: 0.25)) {
-            cameraPosition = .region(
-                MKCoordinateRegion(center: airport.coordinate, span: span)
-            )
-        }
+        moveCamera(to: airport.coordinate, span: span)
     }
 
     private func focus(on aircraft: Aircraft, closeZoom: Bool) {
@@ -946,11 +1001,7 @@ struct MapairplaneView: View {
         ? MKCoordinateSpan(latitudeDelta: 0.7, longitudeDelta: 0.7)
         : MKCoordinateSpan(latitudeDelta: 1.6, longitudeDelta: 1.6)
 
-        withAnimation(.easeInOut(duration: 0.25)) {
-            cameraPosition = .region(
-                MKCoordinateRegion(center: aircraft.coordinate, span: span)
-            )
-        }
+        moveCamera(to: aircraft.coordinate, span: span)
     }
 
     private func selectedGuideCoordinates() -> [CLLocationCoordinate2D]? {
@@ -1144,6 +1195,11 @@ struct MapairplaneView: View {
         CLLocation(latitude: lhs.latitude, longitude: lhs.longitude)
             .distance(from: CLLocation(latitude: rhs.latitude, longitude: rhs.longitude))
     }
+}
+
+private final class LastMapCamera {
+    var center: CLLocationCoordinate2D = RadarAirport.bangor.coordinate
+    var distance: CLLocationDistance = 250_000
 }
 
 private struct TrackerChip: View {
@@ -1454,8 +1510,14 @@ private struct AircraftDirectionCalibrationView: View {
         Form {
             Section("E175 Preview") {
                 VStack(spacing: 14) {
+                    // Seen straight down, so "nose points up/right" below
+                    // means up/right on screen.
                     Aircraft3DMarkerView(
-                        asset: .americanE175,
+                        model: AircraftModelDescriptor(
+                            style: .regionalJet,
+                            livery: AircraftLivery.resolve(callsign: "AAL", operatorName: "American Airlines"),
+                            asset: .americanE175
+                        ),
                         headingDegrees: testHeading,
                         pitchDegrees: 0,
                         rollDegrees: 0,
