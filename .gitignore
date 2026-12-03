@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# Xcode per-user state and build output
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Swift Package Manager
+.build/
+
+# Secrets
+.env
+.env.*
+*.p12
+*.pem
+*.key
+*.mobileprovision
