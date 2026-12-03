@@ -238,6 +238,17 @@ struct MapairplaneView: View {
     @AppStorage("tracker.selectedAudience") private var selectedAudienceRawValue = AircraftAudience.traveler.rawValue
     /// 3D planes and a tilted map, like a flight simulator's outside view.
     @AppStorage("tracker.map3DEnabled") private var map3DEnabled = true
+    // Extra map layers, switched from the "Layers" button.
+    @AppStorage("mapLayers.radar") private var showRadarLayer = false
+    @AppStorage("mapLayers.dayNight") private var showDayNightLayer = false
+    @AppStorage("mapLayers.runways") private var showRunwaysLayer = false
+    @AppStorage("mapLayers.airspace") private var showAirspaceLayer = false
+    @StateObject private var radarStore = RadarTileStore()
+    @StateObject private var radarCamera = RadarCameraTicker()
+    @StateObject private var airportLayers = AirportLayersService()
+    @State private var dayNightDate = Date()
+    /// Runway numbers only show when zoomed in close enough to read them.
+    @State private var isZoomedInForRunwayLabels = false
 
     @State private var cameraPosition: MapCameraPosition = .region(RadarAirport.bangor.defaultRegion)
     @State private var searchText = ""
@@ -362,7 +373,16 @@ struct MapairplaneView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            mapLayer
+            MapReader { proxy in
+                mapLayer
+                    .coordinateSpace(.named(RadarOverlayView.coordinateSpaceName))
+                    .overlay {
+                        if showRadarLayer {
+                            RadarOverlayView(proxy: proxy, camera: radarCamera, store: radarStore)
+                                .ignoresSafeArea()
+                        }
+                    }
+            }
 
             VStack(spacing: 10) {
                 searchPanel
@@ -401,6 +421,11 @@ struct MapairplaneView: View {
 
                 Spacer()
 
+                if showRadarLayer {
+                    RadarLegendView(store: radarStore)
+                        .padding(.bottom, showTrails && selectedAircraft != nil ? 0 : 28)
+                }
+
                 if showTrails, selectedAircraft != nil {
                     FlightTrailLegend()
                         .padding(.bottom, 28)
@@ -409,6 +434,21 @@ struct MapairplaneView: View {
         }
         .task(id: selectedAircraft?.callsign) {
             await routeService.load(callsign: selectedAircraft?.callsign)
+        }
+        .task(id: "\(showRunwaysLayer)-\(selectedAirport.id)") {
+            guard showRunwaysLayer else { return }
+            await airportLayers.loadRunways(around: selectedAirport.coordinate)
+        }
+        .task(id: "\(showAirspaceLayer)-\(selectedAirport.id)") {
+            guard showAirspaceLayer else { return }
+            await airportLayers.loadAirspace(around: selectedAirport.coordinate)
+        }
+        .task(id: showDayNightLayer) {
+            // Move the day/night line along every few minutes.
+            while showDayNightLayer && !Task.isCancelled {
+                dayNightDate = Date()
+                try? await Task.sleep(for: .seconds(300))
+            }
         }
         .navigationTitle("Aircraft Tracker")
         .navigationBarTitleDisplayMode(.inline)
@@ -486,6 +526,49 @@ struct MapairplaneView: View {
 
     private var mapLayer: some View {
         Map(position: $cameraPosition) {
+            if showDayNightLayer {
+                ForEach(Array(DayNightShade.nightPolygons(at: dayNightDate).enumerated()), id: \.offset) { _, polygon in
+                    MapPolygon(coordinates: polygon)
+                        .foregroundStyle(Color.black.opacity(0.22))
+                }
+            }
+
+            if showAirspaceLayer {
+                ForEach(airportLayers.airspace) { shape in
+                    MapPolygon(coordinates: shape.outline)
+                        .foregroundStyle(shape.color.opacity(0.06))
+                        .stroke(
+                            shape.color.opacity(0.8),
+                            style: StrokeStyle(lineWidth: shape.airspaceClass == "D" ? 1.5 : 2, dash: shape.airspaceClass == "D" ? [6, 4] : [])
+                        )
+                }
+            }
+
+            if showRunwaysLayer {
+                ForEach(airportLayers.runways) { runway in
+                    MapPolygon(coordinates: runway.outline)
+                        .foregroundStyle(Color(white: 0.25).opacity(0.85))
+                        .stroke(Color.white.opacity(0.9), lineWidth: 1)
+                }
+
+                if isZoomedInForRunwayLabels {
+                    ForEach(airportLayers.runways) { runway in
+                        ForEach(Array(runway.endLabels.enumerated()), id: \.offset) { _, end in
+                            Annotation("", coordinate: end.coordinate, anchor: .center) {
+                                Text(end.text)
+                                    .font(.caption2.weight(.heavy).monospacedDigit())
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 4))
+                                    .accessibilityLabel("Runway \(end.text)")
+                            }
+                            .annotationTitles(.hidden)
+                        }
+                    }
+                }
+            }
+
             if showTrails, let route = selectedRoute, let aircraft = selectedAircraft {
                 // Where it came from: origin airport to where we first saw it.
                 MapPolyline(
@@ -565,6 +648,14 @@ struct MapairplaneView: View {
             MapScaleView()
         }
         .onMapCameraChange(frequency: .continuous) { context in
+            if showRadarLayer {
+                radarCamera.center = context.camera.centerCoordinate
+                radarCamera.distance = context.camera.distance
+            }
+            let zoomedIn = context.camera.distance < 25_000
+            if zoomedIn != isZoomedInForRunwayLabels {
+                isZoomedInForRunwayLabels = zoomedIn
+            }
             mapCameraHeadingDegrees = context.camera.heading
             // 3D plane pictures change in 5° steps; only redraw on a new step.
             let roundedPitch = (context.camera.pitch / 5).rounded() * 5
@@ -582,6 +673,12 @@ struct MapairplaneView: View {
             if let selectedAircraft {
                 logPlaneIconDirectionIfNeeded(selectedAircraft)
             }
+        }
+        .onChange(of: showRadarLayer) { _, isOn in
+            guard isOn else { return }
+            // Start the radar where the map is now, not where it was last time.
+            radarCamera.center = lastMapCamera.center
+            radarCamera.distance = lastMapCamera.distance
         }
         .ignoresSafeArea()
     }
@@ -714,6 +811,8 @@ struct MapairplaneView: View {
                 } label: {
                     TrackerChip(icon: "line.3.horizontal.decrease.circle", text: selectedAirline.rawValue)
                 }
+
+                MapLayersMenu()
 
                 Button {
                     focus(on: selectedAirport, closeZoom: true)
