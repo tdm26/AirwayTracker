@@ -1607,6 +1607,7 @@ struct FlightRow: View {
     private func formatAirportTime(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "America/New_York") ?? .current
         formatter.dateFormat = "h:mma"
         return formatter.string(from: date)
             .replacingOccurrences(of: "AM", with: "A")

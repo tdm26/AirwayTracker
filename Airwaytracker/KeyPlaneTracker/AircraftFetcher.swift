@@ -17,6 +17,15 @@ import SwiftUI
 
 final class AircraftFetcher: ObservableObject {
 
+    /// Flight dates are anchored to Bangor (BGR) local time, so date math has to use
+    /// that time zone. Using the device calendar sent the wrong day to FlightStats
+    /// whenever the phone wasn't on Eastern time.
+    private static let airportCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+        return calendar
+    }()
+
     /// Cache keyed by "AA5416-2025-12-11" → (type, tail, arrivalGate)
     @Published var cache: [String: (type: String?, tail: String?, arrivalGate: String?)] = [:]
 
@@ -29,7 +38,7 @@ final class AircraftFetcher: ObservableObject {
         date: Date,
         completion: @escaping (String?, String?, String?) -> Void
     ) {
-        let cal = Calendar.current
+        let cal = Self.airportCalendar
         let comps = cal.dateComponents([.year, .month, .day], from: date)
 
         guard let year = comps.year,
@@ -256,6 +265,7 @@ final class AircraftFetcher: ObservableObject {
         let df = DateFormatter()
         df.dateFormat = "yyyy-MM-dd"
         df.locale = Locale(identifier: "en_US_POSIX")
+        df.timeZone = Self.airportCalendar.timeZone
         return df.string(from: date)
     }
 
