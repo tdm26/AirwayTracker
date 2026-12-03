@@ -238,6 +238,8 @@ struct MapairplaneView: View {
     @AppStorage("tracker.selectedAudience") private var selectedAudienceRawValue = AircraftAudience.traveler.rawValue
     /// 3D planes and a tilted map, like a flight simulator's outside view.
     @AppStorage("tracker.map3DEnabled") private var map3DEnabled = true
+    /// Pins for every airport with nonstop service to/from BGR.
+    @AppStorage("tracker.showRouteNetwork") private var showRouteNetwork = true
 
     @State private var cameraPosition: MapCameraPosition = .region(RadarAirport.bangor.defaultRegion)
     @State private var searchText = ""
@@ -284,6 +286,13 @@ struct MapairplaneView: View {
 
     private var visibleAirports: [RadarAirport] {
         uniqueAirports([selectedAirport] + airportSearch.recentAirports + airportSearch.results.prefixArray(4))
+    }
+
+    /// BGR's route airports that don't already have a regular airport pin.
+    private var routeNetworkAirports: [RouteNetworkAirport] {
+        guard showRouteNetwork else { return [] }
+        let pinned = Set(visibleAirports.map(\.id))
+        return BGRRouteNetwork.airports.filter { !pinned.contains($0.code) }
     }
 
     private var selectedTrail: [CLLocationCoordinate2D] {
@@ -547,6 +556,23 @@ struct MapairplaneView: View {
                     )
             }
 
+            // Faint lines from BGR to every airport it has flights to, like
+            // the route maps in other flight apps. Hidden while a plane is
+            // selected so its own route stands out.
+            if showRouteNetwork, selectedAircraft == nil {
+                ForEach(BGRRouteNetwork.airports) { airport in
+                    MapPolyline(coordinates: [RadarAirport.bangor.coordinate, airport.coordinate], contourStyle: .geodesic)
+                        .stroke(.blue.opacity(0.22), style: StrokeStyle(lineWidth: 1.2, dash: [6, 6]))
+                }
+            }
+
+            ForEach(routeNetworkAirports) { airport in
+                Annotation(airport.name, coordinate: airport.coordinate, anchor: .center) {
+                    routeNetworkPin(for: airport)
+                }
+                .annotationTitles(.hidden)
+            }
+
             ForEach(visibleAirports) { airport in
                 Annotation(airport.displayName, coordinate: airport.coordinate) {
                     airportPin(for: airport)
@@ -739,6 +765,14 @@ struct MapairplaneView: View {
                 .buttonStyle(.plain)
 
                 Button {
+                    showRouteNetwork.toggle()
+                } label: {
+                    TrackerChip(icon: showRouteNetwork ? "point.3.filled.connected.trianglepath.dotted" : "point.3.connected.trianglepath.dotted", text: "Routes")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showRouteNetwork ? "Hide BGR route airports" : "Show BGR route airports")
+
+                Button {
                     toggleMap3D()
                 } label: {
                     TrackerChip(icon: map3DEnabled ? "view.3d" : "view.2d", text: map3DEnabled ? "3D" : "2D")
@@ -847,6 +881,28 @@ struct MapairplaneView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    /// Small pin for an airport BGR flies to. Tapping it moves the live map
+    /// there, so you can watch an inbound plane at its origin gate and taxi out.
+    private func routeNetworkPin(for airport: RouteNetworkAirport) -> some View {
+        Button {
+            selectAirport(airport.radarAirport)
+        } label: {
+            VStack(spacing: 2) {
+                Image(systemName: "airplane.circle.fill")
+                    .font(.body)
+                    .foregroundStyle(.white, .blue)
+                Text(airport.code)
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(.regularMaterial, in: Capsule())
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(airport.code), \(airport.name). \(airport.airlineSummary)")
+        .accessibilityHint("Shows live planes at this airport")
     }
 
     private func aircraftButton(for aircraft: Aircraft) -> some View {

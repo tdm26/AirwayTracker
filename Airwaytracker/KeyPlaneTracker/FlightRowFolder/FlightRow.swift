@@ -265,6 +265,9 @@ struct FlightRow: View {
 
     @State private var matchedAircraft: Aircraft?
     @State private var flightStatsEstimate: FlightStatsArrivalEstimate?
+    /// Origin gate and departure times from FlightStats (inbound flights).
+    @State private var departureInfo: FlightStatsDepartureInfo?
+    @ObservedObject private var originService = OriginDepartureService.shared
     @ObservedObject private var weather = WeatherService.shared
     @State private var pinnedICAO24: String?
 
@@ -496,6 +499,14 @@ struct FlightRow: View {
                     .padding(.vertical, 12)
                 }
 
+                // ───────────── FROM THE ORIGIN ─────────────
+                if flight.isArrival, let origin = originSnapshot(ramp: ramp, now: now) {
+                    Divider()
+                    OriginDepartureTimelineView(snapshot: origin, color: statusColor)
+                        .padding(.horizontal)
+                        .padding(.vertical, 10)
+                }
+
                 Divider()
 
                 VStack(alignment: .leading, spacing: 10) {
@@ -661,7 +672,28 @@ struct FlightRow: View {
                         flight: flight.flightNumber,
                         date: flight.date
                     )
+                    departureInfo = AircraftFetcher.departureInfo(
+                        airline: vm.flightStatsAirlineCode,
+                        flight: flight.flightNumber,
+                        date: flight.date
+                    )
                 }
+            }
+        }
+
+        // While an inbound card is open, follow the plane from its origin
+        // gate (taxi out, takeoff) once a minute.
+        .task(id: "\(isExpanded)|\(displayTailNumber ?? "")|\(departureInfo?.airportCode ?? "")") {
+            guard isExpanded, flight.isArrival, vm.isWithinLiveTrackingWindow(now: Date()) else { return }
+            while !Task.isCancelled {
+                await originService.refresh(
+                    key: vm.trackID,
+                    icao24Hint: matchedAircraft?.icao24,
+                    registration: displayTailNumber,
+                    origin: originAirport?.coordinate,
+                    scheduledDeparture: departureInfo?.scheduledDeparture
+                )
+                try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
             }
         }
 
@@ -815,6 +847,24 @@ struct FlightRow: View {
         }
 
         return fallbackAircraftType
+    }
+
+    /// The origin airport from FlightStats, or from the board's city text.
+    private var originAirport: RouteNetworkAirport? {
+        BGRRouteNetwork.airport(code: departureInfo?.airportCode)
+            ?? BGRRouteNetwork.airport(matchingBoardCity: flight.city, airline: flight.airline)
+    }
+
+    private func originSnapshot(ramp: RampArrivalSnapshot?, now: Date) -> OriginDepartureSnapshot? {
+        let gate = (fetcher.gateForArrival(flight) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return OriginDepartureSnapshot.build(
+            departure: departureInfo,
+            trace: originService.milestones[vm.trackID],
+            boardOrigin: originAirport,
+            ramp: ramp,
+            bgrGate: gate.isEmpty || gate == "-" ? nil : gate,
+            now: now
+        )
     }
 
     private var displayTailNumber: String? {
