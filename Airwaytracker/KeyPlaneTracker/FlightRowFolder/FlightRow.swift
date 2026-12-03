@@ -429,17 +429,29 @@ struct FlightRow: View {
             if isExpanded {
 
                 if let aircraft = matchedAircraft {
-                    ZStack {
+                    ZStack(alignment: .bottomTrailing) {
                         MiniAircraftMapView(aircraft: aircraft)
+
+                        Label("Expand", systemImage: "arrow.up.left.and.arrow.down.right")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .padding(8)
                     }
                         .frame(height: 160)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .contentShape(RoundedRectangle(cornerRadius: 12))
                         .padding(.horizontal)
                         .padding(.top, 6)
-                        .onTapGesture(count: 2) {
+                        // Was a hidden double-tap; a single tap with a visible hint is discoverable.
+                        .onTapGesture {
                             fullMapAircraft = aircraft
                         }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Aircraft position map")
+                        .accessibilityHint("Opens the full map")
+                        .accessibilityAddTraits(.isButton)
                 } else {
                     HStack(spacing: 6) {
                         Image(systemName: "airplane.slash")
