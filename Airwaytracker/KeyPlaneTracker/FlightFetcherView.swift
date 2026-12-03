@@ -136,9 +136,13 @@ final class FlightFetcher: ObservableObject {
     @Published private(set) var diagnostics: [String] = []
 
     private var lastSuccessfulSnapshot: (arrivals: [Flight], departures: [Flight])?
+    /// When today's earlier arrivals were last filled in from FlightStats.
+    private var lastEarlierArrivalsBackfill: Date?
     private let trackedCarrierKeywords = ["american", "piedmont", "envoy"]
     private var dailyScheduleCaches: [String: AirportDailyScheduleCache] = [:]
-    private static let scheduleCacheDefaultsKey = "Airwaytracker.BGRDailyScheduleCache.v1"
+    private static let scheduleCacheDefaultsKey = "Airwaytracker.BGRDailyScheduleCache.v2"
+    // v2: v1 caches could hold tomorrow's morning flights filed under today
+    // (see the "for Tomorrow" fix in parseHTML), so they are dropped once.
     private static let airportTimeZone = TimeZone(identifier: "America/New_York") ?? .current
     fileprivate static let airportCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -273,6 +277,7 @@ final class FlightFetcher: ObservableObject {
                 self.lastFetchError = nil
                 self.lastSuccessfulSnapshot = (arrivals, departures)
                 self.log("loaded \(arrivals.count) arrivals and \(departures.count) departures")
+                self.backfillEarlierArrivalsIfNeeded()
             }
         }.resume()
     }
@@ -298,6 +303,11 @@ final class FlightFetcher: ObservableObject {
         var lastSeenTime: Date? = nil
 
         for flight in flights {
+            // Rows from the board's "for Tomorrow" section already carry their date.
+            if flight.date != .distantPast {
+                result.append(flight)
+                continue
+            }
             // Keep departures whose time can't be parsed (e.g. "TBD") instead of
             // silently dropping them; arrivals already did this.
             guard let time = formatter.date(from: flight.time.uppercased()) else {
@@ -493,6 +503,11 @@ final class FlightFetcher: ObservableObject {
         var lastSeenTime: Date? = nil
 
         for flight in flights {
+            // Rows from the board's "for Tomorrow" section already carry their date.
+            if flight.date != .distantPast {
+                result.append(flight)
+                continue
+            }
             guard let t = formatter.date(from: flight.time.uppercased()) else {
                 // If we can’t parse the time, just keep currentDate.
                 var updated = flight
@@ -577,13 +592,28 @@ final class FlightFetcher: ObservableObject {
         let rows = tableHTML.components(separatedBy: "<TR")
 
         var isArrivalSection = true
+        // The board lists today's remaining flights, then a row like
+        // "Below are Arriving Flights for Tomorrow - 12/4/2026" and tomorrow's
+        // schedule. Those rows used to be dated today (11:56P → 10:04A isn't a
+        // late-night wrap), so tomorrow's 10:04A and 11:57A arrivals showed up
+        // under "Earlier Today" as landed, with no gate.
+        var isTomorrowSection = false
+        let today = Self.airportCalendar.startOfDay(for: Date())
+        let tomorrow = Self.airportCalendar.date(byAdding: .day, value: 1, to: today) ?? today
 
         for rawRow in rows {
 
             let up = rawRow.uppercased()
 
-            if up.contains("ARRIVING") { isArrivalSection = true }
-            if up.contains("DEPARTING") { isArrivalSection = false }
+            if up.contains("TOMORROW") {
+                isTomorrowSection = true
+                isArrivalSection = !up.contains("DEPARTING")
+                continue
+            }
+            if up.contains("ARRIVING FROM") { isArrivalSection = true; isTomorrowSection = false }
+            else if up.contains("DEPARTING TO") { isArrivalSection = false; isTomorrowSection = false }
+            else if up.contains("ARRIVING") { isArrivalSection = true }
+            else if up.contains("DEPARTING") { isArrivalSection = false }
 
             let cols = extractFontColumns(from: rawRow)
             if cols.count < 6 { continue }
@@ -605,18 +635,16 @@ final class FlightFetcher: ObservableObject {
                 remarks: cols[4],
                 bagOrGate: cols[5],
                 isArrival: isArrivalSection,
-                date: .distantPast
+                // Tomorrow's rows get their day now; the rest are dated later
+                // by assignDates / assignDepartureDates.
+                date: isTomorrowSection ? tomorrow : .distantPast,
+                rolledOverToNextDay: isTomorrowSection
             )
 
 
             // ---------------------------------------------------------------
             // FIX: Prevent tomorrow’s departure from appearing early
             // ---------------------------------------------------------------
-            // ---------------------------------------------------------------
-            // TODAY DATE
-            // ---------------------------------------------------------------
-            let today = Self.airportCalendar.startOfDay(for: Date())
-
             // ---------------------------------------------------------------
             // FIX 1: Prevent tomorrow’s departure from appearing early
             // ---------------------------------------------------------------
@@ -984,4 +1012,163 @@ func isAmerican(_ airline: String) -> Bool {
     return a.contains("american") ||
            a.contains("envoy") ||
            a.contains("piedmont")
+}
+
+
+// ------------------------------------------------------
+// MARK: - EARLIER ARRIVALS (FlightStats airport board)
+// ------------------------------------------------------
+//
+// The BGR board only lists flights that haven't arrived yet, so a morning
+// arrival disappears from it once it lands. If the app wasn't open that
+// morning, "Full Day" and "Earlier Today" never saw it. FlightStats' BGR
+// arrivals page lists the whole day (in 6-hour pages), so today's American
+// arrivals that already landed and aren't in the cache are filled in from it.
+
+private struct FlightStatsBoardArrival {
+    let flightNumber: String
+    let originCode: String
+    let originCity: String
+    let timeAMPM: String      // "10:14AM"
+    let arrivalTime: Date
+}
+
+extension FlightFetcher {
+
+    func backfillEarlierArrivalsIfNeeded(now: Date = Date()) {
+        if let last = lastEarlierArrivalsBackfill, now.timeIntervalSince(last) < 20 * 60 { return }
+        lastEarlierArrivalsBackfill = now
+
+        Task { [weak self] in
+            guard let self else { return }
+            let found = await Self.fetchFlightStatsArrivals(for: now)
+            await MainActor.run { self.mergeEarlierArrivals(found, now: now) }
+        }
+    }
+
+    private func mergeEarlierArrivals(_ found: [FlightStatsBoardArrival], now: Date) {
+        let today = Self.airportCalendar.startOfDay(for: now)
+        let known = Set(arrivals
+            .filter { Self.airportCalendar.isDate($0.date, inSameDayAs: today) }
+            .map { $0.flightNumber.trimmingCharacters(in: .whitespacesAndNewlines) })
+
+        let missing: [Flight] = found
+            .filter { $0.arrivalTime < now && !known.contains($0.flightNumber) }
+            .map { item in
+                Flight(
+                    airline: "American",
+                    flightNumber: item.flightNumber,
+                    city: Self.boardCityName(code: item.originCode, fallback: item.originCity),
+                    time: Self.boardTime(from: item.timeAMPM),
+                    // Already off the BGR board and past its arrival time: it landed.
+                    remarks: "LANDED",
+                    bagOrGate: "",
+                    isArrival: true,
+                    date: today
+                )
+            }
+
+        guard !missing.isEmpty else {
+            log("[EarlierArrivals] FlightStats found \(found.count) AA arrivals, none missing")
+            return
+        }
+
+        arrivals = mergeDailyScheduleCache(newFlights: missing, mode: .arrivals, now: now)
+        log("[EarlierArrivals] added \(missing.count) earlier arrivals from FlightStats: \(missing.map(\.flightNumber).joined(separator: ", "))")
+    }
+
+    /// Today's American arrivals at BGR from FlightStats, every page up to now.
+    private static func fetchFlightStatsArrivals(for now: Date) async -> [FlightStatsBoardArrival] {
+        let cal = airportCalendar
+        let parts = cal.dateComponents([.year, .month, .day, .hour], from: now)
+        guard let year = parts.year, let month = parts.month, let day = parts.day else { return [] }
+        let currentHour = parts.hour ?? 23
+
+        var result: [FlightStatsBoardArrival] = []
+        for hour in [0, 6, 12, 18] where hour <= currentHour {
+            guard let url = URL(string: "https://www.flightstats.com/v2/flight-tracker/arrivals/BGR/?year=\(year)&month=\(month)&date=\(day)&hour=\(hour)") else { continue }
+
+            var req = URLRequest(url: url)
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            req.timeoutInterval = 20
+            req.setValue(
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+                forHTTPHeaderField: "User-Agent"
+            )
+            req.setValue("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
+            req.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
+
+            guard let response = try? await URLSession.shared.data(for: req),
+                  let html = String(data: response.0, encoding: .utf8) else { continue }
+            result.append(contentsOf: parseFlightStatsArrivals(html))
+        }
+
+        // The 0h page can repeat last night's late flights; keep today's only.
+        return result.filter { cal.isDate($0.arrivalTime, inSameDayAs: now) }
+    }
+
+    /// Reads the `__NEXT_DATA__ = {...};` JSON FlightStats embeds in the page.
+    private static func parseFlightStatsArrivals(_ html: String) -> [FlightStatsBoardArrival] {
+        guard let start = html.range(of: "__NEXT_DATA__ =") else { return [] }
+        let tail = html[start.upperBound...]
+        guard let end = tail.range(of: ";__NEXT_LOADED_PAGES__") ?? tail.range(of: "</script>") else { return [] }
+        let jsonText = tail[..<end.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard let data = jsonText.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let props = root["props"] as? [String: Any],
+              let state = props["initialState"] as? [String: Any],
+              let tracker = state["flightTracker"] as? [String: Any],
+              let route = tracker["route"] as? [String: Any],
+              let flights = route["flights"] as? [[String: Any]] else {
+            return []
+        }
+
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
+        return flights.compactMap { item in
+            // Only American's own flight numbers; codeshares (AS, QR…) repeat them.
+            guard let carrier = item["carrier"] as? [String: Any],
+                  (carrier["fs"] as? String) == "AA",
+                  let number = carrier["flightNumber"] as? String,
+                  let airport = item["airport"] as? [String: Any],
+                  let code = airport["fs"] as? String,
+                  let arrival = item["arrivalTime"] as? [String: Any],
+                  let timeAMPM = arrival["timeAMPM"] as? String,
+                  let sortTime = item["sortTime"] as? String,
+                  let date = iso.date(from: sortTime) else { return nil }
+
+            return FlightStatsBoardArrival(
+                flightNumber: number,
+                originCode: code,
+                originCity: (airport["city"] as? String) ?? code,
+                timeAMPM: timeAMPM,
+                arrivalTime: date
+            )
+        }
+    }
+
+    /// "10:14AM" → "10:14A", the board's style.
+    fileprivate static func boardTime(from timeAMPM: String) -> String {
+        let t = timeAMPM.uppercased().replacingOccurrences(of: " ", with: "")
+        if t.hasSuffix("AM") || t.hasSuffix("PM") { return String(t.dropLast()) }
+        return t
+    }
+
+    /// Use the board's city names so cards and gate/route lookups match.
+    fileprivate static func boardCityName(code: String, fallback: String) -> String {
+        switch code.uppercased() {
+        case "PHL": return "Philadelphia, PA"
+        case "DCA": return "Washington, DC (National)"
+        case "CLT": return "Charlotte, NC"
+        case "LGA": return "New York (LaGuardia)"
+        case "JFK": return "New York (Kennedy)"
+        case "ORD": return "Chicago, IL (O'Hare)"
+        case "DFW": return "Dallas/Ft. Worth, TX"
+        case "MIA": return "Miami, FL"
+        case "BOS": return "Boston, MA"
+        default: return fallback
+        }
+    }
 }

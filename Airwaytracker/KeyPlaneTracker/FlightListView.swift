@@ -240,8 +240,10 @@ struct FlightListView: View {
                 flightSection(recentTitle, models: sections.recentCompleted)
             }
 
+            // Full Day means every flight of the day, so earlier ones are
+            // listed open instead of folded away behind a count.
             if !sections.earlierToday.isEmpty {
-                earlierTodaySection(models: sections.earlierToday)
+                visibleEarlierTodaySection(models: sections.earlierToday)
             }
 
         case .earlierToday:
@@ -288,26 +290,6 @@ struct FlightListView: View {
         ) {
             ForEach(models) { model in
                 flightRow(model)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func earlierTodaySection(models: [FlightDisplayModel]) -> some View {
-        Section {
-            DisclosureGroup(isExpanded: $showEarlierToday) {
-                ForEach(models) { model in
-                    flightRow(model)
-                }
-            } label: {
-                HStack {
-                    Text("Earlier Today")
-                        .font(.headline)
-                    Spacer()
-                    Text("\(models.count)")
-                        .font(.caption.bold())
-                        .foregroundColor(.secondary)
-                }
             }
         }
     }
