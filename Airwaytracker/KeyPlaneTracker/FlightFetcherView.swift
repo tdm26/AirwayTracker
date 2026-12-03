@@ -149,6 +149,8 @@ final class FlightFetcher: ObservableObject {
     init() {
         restoreScheduleCaches()
         publishScheduleFromCache(for: Date())
+        // Keep the "Next arrival" home screen widget in step with the board.
+        NextArrivalsWidgetFeed.shared.attach(self)
     }
 
 

@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		96B7BEE811A53DA0027F5146 /* NextArrivalsWidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F19F2B8589652EBD3D7228 /* NextArrivalsWidgetData.swift */; };
+		72B41C64BAF386F7C6EFBB4F /* NextArrivalsWidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F19F2B8589652EBD3D7228 /* NextArrivalsWidgetData.swift */; };
+		A4E554218D0C760509653F42 /* NextArrivalsWidgetFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E470AD00CFD22E77C06571 /* NextArrivalsWidgetFeed.swift */; };
+		4F92CDBF037EC37FA73F2791 /* NextArrivalWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D958A42E22ACB7C44B5A0B7D /* NextArrivalWidget.swift */; };
 		47423E8F07D9472CB79E0825 /* Aircraft3DMarkerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9214CE117DB34FB19A1ECD11 /* Aircraft3DMarkerView.swift */; };
 		74198F061F4A4E6FB2C4F162 /* PlaceholderAircraftMarkerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01BFA3C909354AC582AB9041 /* PlaceholderAircraftMarkerView.swift */; };
 		7CF91C7B2AD640A798308362 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = F602FEC49568473AA04AAA08 /* Models */; };
@@ -127,6 +131,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C8F19F2B8589652EBD3D7228 /* NextArrivalsWidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextArrivalsWidgetData.swift; sourceTree = "<group>"; };
+		E0E470AD00CFD22E77C06571 /* NextArrivalsWidgetFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextArrivalsWidgetFeed.swift; sourceTree = "<group>"; };
+		D958A42E22ACB7C44B5A0B7D /* NextArrivalWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextArrivalWidget.swift; sourceTree = "<group>"; };
+		5B54D8042E16D39D6FEB56EB /* Airwaytracker.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Airwaytracker.entitlements; sourceTree = "<group>"; };
+		E3CC0F8517913C7C91D5B638 /* FlightLiveActivityExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FlightLiveActivityExtension.entitlements; sourceTree = "<group>"; };
 		3D5A1B0C2F4E4A1B9C0D0002 /* AircraftSpriteRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftSpriteRenderer.swift; sourceTree = "<group>"; };
 		3D5A1B0C2F4E4A1B9C0D0004 /* AircraftMapPhase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftMapPhase.swift; sourceTree = "<group>"; };
 		7F1E7E2A2F4E4A1B9C0E0002 /* AircraftMapFilters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftMapFilters.swift; sourceTree = "<group>"; };
@@ -380,6 +389,8 @@
 			children = (
 				8CB3AB712F2B0D1700C16CEC /* NotificationListen.swift */,
 				8CB3AB6F2F2B0A6900C16CEC /* FlightLiveActivityManager.swift */,
+				C8F19F2B8589652EBD3D7228 /* NextArrivalsWidgetData.swift */,
+				E0E470AD00CFD22E77C06571 /* NextArrivalsWidgetFeed.swift */,
 			);
 			path = MainLIveWidgetTrackerFolder;
 			sourceTree = "<group>";
@@ -434,6 +445,7 @@
 				8CB3AB2B2F2AFC9A00C16CEC /* MainFolder */,
 				8CE0FB3C2F2307FB00FE8898 /* Assets.xcassets */,
 				8CE0FB642F23161B00FE8898 /* Info.plist */,
+				5B54D8042E16D39D6FEB56EB /* Airwaytracker.entitlements */,
 				8CB3AB6A2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 */,
 				8CB3AB6C2F2B06CF00C16CEC /* GoogleService-Info.plist */,
 				8CE0FB3E2F2307FC00FE8898 /* Preview Content */,
@@ -466,6 +478,8 @@
 				8CE0FB512F2308E900FE8898 /* FlightLiveActivityExtensionBundle.swift */,
 				8CE0FB532F2308E900FE8898 /* FlightLiveActivityExtensionLiveActivity.swift */,
 				8CE0FB552F2308E900FE8898 /* FlightLiveActivityExtension.swift */,
+				D958A42E22ACB7C44B5A0B7D /* NextArrivalWidget.swift */,
+				E3CC0F8517913C7C91D5B638 /* FlightLiveActivityExtension.entitlements */,
 				8CE0FB572F2308EA00FE8898 /* Assets.xcassets */,
 			);
 			path = FlightLiveActivityExtension;
@@ -666,6 +680,8 @@
 				8CB3AB482F2AFF2100C16CEC /* FlashcardsView.swift in Sources */,
 				8CB3AB442F2AFED000C16CEC /* ProfileView.swift in Sources */,
 				8CB3AB702F2B0A7400C16CEC /* FlightLiveActivityManager.swift in Sources */,
+				96B7BEE811A53DA0027F5146 /* NextArrivalsWidgetData.swift in Sources */,
+				A4E554218D0C760509653F42 /* NextArrivalsWidgetFeed.swift in Sources */,
 				8CB3AB4A2F2AFF2500C16CEC /* AddFlashcardView.swift in Sources */,
 				8CB3AB602F2AFF9300C16CEC /* FlightProgressBar.swift in Sources */,
 				8CB3AB542F2AFF6D00C16CEC /* MiniAircarftMapView.swift in Sources */,
@@ -693,6 +709,8 @@
 				8CE0FB562F2308E900FE8898 /* FlightLiveActivityExtension.swift in Sources */,
 				8CE0FB632F2311DD00FE8898 /* FlightAttributes.swift in Sources */,
 				8CE0FB542F2308E900FE8898 /* FlightLiveActivityExtensionLiveActivity.swift in Sources */,
+				72B41C64BAF386F7C6EFBB4F /* NextArrivalsWidgetData.swift in Sources */,
+				4F92CDBF037EC37FA73F2791 /* NextArrivalWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -838,6 +856,7 @@
 				DEVELOPMENT_TEAM = K7J7WVUN32;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = Airwaytracker/Airwaytracker.entitlements;
 				INFOPLIST_FILE = Airwaytracker/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -870,6 +889,7 @@
 				DEVELOPMENT_TEAM = K7J7WVUN32;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = Airwaytracker/Airwaytracker.entitlements;
 				INFOPLIST_FILE = Airwaytracker/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -899,6 +919,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = K7J7WVUN32;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = FlightLiveActivityExtension/FlightLiveActivityExtension.entitlements;
 				INFOPLIST_FILE = FlightLiveActivityExtension/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FlightLiveActivityExtension;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -927,6 +948,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = K7J7WVUN32;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = FlightLiveActivityExtension/FlightLiveActivityExtension.entitlements;
 				INFOPLIST_FILE = FlightLiveActivityExtension/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FlightLiveActivityExtension;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
