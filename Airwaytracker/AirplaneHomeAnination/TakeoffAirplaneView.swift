@@ -11,6 +11,14 @@ import SwiftUI
 
 struct TakeoffAirplaneView: View {
 
+    /// Plane size. The home screen uses a smaller plane inside its header card.
+    var planeWidth: CGFloat = 160
+    var planeHeight: CGFloat = 110
+    /// Y position (in this view) of the plane's center when it sits on the
+    /// runway. The old default (-69) drew it above the view, which is why it
+    /// overlapped the greeting text on Home.
+    var groundY: CGFloat = -69
+
     @State private var xOffset: CGFloat = -160
     @State private var yOffset: CGFloat = -160
     @State private var angle: Double = 0
@@ -55,11 +63,11 @@ struct TakeoffAirplaneView: View {
                 // Plane
                 Image(planeImageName)
                     .resizable()
-                    .frame(width: 160, height: 110)
+                    .frame(width: planeWidth, height: planeHeight)
                     .rotationEffect(.degrees(angle))
                     .position(
                         x: geo.size.width * 0.3 + xOffset + landingXOffset(for: planeImageName),
-                        y: -69 + yOffset + landingYOffset(for: planeImageName)
+                        y: groundY + yOffset + landingYOffset(for: planeImageName)
                     )
                     .onAppear {
                         screenWidth = geo.size.width
@@ -83,7 +91,7 @@ struct TakeoffAirplaneView: View {
                 yOffset -= 2
 
                 let trailX = geo.size.width * 0.3 + xOffset - 10
-                let trailY = -69 + yOffset + 20
+                let trailY = groundY + yOffset + planeHeight * 0.18
 
                 smokePositions.append(CGPoint(x: trailX, y: trailY))
 
@@ -163,14 +171,14 @@ struct TakeoffAirplaneView: View {
     // MARK: - Plane Offsets
     func landingXOffset(for imageName: String) -> CGFloat {
         switch imageName {
-        case "largepassenger1": return -6
+        case "largepassenger1": return -6 * (planeWidth / 160)
         default: return 0
         }
     }
 
     func landingYOffset(for imageName: String) -> CGFloat {
         switch imageName {
-        case "largepassenger1": return -17
+        case "largepassenger1": return -17 * (planeHeight / 110)
         default: return 0
         }
     }

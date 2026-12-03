@@ -70,7 +70,6 @@ struct HomeView: View {
     @ObservedObject private var weather = WeatherService.shared
     @ObservedObject private var trackedStore = TrackedFlightsStore.shared
 
-    @State private var showPlane = true
     @State private var planeRefreshID = UUID()
 
     private let quickColumns = [
@@ -84,32 +83,25 @@ struct HomeView: View {
                 AppBackground()
 
                 ScrollView(.vertical, showsIndicators: false) {
-
-                    // Track scrolling at the very top of the scroll content
-                    GeometryReader { geo in
-                        Color.clear
-                            .preference(
-                                key: ScrollOffsetPreferenceKey.self,
-                                value: geo.frame(in: .named("scroll")).minY
-                            )
-                    }
-                    .frame(height: 0)
-
                     VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
 
-                        // ✈️ Plane header (only shows near top)
-                        if showPlane {
-                            TakeoffAirplaneView()
-                                .id(planeRefreshID)
-                                .frame(height: 10)
-                                .frame(maxWidth: .infinity)
-                                .offset(y: 114)
-                                .transition(.opacity)
+                        // Greeting + takeoff animation, together in one card so the
+                        // plane can never fly over the text again.
+                        heroCard
+
+                        // The flight board is what you open most, so it comes first.
+                        NavigationLink(destination: FlightListView()) {
+                            AirportCardView(
+                                code: "BGR",
+                                city: "Bangor International · Today",
+                                arrivals: flightFetcher.todayAAArrivals.count,
+                                departures: flightFetcher.todayAADepartures.count,
+                                nextArrival: nextArrivalText
+                            )
                         }
+                        .buttonStyle(.plain)
 
-                        greeting
-
-                        // Quick Access
+                        // Quick Access: a 2 × 2 grid, so every card fits on screen.
                         VStack(alignment: .leading, spacing: 12) {
                             SectionHeader("Quick Access", systemImage: "square.grid.2x2.fill")
 
@@ -153,42 +145,20 @@ struct HomeView: View {
                             .buttonStyle(.plain)
                         }
 
-                        // Airports
-                        VStack(alignment: .leading, spacing: 12) {
-                            SectionHeader("Airports", systemImage: "building.columns.fill")
-
-                            NavigationLink(destination: FlightListView()) {
-                                AirportCardView(
-                                    code: "BGR",
-                                    city: "Bangor · Today",
-                                    arrivals: flightFetcher.todayAAArrivals.count,
-                                    departures: flightFetcher.todayAADepartures.count
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-
                         // Weather Panel
                         WeatherPView(service: weather)
 
                         Spacer(minLength: 20)
                     }
                     .padding(.horizontal, AppTheme.screenPadding)
-                    .padding(.top, 20)
+                    .padding(.top, 8)
                     .onAppear {
                         loadUserName()
                         flightFetcher.fetchBGR()
                         trackedStore.start()
 
-                        // 🔁 recreate airplane animation when returning to Home
+                        // 🔁 restart the airplane animation when returning to Home
                         planeRefreshID = UUID()
-                    }
-                }
-                .coordinateSpace(name: "scroll")
-                .onPreferenceChange(ScrollOffsetPreferenceKey.self) { value in
-                    // When you scroll down, value becomes negative.
-                    withAnimation(.easeInOut(duration: 0.25)) {
-                        showPlane = value > -20
                     }
                 }
                 .refreshable {
@@ -219,19 +189,116 @@ struct HomeView: View {
         .navigationViewStyle(.stack)
     }
 
-    private var greeting: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(AppTheme.secondaryText)
+    // MARK: - Header
 
-            Text("Hello, \(displayName)")
-                .font(.largeTitle.weight(.bold))
-                .foregroundStyle(AppTheme.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+    private static let runwayHeight: CGFloat = 96
+
+    private var heroCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
+                    .font(.caption.weight(.semibold))
+                    .tracking(0.8)
+                    .foregroundStyle(AppTheme.secondaryText)
+
+                Text(greetingTitle)
+                    .font(.title.weight(.bold))
+                    .foregroundStyle(AppTheme.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+
+            // The runway strip the little plane lands on and takes off from.
+            ZStack(alignment: .bottomLeading) {
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 1.5))
+                    path.addLine(to: CGPoint(x: 1200, y: 1.5))
+                }
+                .stroke(
+                    Color.white.opacity(0.22),
+                    style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [14, 12])
+                )
+                .frame(height: 3)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 14)
+
+                TakeoffAirplaneView(
+                    planeWidth: 112,
+                    planeHeight: 77,
+                    // Center of the plane, so its wheels sit on the runway line.
+                    groundY: Self.runwayHeight - 14 - 38
+                )
+                .id(planeRefreshID)
+            }
+            .frame(height: Self.runwayHeight)
+            .accessibilityHidden(true)
         }
-        .padding(.top, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [AppTheme.accent.opacity(0.28), AppTheme.cardFill],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
+                .stroke(AppTheme.cardStroke, lineWidth: 1)
+        )
+        // Keeps the plane inside the card while it climbs away.
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
+    }
+
+    private var greetingTitle: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let part: String
+        switch hour {
+        case 5..<12: part = "Good morning"
+        case 12..<17: part = "Good afternoon"
+        default: part = "Good evening"
+        }
+        return displayName.isEmpty ? part : "\(part), \(displayName)"
+    }
+
+    // MARK: - Next arrival (BGR card)
+
+    private static let boardTimeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "America/New_York")
+        f.dateFormat = "h:mma"
+        return f
+    }()
+
+    /// "AA 4420 from Washington, DC · 3:54P" for the next American arrival
+    /// that hasn't landed yet.
+    private var nextArrivalText: String? {
+        let now = Date()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+
+        func arrivalDate(_ flight: Flight) -> Date? {
+            // A delay remark like "4:12P" wins over the scheduled time.
+            let remark = flight.remarks.trimmingCharacters(in: .whitespaces).uppercased()
+            let text = remark.contains(":") ? remark : flight.time.trimmingCharacters(in: .whitespaces).uppercased()
+            guard let time = Self.boardTimeFormatter.date(from: text) else { return nil }
+            let t = calendar.dateComponents([.hour, .minute], from: time)
+            return calendar.date(bySettingHour: t.hour ?? 0, minute: t.minute ?? 0, second: 0, of: flight.date)
+        }
+
+        let next = flightFetcher.todayAAArrivals
+            .filter { flight in
+                let r = flight.remarks.uppercased()
+                guard !r.contains("LANDED"), !r.contains("ARRIVED"), !r.contains("CANCEL") else { return false }
+                return (arrivalDate(flight) ?? .distantPast) > now.addingTimeInterval(-10 * 60)
+            }
+            .min { (arrivalDate($0) ?? .distantFuture) < (arrivalDate($1) ?? .distantFuture) }
+
+        guard let next else { return nil }
+        let city = next.city.components(separatedBy: " (").first ?? next.city
+        return "AA \(next.flightNumber) from \(city) · \(next.time)"
     }
 
     private var sharedFlightsSubtitle: String {
@@ -267,18 +334,19 @@ struct FeatureCardView: View {
     var color: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Image(systemName: icon)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(color)
-                .frame(width: 40, height: 40)
-                .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(color.gradient, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.headline)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AppTheme.primaryText)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(AppTheme.secondaryText)
