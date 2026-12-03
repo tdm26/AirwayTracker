@@ -1,0 +1,18 @@
+{
+  "aircraftVisualCalibrations": [
+    {
+      "aircraftType": "DEFAULT",
+      "assetName": "default_aircraft_icon",
+      "assetKind": "sfSymbol2D",
+      "noseDirectionAtZeroDegrees": 45,
+      "extraYawCorrectionDegrees": 0
+    },
+    {
+      "aircraftType": "E175",
+      "assetName": "american_e175",
+      "assetKind": "custom3D",
+      "noseDirectionAtZeroDegrees": 90,
+      "extraYawCorrectionDegrees": 0
+    }
+  ]
+}

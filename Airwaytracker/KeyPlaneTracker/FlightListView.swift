@@ -1,0 +1,640 @@
+//
+//  FlightListView.swift
+//  Airwaytrack
+//
+//  Created by CodeU on 11/25/25.
+//
+
+import Foundation
+import SwiftUI
+
+struct FlightListView: View {
+
+    @StateObject private var fetcher = FlightFetcher()
+    @AppStorage("tracker.selectedListMode") private var selectedListModeRaw = FlightListMode.arrivals.rawValue
+    @AppStorage("tracker.selectedFlightListFilter") private var selectedFlightListFilterRaw = FlightListFilter.upcoming.rawValue
+    @State private var expandedFlightID: String?
+    @State private var showEarlierToday = false
+    @State private var currentTime = Date()
+
+    private let refreshTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
+    private static let completedFlightHistoryWindow: TimeInterval = 2 * 60 * 60
+    private static let airportTimeZone = TimeZone(identifier: "America/New_York") ?? .current
+    private static let airportCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = airportTimeZone
+        return calendar
+    }()
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color.blue.opacity(0.10), Color(.systemBackground)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 8) {
+                Text("Bangor Int’l Airport • BGR")
+                    .font(.headline)
+                    .padding(.top)
+
+                if let updated = fetcher.lastUpdated {
+                    Text("Last updated: \(updated.formatted(date: .omitted, time: .shortened))")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+
+                if let lastFetchError = fetcher.lastFetchError {
+                    Text(lastFetchError)
+                        .font(.caption2)
+                        .foregroundColor(.orange)
+                        .padding(.horizontal)
+                }
+
+                Picker("", selection: selectedModeBinding) {
+                    Text("Arrivals").tag(FlightListMode.arrivals)
+                    Text("Departures").tag(FlightListMode.departures)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
+                Picker("", selection: selectedFilterBinding) {
+                    ForEach(FlightListFilter.allCases) { filter in
+                        Text(filter.rawValue).tag(filter)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
+                let sections = currentFlightSections
+
+                if sections.isEmpty {
+                    VStack(spacing: 10) {
+                        ProgressView()
+                        Text("Loading American flights…")
+                            .foregroundColor(.secondary)
+                            .font(.caption)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if !hasVisibleRows(in: sections) {
+                    VStack(spacing: 8) {
+                        Text(emptyStateText)
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    List {
+                        visibleFlightSections(sections)
+                    }
+                    .listStyle(.plain)
+                    .refreshable {
+                        fetcher.fetchBGR()
+                    }
+                }
+            }
+        }
+        .onAppear {
+            currentTime = Date()
+            fetcher.fetchBGR()
+            print("[Preferences] restored selectedListMode=\(selectedMode.rawValue) selectedFlightListFilter=\(selectedFilter.rawValue)")
+        }
+        .onReceive(refreshTimer) { now in
+            currentTime = now
+            fetcher.fetchBGR()
+        }
+        .onChange(of: selectedListModeRaw) { _, newValue in
+            expandedFlightID = nil
+            showEarlierToday = false
+            print("[Preferences] saved selectedListMode=\(newValue)")
+        }
+        .onChange(of: selectedFlightListFilterRaw) { _, newValue in
+            expandedFlightID = nil
+            if selectedFilter == .earlierToday {
+                showEarlierToday = true
+            }
+            print("[Preferences] saved selectedFlightListFilter=\(newValue)")
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    // MARK: - Helpers
+
+    private var selectedMode: FlightListMode {
+        FlightListMode(rawValue: selectedListModeRaw) ?? .arrivals
+    }
+
+    private var selectedFilter: FlightListFilter {
+        FlightListFilter(rawValue: selectedFlightListFilterRaw) ?? .upcoming
+    }
+
+    private var selectedModeBinding: Binding<FlightListMode> {
+        Binding {
+            selectedMode
+        } set: { newValue in
+            selectedListModeRaw = newValue.rawValue
+        }
+    }
+
+    private var selectedFilterBinding: Binding<FlightListFilter> {
+        Binding {
+            selectedFilter
+        } set: { newValue in
+            selectedFlightListFilterRaw = newValue.rawValue
+        }
+    }
+
+    private var currentFlights: [Flight] {
+        selectedMode == .arrivals ? fetcher.arrivals : fetcher.departures
+    }
+
+    private var currentFlightSections: FlightListSections {
+        buildFlightList(
+            flights: currentFlights,
+            mode: selectedMode,
+            now: currentTime
+        )
+    }
+
+    private var activeTitle: String {
+        selectedMode == .arrivals ? "Active Arrivals" : "Active Departures"
+    }
+
+    private var nextTitle: String {
+        selectedMode == .arrivals ? "Next Arrivals" : "Next Departures"
+    }
+
+    private var recentTitle: String {
+        selectedMode == .arrivals ? "Recently Landed" : "Recently Departed"
+    }
+
+    private var emptyStateText: String {
+        switch selectedFilter {
+        case .upcoming:
+            return selectedMode == .arrivals ? "No upcoming arrivals." : "No upcoming departures."
+        case .fullDay:
+            return "No flights for this airport day."
+        case .earlierToday:
+            return "No earlier flights for today."
+        }
+    }
+
+    @ViewBuilder
+    private func visibleFlightSections(_ sections: FlightListSections) -> some View {
+        switch selectedFilter {
+        case .upcoming:
+            if !sections.active.isEmpty {
+                flightSection(activeTitle, models: sections.active)
+            }
+
+            if !sections.upcoming.isEmpty {
+                flightSection(nextTitle, models: sections.upcoming)
+            }
+
+            if !sections.recentCompleted.isEmpty {
+                flightSection(recentTitle, models: sections.recentCompleted)
+            }
+
+        case .fullDay:
+            if !sections.active.isEmpty {
+                flightSection(activeTitle, models: sections.active)
+            }
+
+            if !sections.upcoming.isEmpty {
+                flightSection(nextTitle, models: sections.upcoming)
+            }
+
+            if !sections.recentCompleted.isEmpty {
+                flightSection(recentTitle, models: sections.recentCompleted)
+            }
+
+            if !sections.earlierToday.isEmpty {
+                earlierTodaySection(models: sections.earlierToday)
+            }
+
+        case .earlierToday:
+            if !sections.recentCompleted.isEmpty {
+                flightSection(recentTitle, models: sections.recentCompleted)
+            }
+
+            if !sections.earlierToday.isEmpty {
+                visibleEarlierTodaySection(models: sections.earlierToday)
+            }
+        }
+    }
+
+    private func hasVisibleRows(in sections: FlightListSections) -> Bool {
+        switch selectedFilter {
+        case .upcoming:
+            return !sections.active.isEmpty || !sections.upcoming.isEmpty || !sections.recentCompleted.isEmpty
+        case .fullDay:
+            return !sections.isEmpty
+        case .earlierToday:
+            return !sections.recentCompleted.isEmpty || !sections.earlierToday.isEmpty
+        }
+    }
+
+    @ViewBuilder
+    private func flightSection(_ title: String, models: [FlightDisplayModel]) -> some View {
+        Section(
+            header: Text(title)
+                .font(.headline)
+                .foregroundColor(.primary)
+        ) {
+            ForEach(models) { model in
+                flightRow(model)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func visibleEarlierTodaySection(models: [FlightDisplayModel]) -> some View {
+        Section(
+            header: Text("Earlier Today")
+                .font(.headline)
+                .foregroundColor(.primary)
+        ) {
+            ForEach(models) { model in
+                flightRow(model)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func earlierTodaySection(models: [FlightDisplayModel]) -> some View {
+        Section {
+            DisclosureGroup(isExpanded: $showEarlierToday) {
+                ForEach(models) { model in
+                    flightRow(model)
+                }
+            } label: {
+                HStack {
+                    Text("Earlier Today")
+                        .font(.headline)
+                    Spacer()
+                    Text("\(models.count)")
+                        .font(.caption.bold())
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+    }
+
+    private func flightRow(_ model: FlightDisplayModel) -> some View {
+        FlightRow(
+            flight: model.flight,
+            fetcher: fetcher,
+            isExpanded: expandedFlightID == model.id,
+            onToggleExpanded: {
+                withAnimation {
+                    expandedFlightID = expandedFlightID == model.id ? nil : model.id
+                }
+            }
+        )
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+    }
+
+    private func buildFlightList(
+        flights: [Flight],
+        mode: FlightListMode,
+        now: Date
+    ) -> FlightListSections {
+        let displayModels = dedupedDisplayModels(
+            flights.compactMap {
+                makeFlightDisplayModel(
+                    flight: $0,
+                    mode: mode,
+                    now: now
+                )
+            }
+        )
+
+        let active = displayModels
+            .filter { model in
+                model.shouldShowInMainList &&
+                [.trackingActive, .airborneInbound, .arrivingSoon].contains(model.status)
+            }
+            .sorted { lhs, rhs in
+                if lhs.status != rhs.status {
+                    return lhs.status.priority < rhs.status.priority
+                }
+                return lhs.sortTime < rhs.sortTime
+            }
+
+        let upcoming = displayModels
+            .filter { model in
+                model.shouldShowInMainList &&
+                [.scheduledFuture, .boardingOrPreDeparture, .cancelled].contains(model.status) &&
+                model.sortTime >= now.addingTimeInterval(-15 * 60)
+            }
+            .sorted { $0.sortTime < $1.sortTime }
+
+        let recentCompleted = displayModels
+            .filter { model in
+                model.shouldShowInMainList &&
+                (
+                    [.landedRecent, .departedRecent, .pastScheduledUnknown].contains(model.status) ||
+                    (model.status == .cancelled && model.sortTime < now.addingTimeInterval(-15 * 60))
+                )
+            }
+            .sorted { $0.sortTime > $1.sortTime }
+
+        let earlierToday = displayModels
+            .filter { $0.status == .completedOld }
+            .sorted { $0.sortTime > $1.sortTime }
+
+        return FlightListSections(
+            active: active,
+            upcoming: upcoming,
+            recentCompleted: recentCompleted,
+            earlierToday: earlierToday
+        )
+    }
+
+    private func makeFlightDisplayModel(
+        flight: Flight,
+        mode: FlightListMode,
+        now: Date
+    ) -> FlightDisplayModel? {
+        guard let scheduledTime = dateWithAirportTime(flight.time, on: flight.date) else {
+            return nil
+        }
+
+        let dayStart = Self.airportCalendar.startOfDay(for: now)
+        guard let dayEnd = Self.airportCalendar.date(byAdding: .day, value: 1, to: dayStart),
+              scheduledTime >= dayStart,
+              scheduledTime < dayEnd else {
+            return nil
+        }
+
+        let actualOrEstimatedTime = actualOrEstimatedDate(for: flight, scheduledTime: scheduledTime)
+        let sortTime = actualOrEstimatedTime ?? scheduledTime
+        let isTracking = FlightLiveActivityManager.isTracking(id: trackingID(for: flight))
+        let status = displayStatus(
+            for: flight,
+            scheduledTime: scheduledTime,
+            sortTime: sortTime,
+            now: now,
+            isTracking: isTracking
+        )
+        var displayFlight = flight
+
+        if status == .pastScheduledUnknown {
+            displayFlight.remarks = "Past scheduled time"
+        }
+
+        return FlightDisplayModel(
+            id: stableID(for: flight, mode: mode, scheduledTime: scheduledTime),
+            flight: displayFlight,
+            status: status,
+            scheduledTime: scheduledTime,
+            sortTime: sortTime,
+            shouldShowInMainList: status != .completedOld
+        )
+    }
+
+    private func displayStatus(
+        for flight: Flight,
+        scheduledTime: Date,
+        sortTime: Date,
+        now: Date,
+        isTracking: Bool
+    ) -> FlightDisplayStatus {
+        let remarks = flight.remarks.uppercased()
+        let recentlyCompletedCutoff = now.addingTimeInterval(-Self.completedFlightHistoryWindow)
+
+        if remarks.contains("CANCEL") {
+            return sortTime >= recentlyCompletedCutoff ? .cancelled : .completedOld
+        }
+
+        if isTracking {
+            return .trackingActive
+        }
+
+        let isTerminal = flight.isArrival
+            ? (remarks.contains("LANDED") || remarks.contains("ARRIVED"))
+            : (remarks.contains("DEPARTED") || remarks.contains("AIRBORNE") || remarks.contains("WHEELS UP"))
+
+        if isTerminal {
+            if sortTime >= recentlyCompletedCutoff {
+                return flight.isArrival ? .landedRecent : .departedRecent
+            }
+            return .completedOld
+        }
+
+        if sortTime >= now.addingTimeInterval(-15 * 60) {
+            if flight.isArrival && sortTime <= now.addingTimeInterval(30 * 60) {
+                return .arrivingSoon
+            }
+
+            if !flight.isArrival && sortTime <= now.addingTimeInterval(45 * 60) {
+                return .boardingOrPreDeparture
+            }
+
+            return .scheduledFuture
+        }
+
+        if scheduledTime >= recentlyCompletedCutoff {
+            return .pastScheduledUnknown
+        }
+
+        return .completedOld
+    }
+
+    private func dedupedDisplayModels(_ models: [FlightDisplayModel]) -> [FlightDisplayModel] {
+        var bestByID: [String: FlightDisplayModel] = [:]
+
+        for model in models {
+            if let existing = bestByID[model.id] {
+                if remarkRank(model.flight) > remarkRank(existing.flight) {
+                    bestByID[model.id] = model
+                }
+            } else {
+                bestByID[model.id] = model
+            }
+        }
+
+        return Array(bestByID.values)
+    }
+
+    private func remarkRank(_ flight: Flight) -> Int {
+        let remarks = flight.remarks.uppercased()
+
+        if remarks.contains("CANCEL") { return 5 }
+        if remarks.contains("LANDED") || remarks.contains("ARRIVED") || remarks.contains("DEPARTED") { return 4 }
+        if normalizedAirportTimeString(from: flight.remarks) != nil { return 3 }
+        if !remarks.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return 2 }
+        return 1
+    }
+
+    private func actualOrEstimatedDate(for flight: Flight, scheduledTime: Date) -> Date? {
+        guard var parsed = dateWithAirportTime(flight.remarks, on: scheduledTime) else {
+            return nil
+        }
+
+        if parsed.timeIntervalSince(scheduledTime) > 12 * 60 * 60 {
+            parsed = parsed.addingTimeInterval(-24 * 60 * 60)
+        } else if scheduledTime.timeIntervalSince(parsed) > 12 * 60 * 60 {
+            parsed = parsed.addingTimeInterval(24 * 60 * 60)
+        }
+
+        return parsed
+    }
+
+    private func dateWithAirportTime(_ rawValue: String, on baseDate: Date) -> Date? {
+        guard let timeString = normalizedAirportTimeString(from: rawValue) else {
+            return nil
+        }
+
+        let timeFormatter = DateFormatter()
+        timeFormatter.locale = Locale(identifier: "en_US_POSIX")
+        timeFormatter.timeZone = Self.airportTimeZone
+        timeFormatter.dateFormat = "h:mma"
+
+        guard let timeOnly = timeFormatter.date(from: timeString) else {
+            return nil
+        }
+
+        var components = Self.airportCalendar.dateComponents([.year, .month, .day], from: baseDate)
+        let timeComponents = Self.airportCalendar.dateComponents([.hour, .minute], from: timeOnly)
+        components.hour = timeComponents.hour
+        components.minute = timeComponents.minute
+        components.second = 0
+
+        return Self.airportCalendar.date(from: components)
+    }
+
+    private func normalizedAirportTimeString(from rawValue: String) -> String? {
+        let upper = rawValue.uppercased()
+        guard let regex = try? NSRegularExpression(pattern: #"(\d{1,2}:\d{2})\s*([AP])M?"#) else {
+            return nil
+        }
+
+        let range = NSRange(upper.startIndex..., in: upper)
+        guard let match = regex.firstMatch(in: upper, range: range),
+              let clockRange = Range(match.range(at: 1), in: upper),
+              let meridiemRange = Range(match.range(at: 2), in: upper) else {
+            return nil
+        }
+
+        return "\(upper[clockRange])\(upper[meridiemRange])M"
+    }
+
+    private func stableID(for flight: Flight, mode: FlightListMode, scheduledTime: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = Self.airportTimeZone
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+
+        let city = stableKeyPart(flight.city)
+        let flightNumber = stableKeyPart("\(shortAirlineCode(for: flight))\(flight.flightNumber)")
+
+        return "BGR-\(mode.rawValue)-\(flightNumber)-\(formatter.string(from: scheduledTime))-\(city)"
+    }
+
+    private func trackingID(for flight: Flight) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = Self.airportTimeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+
+        return "\(shortAirlineCode(for: flight))\(flight.flightNumber)_\(formatter.string(from: flight.date))"
+    }
+
+    private func shortAirlineCode(for flight: Flight) -> String {
+        let upper = flight.airline.uppercased()
+        if upper.contains("AMERICAN") { return "AA" }
+        if upper.contains("PIEDMONT") { return "PDT" }
+        if upper.contains("ENVOY") { return "ENY" }
+        if upper.contains("DELTA") { return "DL" }
+        if upper.contains("UNITED") { return "UA" }
+        if upper.contains("BREEZE") { return "MX" }
+        return String(upper.prefix(2))
+    }
+
+    private func stableKeyPart(_ value: String) -> String {
+        value
+            .uppercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .joined(separator: "-")
+    }
+}
+
+private enum FlightListMode: String {
+    case arrivals
+    case departures
+}
+
+private enum FlightListFilter: String, CaseIterable, Identifiable {
+    case upcoming = "Upcoming"
+    case fullDay = "Full Day"
+    case earlierToday = "Earlier Today"
+
+    var id: String { rawValue }
+}
+
+private enum FlightDisplayStatus: Equatable {
+    case trackingActive
+    case airborneInbound
+    case arrivingSoon
+    case boardingOrPreDeparture
+    case scheduledFuture
+    case landedRecent
+    case departedRecent
+    case pastScheduledUnknown
+    case completedOld
+    case cancelled
+
+    var priority: Int {
+        switch self {
+        case .trackingActive:
+            return 0
+        case .airborneInbound, .arrivingSoon, .boardingOrPreDeparture:
+            return 1
+        case .scheduledFuture:
+            return 2
+        case .landedRecent, .departedRecent, .pastScheduledUnknown:
+            return 3
+        case .cancelled:
+            return 4
+        case .completedOld:
+            return 5
+        }
+    }
+}
+
+private struct FlightDisplayModel: Identifiable {
+    let id: String
+    let flight: Flight
+    let status: FlightDisplayStatus
+    let scheduledTime: Date
+    let sortTime: Date
+    let shouldShowInMainList: Bool
+}
+
+private struct FlightListSections {
+    let active: [FlightDisplayModel]
+    let upcoming: [FlightDisplayModel]
+    let recentCompleted: [FlightDisplayModel]
+    let earlierToday: [FlightDisplayModel]
+
+    var isEmpty: Bool {
+        active.isEmpty &&
+        upcoming.isEmpty &&
+        recentCompleted.isEmpty &&
+        earlierToday.isEmpty
+    }
+}
+
+// MARK: - Preview
+
+struct FlightListView_Previews: PreviewProvider {
+    static var previews: some View {
+        NavigationView {
+            FlightListView()
+        }
+    }
+}

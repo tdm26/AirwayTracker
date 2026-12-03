@@ -1,0 +1,1610 @@
+import Foundation
+import SwiftUI
+import ActivityKit
+import CoreLocation
+
+struct FlightRow: View {
+    private struct LiveArrivalMetrics {
+        let state: ArrivalFlightState
+        let progress: Double
+        let statusText: String
+        let secondaryStatusText: String?
+        let window: (start: Date, end: Date)?
+        let phase: LiveArrivalPhase
+        let confidence: EtaConfidence
+        let reason: String
+        let etaMinutes: Int?
+        let distanceToDestinationNM: Double?
+    }
+
+    private struct LiveEtaResult {
+        let etaMinutes: Int?
+        let confidence: EtaConfidence
+        let phase: LiveArrivalPhase
+        let reason: String
+    }
+
+    private struct TaxiEtaResult {
+        let secondsRemaining: Double?
+        let distanceMeters: Double
+        let gateName: String?
+        let confidence: EtaConfidence
+        let reason: String
+        let statusText: String
+    }
+
+    private enum EtaConfidence: String {
+        case high
+        case medium
+        case low
+        case stale
+    }
+
+    private enum LiveArrivalPhase: String {
+        case stale
+        case enroute
+        case approach
+        case finalApproach
+        case landing
+        case landed
+    }
+
+    private final class LiveArrivalSmoothingState: ObservableObject {
+        private var activeTrackKey: String?
+        private var lastProgress: Double?
+        private var lastEtaMinutes: Int?
+        private var lastTaxiEtaSeconds: Double?
+        private var lastTaxiEtaChangeAt: Date?
+        private var landedAt: Date?
+        private var lastLogSignature: String?
+        private var lastLogAt: Date?
+        private var lastTaxiLogSignature: String?
+        private var lastTaxiLogAt: Date?
+
+        func smoothProgress(
+            trackKey: String,
+            newValue: Double,
+            phase: LiveArrivalPhase,
+            approachingDestination: Bool
+        ) -> (value: Double, oldValue: Double?) {
+            resetIfNeeded(trackKey: trackKey)
+
+            let old = lastProgress
+            let clamped = min(max(newValue, 0), 1)
+            let smoothed: Double
+
+            if let old,
+               approachingDestination,
+               (phase == .approach || phase == .finalApproach || phase == .landing),
+               clamped < old {
+                smoothed = max(old - 0.02, clamped)
+            } else {
+                smoothed = clamped
+            }
+
+            lastProgress = smoothed
+            return (smoothed, old)
+        }
+
+        func smoothEta(
+            trackKey: String,
+            newEta: Int?,
+            phase: LiveArrivalPhase,
+            distanceToDestinationNM: Double
+        ) -> Int? {
+            resetIfNeeded(trackKey: trackKey)
+            guard let newEta else {
+                lastEtaMinutes = nil
+                return nil
+            }
+
+            let smoothed: Int
+            if let old = lastEtaMinutes,
+               (phase == .finalApproach || distanceToDestinationNM <= 5),
+               newEta > old {
+                smoothed = min(newEta, old + 1)
+            } else if let old = lastEtaMinutes,
+                      (phase == .approach || distanceToDestinationNM <= 10),
+                      newEta > old + 2 {
+                smoothed = old + 2
+            } else {
+                smoothed = newEta
+            }
+
+            lastEtaMinutes = smoothed
+            return smoothed
+        }
+
+        func smoothTaxiEta(
+            trackKey: String,
+            newSeconds: Double,
+            trackerAge: TimeInterval,
+            now: Date
+        ) -> Double {
+            resetIfNeeded(trackKey: trackKey)
+
+            guard let oldSeconds = lastTaxiEtaSeconds else {
+                lastTaxiEtaSeconds = newSeconds
+                lastTaxiEtaChangeAt = now
+                return newSeconds
+            }
+
+            var smoothed: Double
+            if newSeconds < oldSeconds {
+                smoothed = newSeconds
+            } else {
+                smoothed = min(newSeconds, oldSeconds + 30)
+            }
+
+            let changedEnough = abs(smoothed - oldSeconds) >= 5
+            if changedEnough {
+                lastTaxiEtaChangeAt = now
+            } else if let lastTaxiEtaChangeAt,
+                      now.timeIntervalSince(lastTaxiEtaChangeAt) > 90,
+                      trackerAge < 60 {
+                print("[TaxiETA BUG] eta stuck near \(Int(round(oldSeconds / 60)))m for 90s. Recalculating from current location.")
+                smoothed = max(smoothed - 30, 0)
+                self.lastTaxiEtaChangeAt = now
+            }
+
+            lastTaxiEtaSeconds = smoothed
+            return smoothed
+        }
+
+        func landedTime(trackKey: String, now: Date) -> Date {
+            resetIfNeeded(trackKey: trackKey)
+            if let landedAt {
+                return landedAt
+            }
+
+            landedAt = now
+            return now
+        }
+
+        func shouldLog(signature: String, now: Date) -> Bool {
+            if signature != lastLogSignature {
+                lastLogSignature = signature
+                lastLogAt = now
+                return true
+            }
+
+            if let lastLogAt, now.timeIntervalSince(lastLogAt) < 15 {
+                return false
+            }
+
+            lastLogAt = now
+            return true
+        }
+
+        func shouldLogTaxi(signature: String, now: Date) -> Bool {
+            if signature != lastTaxiLogSignature {
+                lastTaxiLogSignature = signature
+                lastTaxiLogAt = now
+                return true
+            }
+
+            if let lastTaxiLogAt, now.timeIntervalSince(lastTaxiLogAt) < 15 {
+                return false
+            }
+
+            lastTaxiLogAt = now
+            return true
+        }
+
+        private func resetIfNeeded(trackKey: String) {
+            guard activeTrackKey != trackKey else { return }
+            activeTrackKey = trackKey
+            lastProgress = nil
+            lastEtaMinutes = nil
+            lastTaxiEtaSeconds = nil
+            lastTaxiEtaChangeAt = nil
+            landedAt = nil
+            lastLogSignature = nil
+            lastLogAt = nil
+            lastTaxiLogSignature = nil
+            lastTaxiLogAt = nil
+        }
+    }
+
+    private struct AircraftMatchCandidate {
+        let aircraft: Aircraft
+        let score: Int
+        let hasCallsignMatch: Bool
+        let hasRegistrationMatch: Bool
+
+        var isUsable: Bool {
+            hasCallsignMatch || hasRegistrationMatch
+        }
+    }
+
+    // ------------------------------------------------------------
+    // MARK: Inputs
+    // ------------------------------------------------------------
+    let flight: Flight
+    @ObservedObject var fetcher: FlightFetcher
+
+    let isExpanded: Bool
+    let onToggleExpanded: () -> Void
+
+    // ------------------------------------------------------------
+    // MARK: ViewModel (Option B)
+    // ------------------------------------------------------------
+    @StateObject private var vm: FlightRowViewModel
+
+    // ------------------------------------------------------------
+    // MARK: Data / UI State
+    // ------------------------------------------------------------
+    @StateObject private var aircraftFetcher = AircraftFetcher()
+    @StateObject private var aircraftData = AircraftDataFetcher()
+    @StateObject private var liveArrivalSmoothing = LiveArrivalSmoothingState()
+
+    @State private var liveAircraftType: String?
+    @State private var tailNumber: String?
+
+    @State private var isTracking = false
+    @State private var showAircraftInfo = false
+    @State private var fullMapAircraft: Aircraft?
+
+    @State private var matchedAircraft: Aircraft?
+    @State private var pinnedICAO24: String?
+
+    // ------------------------------------------------------------
+    // MARK: Init (needed for StateObject vm)
+    // ------------------------------------------------------------
+    init(
+        flight: Flight,
+        fetcher: FlightFetcher,
+        isExpanded: Bool,
+        onToggleExpanded: @escaping () -> Void
+    ) {
+        self.flight = flight
+        self.fetcher = fetcher
+        self.isExpanded = isExpanded
+        self.onToggleExpanded = onToggleExpanded
+        _vm = StateObject(wrappedValue: FlightRowViewModel(flight: flight))
+    }
+
+    var body: some View {
+
+        let now = Date()
+        let liveArrival = liveArrivalMetrics(now: now)
+        let state = liveArrival?.state ?? vm.state(now: now)
+        let liveProgress = liveArrival?.progress ?? vm.liveProgress(now: now)
+        let statusColor = liveArrival.map(statusColor(for:)) ?? vm.statusColor()
+        let rightPillText = resolvedRightPillText(now: now, liveArrival: liveArrival)
+
+        VStack(spacing: 0) {
+
+            // ───────────── MAIN CARD CONTENT ─────────────
+            HStack(alignment: .top, spacing: 12) {
+
+                // LEFT
+                VStack(alignment: .leading, spacing: 6) {
+
+                    GeometryReader { geo in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+
+                                Text(vm.shortAirline)
+                                    .fixedSize()
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 3)
+                                    .background(Color.blue.opacity(0.2))
+                                    .clipShape(Capsule())
+
+                                Text(flight.flightNumber)
+                                    .fixedSize()
+                                    .font(.headline.bold())
+
+                                if let type = displayAircraftType {
+                                    Text(type)
+                                        .fixedSize()
+                                        .font(.caption.bold())
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 3)
+                                        .background(Color.gray.opacity(0.15))
+                                        .clipShape(Capsule())
+                                        .onTapGesture { showAircraftInfo = true }
+                                }
+
+                                HStack(spacing: 6) {
+                                    Group {
+                                        if let tail = displayTailNumber, !tail.isEmpty {
+                                            Text(tail)
+                                                .fixedSize()
+                                                .font(.caption2.bold())
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 3)
+                                                .background(Color.gray.opacity(0.15))
+                                                .clipShape(Capsule())
+                                                .onTapGesture { showAircraftInfo = true }
+                                        } else {
+                                            Text("—")
+                                                .fixedSize()
+                                                .font(.caption2.bold())
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 3)
+                                                .background(Color.gray.opacity(0.10))
+                                                .foregroundColor(.secondary)
+                                                .clipShape(Capsule())
+                                        }
+                                    }
+
+                                    Button {
+                                        let txt = flight.isArrival
+                                            ? (liveArrival?.statusText ?? vm.stateTextForArrival(state: state, now: now))
+                                            : vm.stateTextForDeparture(state: state, now: now)
+
+                                        startOrToggleTracking(
+                                            liveProgress: liveProgress,
+                                            stateText: txt,
+                                            liveArrival: liveArrival
+                                        )
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: isTracking ? "dot.radiowaves.left.and.right" : "location.fill")
+                                                .font(.caption2)
+
+                                            Text(isTracking ? "Tracking" : "Track")
+                                                .font(.caption2.bold())
+                                        }
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 3)
+                                        .background(isTracking ? Color.green.opacity(0.2) : Color.blue.opacity(0.2))
+                                        .foregroundColor(isTracking ? .green : .blue)
+                                        .clipShape(Capsule())
+                                    }
+                                }
+                            }
+                            .padding(.vertical, 1)
+                        }
+                        .frame(width: geo.size.width, alignment: .leading)
+                    }
+                    .frame(height: 26)
+
+                    Text(flight.city)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+
+                    HStack(spacing: 12) {
+                        if flight.isArrival {
+                            let gateRaw = fetcher.gateForArrival(flight) ?? ""
+                            let gate = gateRaw.trimmingCharacters(in: .whitespacesAndNewlines)
+                            let display = (gate.isEmpty || gate == "-") ? "–" : gate
+
+                            Text("Gate \(display)")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .frame(width: 60, alignment: .leading)
+
+                            FlightProgressBar(
+                                progress: liveProgress,
+                                label: progressLabel(for: state, progress: liveProgress)
+                            )
+                        } else {
+                            let gateRaw = flight.bagOrGate
+                            let gate = gateRaw.trimmingCharacters(in: .whitespacesAndNewlines)
+                            let display = (gate.isEmpty || gate == "-") ? "–" : gate
+
+                            Text("Gate \(display)")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .frame(width: 60, alignment: .leading)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                // RIGHT
+                VStack(alignment: .trailing, spacing: 6) {
+                    Text(flight.time)
+                        .font(.title3.bold())
+                        .monospacedDigit()
+
+                    Text(rightPillText)
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(statusColor.opacity(0.15))
+                        .foregroundColor(statusColor)
+                        .clipShape(Capsule())
+
+                    if let secondary = liveArrival?.secondaryStatusText {
+                        Text(secondary)
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+            .padding()
+
+            // ───────────── EXPANDED DETAILS ─────────────
+            if isExpanded {
+
+                if let aircraft = matchedAircraft {
+                    ZStack {
+                        MiniAircraftMapView(aircraft: aircraft)
+                    }
+                        .frame(height: 160)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .contentShape(RoundedRectangle(cornerRadius: 12))
+                        .padding(.horizontal)
+                        .padding(.top, 6)
+                        .onTapGesture(count: 2) {
+                            fullMapAircraft = aircraft
+                        }
+                } else {
+                    HStack(spacing: 6) {
+                        Image(systemName: "airplane.slash")
+                            .font(.caption)
+                        Text("Aircraft position unavailable")
+                            .font(.caption)
+                    }
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                }
+
+                Divider()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    infoRow("Aircraft", displayAircraftType ?? "—")
+                    infoRow("Tail", displayTailNumber ?? "—")
+                    infoRow("Status", flight.remarks)
+
+                    let gateDetail: String = {
+                        if flight.isArrival {
+                            let g = (fetcher.gateForArrival(flight) ?? "")
+                                .trimmingCharacters(in: .whitespacesAndNewlines)
+                            return (g.isEmpty || g == "-") ? "—" : g
+                        } else {
+                            let g = flight.bagOrGate.trimmingCharacters(in: .whitespacesAndNewlines)
+                            return (g.isEmpty || g == "-") ? "—" : g
+                        }
+                    }()
+
+                    infoRow("Gate", gateDetail)
+                    infoRow("Operator", flight.airline)
+                    infoRow("Route", flight.city)
+                }
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .padding(.horizontal)
+                .padding(.bottom, 12)
+            }
+        }
+        .frame(minHeight: 96)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.white.opacity(0.9))
+                .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 4)
+        )
+        .padding(.vertical, 4)
+
+        // GRAB HANDLE
+        .overlay(alignment: .bottom) {
+            Capsule()
+                .fill(Color.secondary.opacity(0.35))
+                .frame(width: 90, height: 5)
+                .padding(.bottom, 9)
+                .onTapGesture {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                        onToggleExpanded()
+                    }
+                }
+        }
+
+        // ✅ Push Live Activity updates while tracking
+        .task(id: liveProgress) {
+            guard isTracking else { return }
+
+            let now = Date()
+
+            if flight.isArrival {
+                let currentState = liveArrival?.state ?? vm.state(now: now)
+                let txt = liveArrival?.statusText ?? vm.stateTextForArrival(state: currentState, now: now)
+                let window = liveArrival?.window ?? {
+                    let duration = vm.routeDuration()
+                    return duration.flatMap { vm.flightTimeWindow(duration: $0) }
+                }()
+
+                let terminal = vm.isTerminalStatusForArrival(txt)
+                let progressToSend = terminal ? 1.0 : liveProgress
+
+                FlightLiveActivityManager.update(
+                    status: txt,
+                    progress: progressToSend,
+                    eta: terminal ? nil : window?.end,
+                    startTime: terminal ? nil : window?.start,
+                    endTime: terminal ? nil : window?.end
+                )
+            } else {
+                let currentState = vm.state(now: now)
+                let txt = vm.stateTextForDeparture(state: currentState, now: now)
+
+                let window = vm.departureTimeWindow()
+
+                let terminal = vm.isTerminalStatusForDeparture(txt)
+                let progressToSend = terminal ? 1.0 : liveProgress
+
+                FlightLiveActivityManager.update(
+                    status: txt,
+                    progress: progressToSend,
+                    eta: terminal ? nil : window?.end,
+                    startTime: terminal ? nil : window?.start,
+                    endTime: terminal ? nil : window?.end
+                )
+            }
+        }
+
+        .onReceive(NotificationCenter.default.publisher(for: .liveActivityStateChanged)) { _ in
+            isTracking = FlightLiveActivityManager.isTracking(id: vm.trackID)
+        }
+
+        .onChange(of: flight.id) {
+            vm.update(flight: flight)
+            isTracking = FlightLiveActivityManager.isTracking(id: vm.trackID)
+            resolveAircraftMatch()
+        }
+
+        .onAppear {
+            isTracking = FlightLiveActivityManager.isTracking(id: vm.trackID)
+
+            resolveAircraftMatch()
+
+            aircraftFetcher.fetchAircraftTypeAndArrivalGate(
+                airline: vm.flightStatsAirlineCode,
+                flight: flight.flightNumber,
+                date: flight.date
+            ) { type, tail, arrivalGate in
+                DispatchQueue.main.async {
+                    if let t = type { liveAircraftType = t }
+                    if let tn = tail, !tn.isEmpty { tailNumber = tn.uppercased() }
+                    fetcher.cacheArrivalGateFromFlightStats(for: flight, gate: arrivalGate)
+                }
+            }
+        }
+
+        .onChange(of: isExpanded) {
+            if isExpanded {
+                resolveAircraftMatch()
+            }
+        }
+        .onChange(of: aircraftData.aircrafts) {
+            resolveAircraftMatch()
+        }
+        .onChange(of: tailNumber) {
+            resolveAircraftMatch()
+        }
+        .onChange(of: liveAircraftType) {
+            resolveAircraftMatch()
+        }
+
+        .sheet(isPresented: $showAircraftInfo) {
+            if let info = resolveAircraftInfo(type: displayAircraftType) {
+                AircraftInfoSheet(info: info)
+            } else {
+                VStack(spacing: 10) {
+                    Text("No additional aircraft information available.")
+                        .font(.headline)
+                    Text("Type: \(displayAircraftType ?? "—")")
+                        .foregroundStyle(.secondary)
+                }
+                .padding()
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+            }
+        }
+        .sheet(item: $fullMapAircraft) { aircraft in
+            FullAircraftMapView(aircraft: aircraft)
+        }
+    }
+
+    // ------------------------------------------------------------
+    // MARK: Small UI Helpers
+    // ------------------------------------------------------------
+    private func infoRow(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(value).multilineTextAlignment(.trailing)
+        }
+    }
+
+    private func resolvedRightPillText(
+        now: Date,
+        liveArrival: LiveArrivalMetrics?
+    ) -> String {
+        if flight.isArrival, let liveArrival {
+            return liveArrival.statusText
+        }
+
+        return vm.rightPillText(now: now, isTracking: isTracking)
+    }
+
+    private func statusColor(for liveArrival: LiveArrivalMetrics) -> Color {
+        switch liveArrival.phase {
+        case .stale:
+            return .orange
+        case .landed:
+            return .green
+        case .landing, .finalApproach, .approach, .enroute:
+            return .blue
+        }
+    }
+
+    private func progressLabel(for state: ArrivalFlightState, progress: Double) -> String? {
+        switch state {
+        case .notDeparted: return nil
+        case .inFlight:    return "\(Int(progress * 100))%"
+        case .arrived:     return "LANDED"
+        case .cancelled:   return "CANCELLED"
+        }
+    }
+
+    // ------------------------------------------------------------
+    // MARK: Aircraft Type (kept here since it depends on live fetch + fallback table)
+    // ------------------------------------------------------------
+    public let FlightNumberToAircraftType: [String: String] = [
+        "AA5891": "E145",
+        "AA5892": "E145",
+        "AA5898": "E145",
+        "AA5910": "E145",
+        "AA5669": "CRJ700",
+        "AA5023": "CRJ700",
+        "AA5024": "CRJ700",
+        "AA5183": "CRJ700",
+        "AA5330": "E175",
+        "AA5416": "E175",
+        "PDT5891": "E145",
+        "ENY5669": "CRJ700"
+    ]
+
+    private var fallbackAircraftType: String? {
+        let key = "\(vm.shortAirline)\(flight.flightNumber)"
+
+        if let live = liveAircraftType,
+           let code = AircraftFetcher.normalize(live) {
+            return code
+        }
+
+        if !flight.aircraftType.isEmpty,
+           let code = AircraftFetcher.normalize(flight.aircraftType) {
+            return code
+        }
+
+        if let fallback = FlightNumberToAircraftType[key] {
+            return fallback
+        }
+
+        return nil
+    }
+
+    private var displayAircraftType: String? {
+        if let tracked = matchedAircraft?.typeCode,
+           let code = AircraftFetcher.normalize(tracked) {
+            return code
+        }
+
+        return fallbackAircraftType
+    }
+
+    private var displayTailNumber: String? {
+        if let tailNumber, !tailNumber.isEmpty {
+            return tailNumber
+        }
+
+        return matchedAircraft?.registration
+    }
+
+    // ------------------------------------------------------------
+    // MARK: Aircraft Matching (unchanged)
+    // ------------------------------------------------------------
+    private func normalizedCallsign(for flight: Flight) -> [String] {
+        let num = flight.flightNumber
+        switch vm.shortAirline {
+        case "AA":  return ["AAL\(num)", "AA\(num)", "PDT\(num)", "ENY\(num)", "JIA\(num)", "RPA\(num)", "AWI\(num)"]
+        case "PDT": return ["PDT\(num)", "AAL\(num)", "AA\(num)"]
+        case "ENY": return ["ENY\(num)", "AAL\(num)", "AA\(num)"]
+        case "DL":  return ["DAL\(num)"]
+        case "UA":  return ["UAL\(num)"]
+        default:    return [vm.shortAirline + num]
+        }
+    }
+
+    private func resolveAircraftMatch() {
+        let expectedCallsigns = normalizedCallsign(for: flight)
+        let normalizedTail = normalizedRegistration(displayTailNumber)
+        let expectedType = fallbackAircraftType
+
+        let candidates = aircraftData.aircrafts
+            .map {
+                matchCandidate(
+                    for: $0,
+                    expectedCallsigns: expectedCallsigns,
+                    normalizedTail: normalizedTail,
+                    expectedType: expectedType
+                )
+            }
+            .filter(\.isUsable)
+
+        let selected: AircraftMatchCandidate? = {
+            guard let best = candidates.max(by: { lhs, rhs in lhs.score < rhs.score }) else {
+                return nil
+            }
+
+            guard let pinned = pinnedICAO24,
+                  let pinnedCandidate = candidates.first(where: { $0.aircraft.icao24 == pinned }) else {
+                return best
+            }
+
+            // Keep the current live track if it is still strongly competitive, which helps
+            // avoid hopping between the same flight on refresh.
+            return pinnedCandidate.score + 15 >= best.score ? pinnedCandidate : best
+        }()
+
+        if let selected {
+            let aircraft = selected.aircraft
+            if tailNumber == nil || tailNumber?.isEmpty == true,
+               let registration = aircraft.registration,
+               !registration.isEmpty {
+                tailNumber = registration
+            }
+
+            pinnedICAO24 = aircraft.icao24
+            matchedAircraft = aircraft
+        } else {
+            pinnedICAO24 = nil
+            matchedAircraft = nil
+        }
+    }
+
+    // ------------------------------------------------------------
+    // MARK: Live Activity Start/Stop (uses vm for ids/time windows)
+    // ------------------------------------------------------------
+    private func startOrToggleTracking(
+        liveProgress: Double,
+        stateText: String,
+        liveArrival: LiveArrivalMetrics?
+    ) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+
+        if FlightLiveActivityManager.isTracking(id: vm.trackID) {
+            FlightLiveActivityManager.stop()
+            isTracking = false
+            return
+        }
+
+        let origin = vm.originCode()
+        let destination = "BGR"
+        let phase: FlightPhase = flight.isArrival ? .arrival : .departure
+
+        let window: (start: Date, end: Date)? = {
+            if flight.isArrival {
+                if let liveArrival {
+                    return liveArrival.window
+                }
+                let duration = vm.routeDuration()
+                return duration.flatMap { vm.flightTimeWindow(duration: $0) }
+            } else {
+                return vm.departureTimeWindow()
+            }
+        }()
+
+        let terminal = vm.isTerminalStatus(stateText)
+        let progressToSend: Double = terminal ? 1.0 : liveProgress
+
+        FlightLiveActivityManager.start(
+            id: vm.trackID,
+            flightNumber: "\(vm.shortAirline)\(flight.flightNumber)",
+            origin: origin,
+            destination: destination,
+            originFullName: flight.city,
+            phase: phase,
+            gate: gateDetailForThisFlight(),
+            aircraftType: displayAircraftType,
+            tailNumber: displayTailNumber,
+            status: stateText,
+            progress: progressToSend,
+            eta: terminal ? nil : window?.end,
+            startTime: terminal ? nil : window?.start,
+            endTime: terminal ? nil : window?.end
+        )
+
+        isTracking = true
+    }
+
+    private func gateDetailForThisFlight() -> String? {
+        let raw: String = {
+            if flight.isArrival {
+                return fetcher.gateForArrival(flight) ?? ""
+            } else {
+                return flight.bagOrGate
+            }
+        }()
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || trimmed == "-" { return nil }
+        return trimmed
+    }
+
+    private func matchCandidate(
+        for aircraft: Aircraft,
+        expectedCallsigns: [String],
+        normalizedTail: String?,
+        expectedType: String?
+    ) -> AircraftMatchCandidate {
+        var score = 0
+        var hasCallsignMatch = false
+        var hasRegistrationMatch = false
+
+        let callsign = aircraft.callsign?.uppercased() ?? ""
+        if expectedCallsigns.contains(where: { callsign == $0 || callsign.hasPrefix($0) }) {
+            hasCallsignMatch = true
+            score += 120
+        }
+
+        if let aircraftRegistration = normalizedRegistration(aircraft.registration),
+           let normalizedTail,
+           aircraftRegistration == normalizedTail {
+            hasRegistrationMatch = true
+            score += 160
+        }
+
+        if let expectedType,
+           let actualType = AircraftFetcher.normalize(aircraft.typeCode),
+           actualType == expectedType {
+            score += hasCallsignMatch || hasRegistrationMatch ? 20 : 0
+        }
+
+        if (hasCallsignMatch || hasRegistrationMatch),
+           let altitude = aircraft.altitude, altitude > feet(500) {
+            score += 5
+        }
+
+        return AircraftMatchCandidate(
+            aircraft: aircraft,
+            score: score,
+            hasCallsignMatch: hasCallsignMatch,
+            hasRegistrationMatch: hasRegistrationMatch
+        )
+    }
+
+    private func normalizedRegistration(_ raw: String?) -> String? {
+        raw?
+            .uppercased()
+            .replacingOccurrences(of: "-", with: "")
+            .replacingOccurrences(of: " ", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func liveArrivalMetrics(now: Date) -> LiveArrivalMetrics? {
+        guard flight.isArrival, let aircraft = matchedAircraft else { return nil }
+        if vm.isCancelled { return nil }
+        guard let origin = vm.originCoordinate() else { return nil }
+
+        let destination = CLLocationCoordinate2D.bgr
+        let trackerCoordinate = aircraft.realCoordinate ?? aircraft.coordinate
+        let routeDistance = max(distance(from: origin, to: destination), 1)
+        let remainingDistance = distance(from: trackerCoordinate, to: destination)
+        let fromOriginDistance = distance(from: origin, to: trackerCoordinate)
+        let remainingDistanceNM = remainingDistance / 1852
+        let trackKey = "\(vm.trackID)_\(aircraft.icao24)"
+        let trackerAge = trackerAge(for: aircraft, now: now)
+        let approachingDestination = isApproachingDestination(
+            aircraft: aircraft,
+            from: trackerCoordinate,
+            to: destination
+        )
+
+        let etaResult = calculateLiveEta(
+            aircraft: aircraft,
+            coordinate: trackerCoordinate,
+            destination: destination,
+            distanceToDestinationNM: remainingDistanceNM,
+            trackerAge: trackerAge,
+            approachingDestination: approachingDestination
+        )
+
+        if etaResult.phase == .stale {
+            let fallbackState = vm.state(now: now)
+            let fallbackProgress = vm.liveProgress(now: now)
+            let fallbackTarget = vm.arrivalTargetDate()
+            let fallbackWindow = inferredWindow(now: now, progress: fallbackProgress, target: fallbackTarget)
+            let metrics = LiveArrivalMetrics(
+                state: fallbackState,
+                progress: fallbackProgress,
+                statusText: vm.stateTextForArrival(state: fallbackState, now: now),
+                secondaryStatusText: nil,
+                window: fallbackWindow,
+                phase: etaResult.phase,
+                confidence: etaResult.confidence,
+                reason: etaResult.reason,
+                etaMinutes: nil,
+                distanceToDestinationNM: remainingDistanceNM
+            )
+            logArrivalCard(metrics, aircraft: aircraft, oldProgress: nil, now: now)
+            return metrics
+        }
+
+        let altitude = aircraft.altitude ?? 0
+        let nearOrigin = fromOriginDistance <= nauticalMiles(8)
+        let airborne = altitude >= feet(1500) || (!nearOrigin && fromOriginDistance >= nauticalMiles(20))
+
+        if !airborne && remainingDistanceNM > 30 {
+            let target = vm.arrivalTargetDate()
+            let progress = min(max(1 - (remainingDistance / routeDistance), 0), 1)
+            return LiveArrivalMetrics(
+                state: .notDeparted,
+                progress: 0,
+                statusText: flight.remarks.isEmpty ? "Scheduled" : flight.remarks,
+                secondaryStatusText: nil,
+                window: inferredWindow(now: now, progress: progress, target: target),
+                phase: .enroute,
+                confidence: .low,
+                reason: "Aircraft is still near origin",
+                etaMinutes: nil,
+                distanceToDestinationNM: remainingDistanceNM
+            )
+        }
+
+        let rawProgress = 1 - (remainingDistance / routeDistance)
+        let adjustedProgress = adjustedLiveProgress(
+            rawProgress,
+            phase: etaResult.phase,
+            distanceToDestinationNM: remainingDistanceNM
+        )
+        let smoothedProgress = liveArrivalSmoothing.smoothProgress(
+            trackKey: trackKey,
+            newValue: adjustedProgress,
+            phase: etaResult.phase,
+            approachingDestination: approachingDestination
+        )
+        let displayedEta = liveArrivalSmoothing.smoothEta(
+            trackKey: trackKey,
+            newEta: etaResult.etaMinutes,
+            phase: etaResult.phase,
+            distanceToDestinationNM: remainingDistanceNM
+        )
+
+        let state: ArrivalFlightState = etaResult.phase == .landed ? .arrived : .inFlight
+        let statusText = liveStatusText(
+            phase: etaResult.phase,
+            etaMinutes: displayedEta,
+            trackKey: trackKey,
+            now: now
+        )
+        let secondaryStatusText = liveSecondaryStatusText(
+            phase: etaResult.phase,
+            aircraft: aircraft,
+            trackKey: trackKey,
+            now: now,
+            trackerAge: trackerAge
+        )
+        let target = displayedEta.map { now.addingTimeInterval(TimeInterval($0 * 60)) }
+        let window = etaResult.phase == .landing || etaResult.phase == .landed
+            ? nil
+            : inferredWindow(now: now, progress: smoothedProgress.value, target: target)
+
+        let metrics = LiveArrivalMetrics(
+            state: state,
+            progress: smoothedProgress.value,
+            statusText: statusText,
+            secondaryStatusText: secondaryStatusText,
+            window: window,
+            phase: etaResult.phase,
+            confidence: etaResult.confidence,
+            reason: etaResult.reason,
+            etaMinutes: displayedEta,
+            distanceToDestinationNM: remainingDistanceNM
+        )
+        logArrivalCard(metrics, aircraft: aircraft, oldProgress: smoothedProgress.oldValue, now: now)
+        return metrics
+    }
+
+    private func calculateLiveEta(
+        aircraft: Aircraft,
+        coordinate: CLLocationCoordinate2D,
+        destination: CLLocationCoordinate2D,
+        distanceToDestinationNM: Double,
+        trackerAge: TimeInterval,
+        approachingDestination: Bool
+    ) -> LiveEtaResult {
+        if isLanded(
+            aircraft: aircraft,
+            coordinate: coordinate,
+            destination: destination,
+            distanceToDestinationNM: distanceToDestinationNM
+        ) {
+            return LiveEtaResult(
+                etaMinutes: 0,
+                confidence: .high,
+                phase: .landed,
+                reason: "Aircraft is inside airport area with low altitude or speed"
+            )
+        }
+
+        if trackerAge > 90 {
+            return LiveEtaResult(
+                etaMinutes: nil,
+                confidence: .stale,
+                phase: .stale,
+                reason: "Tracker data is older than 90 seconds"
+            )
+        }
+
+        if isLandingNow(aircraft: aircraft, distanceToDestinationNM: distanceToDestinationNM) {
+            return LiveEtaResult(
+                etaMinutes: 0,
+                confidence: .high,
+                phase: .landing,
+                reason: "Aircraft is over the runway environment"
+            )
+        }
+
+        let speedKts = effectiveGroundSpeedKnots(for: aircraft, distanceToDestinationNM: distanceToDestinationNM)
+        let rawEta = max(1, Int(ceil((distanceToDestinationNM / max(speedKts, 1)) * 60)))
+        let descending = (aircraft.verticalRateFPM ?? 0) < -100
+
+        if distanceToDestinationNM <= 5 {
+            return LiveEtaResult(
+                etaMinutes: clamp(rawEta, min: 1, max: 4),
+                confidence: .high,
+                phase: .finalApproach,
+                reason: "Aircraft is within 5 NM of destination"
+            )
+        }
+
+        if distanceToDestinationNM <= 10 {
+            return LiveEtaResult(
+                etaMinutes: clamp(rawEta, min: 2, max: 8),
+                confidence: .high,
+                phase: .approach,
+                reason: "Aircraft is within 10 NM of destination"
+            )
+        }
+
+        if distanceToDestinationNM <= 30 && (approachingDestination || descending) {
+            return LiveEtaResult(
+                etaMinutes: clamp(rawEta, min: 3, max: 12),
+                confidence: .high,
+                phase: .approach,
+                reason: "BGR close-range live approach"
+            )
+        }
+
+        return LiveEtaResult(
+            etaMinutes: rawEta,
+            confidence: aircraft.speedKnots == nil ? .low : .medium,
+            phase: .enroute,
+            reason: "Normal live distance/speed ETA"
+        )
+    }
+
+    private func adjustedLiveProgress(
+        _ rawProgress: Double,
+        phase: LiveArrivalPhase,
+        distanceToDestinationNM: Double
+    ) -> Double {
+        var progress = min(max(rawProgress, 0), 1)
+
+        if phase == .landed || phase == .landing {
+            return 1
+        }
+
+        if distanceToDestinationNM <= 5 {
+            progress = max(progress, 0.95)
+        } else if distanceToDestinationNM <= 10 {
+            progress = max(progress, 0.90)
+        }
+
+        return progress
+    }
+
+    private func liveStatusText(
+        phase: LiveArrivalPhase,
+        etaMinutes: Int?,
+        trackKey: String,
+        now: Date
+    ) -> String {
+        let minutes = max(etaMinutes ?? 1, 1)
+
+        switch phase {
+        case .stale:
+            return "Tracking stale"
+        case .enroute:
+            return minutes == 1 ? "Arriving in 1m" : "Arriving in \(minutes)m"
+        case .approach:
+            return "Approach • \(minutes)m"
+        case .finalApproach:
+            return "Final • \(minutes)m"
+        case .landing:
+            return "Landing now"
+        case .landed:
+            let landedAt = liveArrivalSmoothing.landedTime(trackKey: trackKey, now: now)
+            return "Landed \(formatAirportTime(landedAt))"
+        }
+    }
+
+    private func liveSecondaryStatusText(
+        phase: LiveArrivalPhase,
+        aircraft: Aircraft,
+        trackKey: String,
+        now: Date,
+        trackerAge: TimeInterval
+    ) -> String? {
+        guard phase == .landed else { return nil }
+        return taxiEtaResult(
+            aircraft: aircraft,
+            trackKey: trackKey,
+            now: now,
+            trackerAge: trackerAge
+        ).statusText
+    }
+
+    private func isLanded(
+        aircraft: Aircraft,
+        coordinate: CLLocationCoordinate2D,
+        destination: CLLocationCoordinate2D,
+        distanceToDestinationNM: Double
+    ) -> Bool {
+        let nearAirport = distanceToDestinationNM <= 1.5
+        let speed = aircraft.speedKnots ?? 0
+        let slowEnough = speed <= 80
+        let altitudeFeet = aircraft.altitude.map(metersToFeet)
+        let nearElevation = altitudeFeet.map { abs($0 - 192) <= 350 } ?? false
+        let insideAirportArea = distance(from: coordinate, to: destination) <= nauticalMiles(1.5)
+
+        return nearAirport && insideAirportArea && (slowEnough || nearElevation)
+    }
+
+    private func isLandingNow(aircraft: Aircraft, distanceToDestinationNM: Double) -> Bool {
+        let altitudeFeet = aircraft.altitude.map(metersToFeet) ?? .greatestFiniteMagnitude
+        let speed = aircraft.speedKnots ?? .greatestFiniteMagnitude
+        return distanceToDestinationNM <= 1.5 && (altitudeFeet <= 1_000 || speed <= 130)
+    }
+
+    private func effectiveGroundSpeedKnots(for aircraft: Aircraft, distanceToDestinationNM: Double) -> Double {
+        if let speed = aircraft.speedKnots, speed > 30 {
+            return speed
+        }
+
+        if distanceToDestinationNM <= 5 {
+            return 145
+        }
+
+        if distanceToDestinationNM <= 30 {
+            return 240
+        }
+
+        return 360
+    }
+
+    private func taxiEtaResult(
+        aircraft: Aircraft,
+        trackKey: String,
+        now: Date,
+        trackerAge: TimeInterval
+    ) -> TaxiEtaResult {
+        func finish(_ result: TaxiEtaResult) -> TaxiEtaResult {
+            logTaxiEta(result, aircraft: aircraft, now: now, trackerAge: trackerAge)
+            return result
+        }
+
+        guard let airport = AirportProfileStore.profile(for: "BGR") else {
+            return finish(TaxiEtaResult(
+                secondsRemaining: nil,
+                distanceMeters: 0,
+                gateName: nil,
+                confidence: .low,
+                reason: "No airport profile available",
+                statusText: trackerAge > 90 ? "Taxi update delayed" : "Taxiing to gate"
+            ))
+        }
+
+        let assignedGateName = gateDetailForThisFlight()
+        let realCoordinate = aircraft.realCoordinate ?? aircraft.coordinate
+        let predictedCoordinate = predictedTaxiCoordinate(
+            from: realCoordinate,
+            headingDegrees: aircraft.displayHeading,
+            speedKnots: aircraft.speedKnots,
+            elapsedSeconds: min(max(trackerAge, 0), 90),
+            gateCoordinate: airport.referenceCoordinate
+        )
+
+        let assignedGate = airport.gate(named: assignedGateName)
+        guard let gate = assignedGate ?? nearestGate(to: predictedCoordinate, in: airport) else {
+            return finish(TaxiEtaResult(
+                secondsRemaining: nil,
+                distanceMeters: distance(from: predictedCoordinate, to: airport.referenceCoordinate),
+                gateName: nil,
+                confidence: .low,
+                reason: "No BGR gate coordinate matched",
+                statusText: trackerAge > 90 ? "Taxi update delayed" : "Taxiing to gate"
+            ))
+        }
+
+        let etaCoordinate = predictedTaxiCoordinate(
+            from: realCoordinate,
+            headingDegrees: aircraft.displayHeading,
+            speedKnots: aircraft.speedKnots,
+            elapsedSeconds: min(max(trackerAge, 0), 90),
+            gateCoordinate: gate.coordinate
+        )
+        let straightDistanceMeters = distance(from: etaCoordinate, to: gate.coordinate)
+        let gateWasAssigned = assignedGate != nil
+        let gateLabel = gateWasAssigned ? gate.name : "terminal"
+
+        if isAtGate(
+            aircraft: aircraft,
+            gate: gate,
+            estimatedCoordinate: etaCoordinate,
+            trackerAge: trackerAge
+        ) {
+            return finish(TaxiEtaResult(
+                secondsRemaining: 0,
+                distanceMeters: straightDistanceMeters,
+                gateName: gate.name,
+                confidence: gateWasAssigned ? .high : .medium,
+                reason: "Aircraft is close to gate and stopped or nearly stopped",
+                statusText: gateWasAssigned ? "At \(gate.name)" : "At terminal"
+            ))
+        }
+
+        if trackerAge > 90 {
+            let staleStatus = straightDistanceMeters < 250
+                ? "Taxi update delayed • near \(gateLabel)"
+                : "Taxi update delayed • \(gateLabel)"
+            return finish(TaxiEtaResult(
+                secondsRemaining: nil,
+                distanceMeters: straightDistanceMeters,
+                gateName: gate.name,
+                confidence: .stale,
+                reason: "Tracker data is older than 90 seconds during taxi",
+                statusText: staleStatus
+            ))
+        }
+
+        let taxiDistanceMeters = simpleTaxiDistanceMeters(
+            aircraftCoordinate: etaCoordinate,
+            gateCoordinate: gate.coordinate
+        )
+        let taxiSpeedMps = taxiSpeedMetersPerSecond(
+            aircraft: aircraft,
+            distanceMeters: taxiDistanceMeters
+        )
+        let rawSeconds = taxiDistanceMeters / max(taxiSpeedMps, 1.0)
+        let clampedSeconds = clampTaxiEta(
+            seconds: rawSeconds,
+            distanceMeters: straightDistanceMeters
+        )
+        let smoothedSeconds = liveArrivalSmoothing.smoothTaxiEta(
+            trackKey: trackKey,
+            newSeconds: clampedSeconds,
+            trackerAge: trackerAge,
+            now: now
+        )
+
+        return finish(TaxiEtaResult(
+            secondsRemaining: smoothedSeconds,
+            distanceMeters: straightDistanceMeters,
+            gateName: gate.name,
+            confidence: gateWasAssigned ? .high : .medium,
+            reason: gateWasAssigned
+                ? "Calculated from current aircraft position to assigned gate"
+                : "Calculated from current aircraft position to nearest BGR gate",
+            statusText: taxiStatusText(
+                gateLabel: gateLabel,
+                secondsRemaining: smoothedSeconds,
+                distanceMeters: straightDistanceMeters
+            )
+        ))
+    }
+
+    private func nearestGate(to coordinate: CLLocationCoordinate2D, in airport: AirportProfile) -> AirportGate? {
+        airport.gates.min {
+            distance(from: coordinate, to: $0.coordinate) < distance(from: coordinate, to: $1.coordinate)
+        }
+    }
+
+    private func simpleTaxiDistanceMeters(
+        aircraftCoordinate: CLLocationCoordinate2D,
+        gateCoordinate: CLLocationCoordinate2D
+    ) -> Double {
+        distance(from: aircraftCoordinate, to: gateCoordinate) * 1.35
+    }
+
+    private func taxiSpeedMetersPerSecond(aircraft: Aircraft, distanceMeters: Double) -> Double {
+        if let speedKnots = aircraft.speedKnots,
+           speedKnots >= 3,
+           speedKnots <= 35 {
+            return speedKnots * 0.514444
+        }
+
+        if distanceMeters < 250 {
+            return 3.0
+        }
+
+        if distanceMeters < 800 {
+            return 5.0
+        }
+
+        return 7.0
+    }
+
+    private func clampTaxiEta(seconds: Double, distanceMeters: Double) -> Double {
+        if distanceMeters < 75 {
+            return 0
+        }
+
+        if distanceMeters < 150 {
+            return min(seconds, 60)
+        }
+
+        if distanceMeters < 400 {
+            return min(max(seconds, 60), 180)
+        }
+
+        return min(max(seconds, 120), 600)
+    }
+
+    private func isAtGate(
+        aircraft: Aircraft,
+        gate: AirportGate,
+        estimatedCoordinate: CLLocationCoordinate2D,
+        trackerAge: TimeInterval
+    ) -> Bool {
+        let distanceToGate = distance(from: estimatedCoordinate, to: gate.coordinate)
+        let closeToGate = distanceToGate < 120
+        let stoppedOrSlow = aircraft.speedKnots.map { $0 < 3 } ?? (trackerAge > 60)
+
+        if closeToGate && stoppedOrSlow {
+            return true
+        }
+
+        return distanceToGate < 150 && aircraft.speedKnots == nil && trackerAge > 120
+    }
+
+    private func predictedTaxiCoordinate(
+        from coordinate: CLLocationCoordinate2D,
+        headingDegrees: Double?,
+        speedKnots: Double?,
+        elapsedSeconds: TimeInterval,
+        gateCoordinate: CLLocationCoordinate2D
+    ) -> CLLocationCoordinate2D {
+        guard elapsedSeconds > 2,
+              let speedKnots,
+              speedKnots >= 3,
+              speedKnots <= 35 else {
+            return coordinate
+        }
+
+        let distanceToGate = distance(from: coordinate, to: gateCoordinate)
+        guard distanceToGate > 20 else { return coordinate }
+
+        let gateBearing = bearingDegrees(from: coordinate, to: gateCoordinate)
+        let taxiBearing: Double
+        if let headingDegrees,
+           abs(shortestAngleDelta(from: headingDegrees, to: gateBearing)) <= 110 {
+            taxiBearing = headingDegrees
+        } else {
+            taxiBearing = gateBearing
+        }
+
+        let travelMeters = min(speedKnots * 0.514444 * elapsedSeconds, distanceToGate * 0.85)
+        return self.coordinate(
+            from: coordinate,
+            bearingDegrees: taxiBearing,
+            distanceMeters: travelMeters
+        )
+    }
+
+    private func coordinate(
+        from start: CLLocationCoordinate2D,
+        bearingDegrees: Double,
+        distanceMeters: Double
+    ) -> CLLocationCoordinate2D {
+        let earthRadiusMeters = 6_371_000.0
+        let bearing = bearingDegrees * .pi / 180
+        let startLatitude = start.latitude * .pi / 180
+        let startLongitude = start.longitude * .pi / 180
+        let angularDistance = distanceMeters / earthRadiusMeters
+
+        let latitude = asin(
+            sin(startLatitude) * cos(angularDistance) +
+            cos(startLatitude) * sin(angularDistance) * cos(bearing)
+        )
+        let longitude = startLongitude + atan2(
+            sin(bearing) * sin(angularDistance) * cos(startLatitude),
+            cos(angularDistance) - sin(startLatitude) * sin(latitude)
+        )
+
+        return CLLocationCoordinate2D(
+            latitude: latitude * 180 / .pi,
+            longitude: longitude * 180 / .pi
+        )
+    }
+
+    private func taxiStatusText(
+        gateLabel: String,
+        secondsRemaining: Double,
+        distanceMeters: Double
+    ) -> String {
+        if secondsRemaining <= 0 || distanceMeters < 75 {
+            return gateLabel == "terminal" ? "At terminal" : "At \(gateLabel)"
+        }
+
+        if distanceMeters < 150 {
+            return "Approaching \(gateLabel) • <1m"
+        }
+
+        return "Taxiing to \(gateLabel) • \(formatTaxiMinutes(secondsRemaining))"
+    }
+
+    private func formatTaxiMinutes(_ seconds: Double) -> String {
+        let minutes = max(1, Int(ceil(seconds / 60)))
+        return minutes == 1 ? "1m" : "\(minutes)m"
+    }
+
+    private func logTaxiEta(
+        _ result: TaxiEtaResult,
+        aircraft: Aircraft,
+        now: Date,
+        trackerAge: TimeInterval
+    ) {
+        let flightLabel = "\(vm.shortAirline)\(flight.flightNumber)"
+        let etaLabel = result.secondsRemaining.map { String(format: "%.1fm", $0 / 60) } ?? "nil"
+        let speedLabel = aircraft.speedKnots.map { "\(Int(round($0)))kt" } ?? "unknown"
+        let gateLabel = result.gateName ?? "unknown"
+        let signature = [
+            flightLabel,
+            result.statusText,
+            "\(Int(round(result.distanceMeters)))",
+            etaLabel,
+            result.confidence.rawValue
+        ].joined(separator: "|")
+
+        guard liveArrivalSmoothing.shouldLogTaxi(signature: signature, now: now) else {
+            return
+        }
+
+        let source = trackerAge > 3 ? "predicted_position" : "live_position"
+        print("[TaxiETA] flight=\(flightLabel) phase=taxiing gate=\(gateLabel) distanceToGate=\(Int(round(result.distanceMeters)))m speed=\(speedLabel) eta=\(etaLabel) source=\(source) trackerAge=\(Int(round(trackerAge)))s confidence=\(result.confidence.rawValue) reason=\(result.reason)")
+    }
+
+    private func isApproachingDestination(
+        aircraft: Aircraft,
+        from coordinate: CLLocationCoordinate2D,
+        to destination: CLLocationCoordinate2D
+    ) -> Bool {
+        guard let heading = aircraft.displayHeading else {
+            return true
+        }
+
+        let bearing = bearingDegrees(from: coordinate, to: destination)
+        return abs(shortestAngleDelta(from: heading, to: bearing)) <= 75
+    }
+
+    private func trackerAge(for aircraft: Aircraft, now: Date) -> TimeInterval {
+        max(0, now.timeIntervalSince(aircraft.lastSeen)) + max(0, aircraft.lastPositionAge ?? 0)
+    }
+
+    private func logArrivalCard(
+        _ metrics: LiveArrivalMetrics,
+        aircraft: Aircraft,
+        oldProgress: Double?,
+        now: Date
+    ) {
+        let progressPercent = Int(round(metrics.progress * 100))
+        let oldProgressLabel = oldProgress.map { "\(Int(round($0 * 100)))" } ?? "nil"
+        let estimatedArrival = metrics.etaMinutes
+            .map { formatAirportTime(now.addingTimeInterval(TimeInterval($0 * 60))) }
+            ?? vm.arrivalTargetDate().map(formatAirportTime)
+            ?? "unknown"
+        let distanceLabel = metrics.distanceToDestinationNM
+            .map { String(format: "%.1fNM", $0) }
+            ?? "unknown"
+        let altitudeLabel = aircraft.altitude
+            .map { "\(Int(round(metersToFeet($0))))ft" }
+            ?? "unknown"
+        let speedLabel = aircraft.speedKnots
+            .map { "\(Int(round($0)))kt" }
+            ?? "unknown"
+        let headingLabel = aircraft.displayHeading
+            .map { "\(Int(round($0)))" }
+            ?? "unknown"
+        let ageLabel = "\(Int(round(trackerAge(for: aircraft, now: now))))s"
+        let signature = [
+            "\(vm.shortAirline)\(flight.flightNumber)",
+            metrics.statusText,
+            "\(progressPercent)",
+            metrics.phase.rawValue,
+            "\(metrics.etaMinutes ?? -1)"
+        ].joined(separator: "|")
+
+        if liveArrivalSmoothing.shouldLog(signature: signature, now: now) {
+            print("[ArrivalCard] \(vm.shortAirline)\(flight.flightNumber) schedule=\(flight.time) estimated=\(estimatedArrival) shown=\(metrics.statusText) progress=\(progressPercent) oldProgress=\(oldProgressLabel) distance=\(distanceLabel) altitude=\(altitudeLabel) speed=\(speedLabel) heading=\(headingLabel) trackerAge=\(ageLabel) phase=\(metrics.phase.rawValue) confidence=\(metrics.confidence.rawValue) reason=\(metrics.reason)")
+        }
+
+        if metrics.phase != .stale,
+           let distanceToDestinationNM = metrics.distanceToDestinationNM,
+           let etaMinutes = metrics.etaMinutes,
+           distanceToDestinationNM <= 10,
+           etaMinutes > 10 {
+            print("[ETA BUG] Flight is close to BGR but displayed ETA is too high. flight=\(vm.shortAirline)\(flight.flightNumber) distance=\(distanceLabel) eta=\(etaMinutes)m")
+        }
+    }
+
+    private func inferredWindow(now: Date, progress: Double, target: Date?) -> (start: Date, end: Date)? {
+        guard let end = target else { return nil }
+
+        let clamped = min(max(progress, 0), 1)
+        if clamped <= 0 {
+            return (start: now, end: end)
+        }
+
+        if clamped >= 0.999 {
+            let fallback = vm.routeDuration() ?? (70 * 60)
+            return (start: end.addingTimeInterval(-fallback), end: end)
+        }
+
+        let remaining = max(0, end.timeIntervalSince(now))
+        let elapsed = remaining * (clamped / max(1 - clamped, 0.01))
+        return (start: now.addingTimeInterval(-elapsed), end: end)
+    }
+
+    private func bearingDegrees(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D) -> Double {
+        let startLat = start.latitude * .pi / 180
+        let startLon = start.longitude * .pi / 180
+        let endLat = end.latitude * .pi / 180
+        let endLon = end.longitude * .pi / 180
+        let deltaLon = endLon - startLon
+        let y = sin(deltaLon) * cos(endLat)
+        let x = cos(startLat) * sin(endLat) - sin(startLat) * cos(endLat) * cos(deltaLon)
+        return normalizedDegrees((atan2(y, x) * 180 / .pi))
+    }
+
+    private func shortestAngleDelta(from old: Double, to new: Double) -> Double {
+        var delta = (new - old).truncatingRemainder(dividingBy: 360)
+        if delta > 180 { delta -= 360 }
+        if delta < -180 { delta += 360 }
+        return delta
+    }
+
+    private func normalizedDegrees(_ degrees: Double) -> Double {
+        let value = degrees.truncatingRemainder(dividingBy: 360)
+        return value < 0 ? value + 360 : value
+    }
+
+    private func metersToFeet(_ meters: Double) -> Double {
+        meters / 0.3048
+    }
+
+    private func clamp(_ value: Int, min minimum: Int, max maximum: Int) -> Int {
+        Swift.min(Swift.max(value, minimum), maximum)
+    }
+
+    private func formatAirportTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "h:mma"
+        return formatter.string(from: date)
+            .replacingOccurrences(of: "AM", with: "A")
+            .replacingOccurrences(of: "PM", with: "P")
+    }
+
+    private func distance(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D) -> CLLocationDistance {
+        CLLocation(latitude: from.latitude, longitude: from.longitude)
+            .distance(from: CLLocation(latitude: to.latitude, longitude: to.longitude))
+    }
+
+    private func nauticalMiles(_ value: Double) -> Double {
+        value * 1852
+    }
+
+    private func feet(_ value: Double) -> Double {
+        value * 0.3048
+    }
+}

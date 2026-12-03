@@ -1,0 +1,47 @@
+{
+  "airports": [
+    {
+      "airportCode": "BGR",
+      "referenceCoordinate": {
+        "latitude": 44.8074,
+        "longitude": -68.8281
+      },
+      "elevationFeet": 192,
+      "timeZone": "America/New_York",
+      "gates": [
+        {
+          "name": "Gate 1",
+          "coordinate": {
+            "latitude": 44.8070,
+            "longitude": -68.8198
+          },
+          "terminalName": "BGR Terminal"
+        },
+        {
+          "name": "Gate 2",
+          "coordinate": {
+            "latitude": 44.8072,
+            "longitude": -68.8204
+          },
+          "terminalName": "BGR Terminal"
+        },
+        {
+          "name": "Gate 3",
+          "coordinate": {
+            "latitude": 44.8074,
+            "longitude": -68.8210
+          },
+          "terminalName": "BGR Terminal"
+        },
+        {
+          "name": "Gate 4",
+          "coordinate": {
+            "latitude": 44.8076,
+            "longitude": -68.8216
+          },
+          "terminalName": "BGR Terminal"
+        }
+      ]
+    }
+  ]
+}

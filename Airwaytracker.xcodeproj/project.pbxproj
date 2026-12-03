@@ -3,22 +3,178 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 63;
 	objects = {
 
 /* Begin PBXBuildFile section */
+		47423E8F07D9472CB79E0825 /* Aircraft3DMarkerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9214CE117DB34FB19A1ECD11 /* Aircraft3DMarkerView.swift */; };
+		74198F061F4A4E6FB2C4F162 /* PlaceholderAircraftMarkerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01BFA3C909354AC582AB9041 /* PlaceholderAircraftMarkerView.swift */; };
+		7CF91C7B2AD640A798308362 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = F602FEC49568473AA04AAA08 /* Models */; };
+		80B5A2450964457BB5D1D869 /* AircraftModelCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 008056A324434D06A3E07DE7 /* AircraftModelCache.swift */; };
+		8C039F652FEA110300E659AB /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F642FEA110300E659AB /* FirebaseAnalytics */; };
+		8C039F672FEA110300E659AB /* FirebaseAnalyticsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F662FEA110300E659AB /* FirebaseAnalyticsCore */; };
+		8C039F692FEA110300E659AB /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F682FEA110300E659AB /* FirebaseAppCheck */; };
+		8C039F6B2FEA110300E659AB /* FirebaseAppDistribution-Beta in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F6A2FEA110300E659AB /* FirebaseAppDistribution-Beta */; };
+		8C039F6D2FEA110300E659AB /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F6C2FEA110300E659AB /* FirebaseAuth */; };
+		8C039F6F2FEA110300E659AB /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F6E2FEA110300E659AB /* FirebaseCore */; };
+		8C039F712FEA110300E659AB /* FirebaseDatabase in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F702FEA110300E659AB /* FirebaseDatabase */; };
+		8C039F732FEA110300E659AB /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F722FEA110300E659AB /* FirebaseFirestore */; };
+		8C039F752FEA110300E659AB /* FirebaseInAppMessaging-Beta in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F742FEA110300E659AB /* FirebaseInAppMessaging-Beta */; };
+		8C039F772FEA110300E659AB /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F762FEA110300E659AB /* FirebaseMessaging */; };
+		8C039F792FEA110300E659AB /* FirebasePerformance in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F782FEA110300E659AB /* FirebasePerformance */; };
+		8C039F7B2FEA110300E659AB /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 8C039F7A2FEA110300E659AB /* FirebaseStorage */; };
+		8CB3AB122F2AED7400C16CEC /* LiveActivityDiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB112F2AED5B00C16CEC /* LiveActivityDiagnosticsView.swift */; };
+		8CB3AB152F2AF3D200C16CEC /* TakeoffAirplaneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB132F2AF39100C16CEC /* TakeoffAirplaneView.swift */; };
+		8CB3AB172F2AF4C800C16CEC /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB162F2AF4C800C16CEC /* RootView.swift */; };
+		8CB3AB1A2F2AFC4700C16CEC /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 8CB3AB192F2AFC4700C16CEC /* FirebaseAnalytics */; };
+		8CB3AB1C2F2AFC4700C16CEC /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 8CB3AB1B2F2AFC4700C16CEC /* FirebaseAuth */; };
+		8CB3AB1E2F2AFC4700C16CEC /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8CB3AB1D2F2AFC4700C16CEC /* FirebaseCore */; };
+		8CB3AB202F2AFC4700C16CEC /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 8CB3AB1F2F2AFC4700C16CEC /* FirebaseCrashlytics */; };
+		8CB3AB222F2AFC4700C16CEC /* FirebaseDatabase in Frameworks */ = {isa = PBXBuildFile; productRef = 8CB3AB212F2AFC4700C16CEC /* FirebaseDatabase */; };
+		8CB3AB242F2AFC4700C16CEC /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 8CB3AB232F2AFC4700C16CEC /* FirebaseFirestore */; };
+		8CB3AB262F2AFC4700C16CEC /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 8CB3AB252F2AFC4700C16CEC /* FirebaseMessaging */; };
+		8CB3AB282F2AFC4700C16CEC /* FirebasePerformance in Frameworks */ = {isa = PBXBuildFile; productRef = 8CB3AB272F2AFC4700C16CEC /* FirebasePerformance */; };
+		8CB3AB2A2F2AFC4700C16CEC /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 8CB3AB292F2AFC4700C16CEC /* FirebaseStorage */; };
+		8CB3AB2E2F2AFE0400C16CEC /* MapairplaneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB2D2F2AFE0400C16CEC /* MapairplaneView.swift */; };
+		8CB3AB302F2AFE1400C16CEC /* WeatherPView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB2F2F2AFE1400C16CEC /* WeatherPView.swift */; };
+		8CB3AB322F2AFE1A00C16CEC /* MapairplaneViewtrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB312F2AFE1A00C16CEC /* MapairplaneViewtrack.swift */; };
+		8CB3AB342F2AFE1E00C16CEC /* AircraftDataFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB332F2AFE1E00C16CEC /* AircraftDataFetcher.swift */; };
+		8CB3AB372F2AFE8100C16CEC /* BorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB362F2AFE8100C16CEC /* BorderView.swift */; };
+		8CB3AB392F2AFE8500C16CEC /* BarcodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB382F2AFE8500C16CEC /* BarcodeView.swift */; };
+		8CB3AB3B2F2AFE8900C16CEC /* BagTagView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB3A2F2AFE8900C16CEC /* BagTagView.swift */; };
+		8CB3AB3E2F2AFEC400C16CEC /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB3D2F2AFEC400C16CEC /* HomeView.swift */; };
+		8CB3AB402F2AFEC900C16CEC /* SignUpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB3F2F2AFEC900C16CEC /* SignUpView.swift */; };
+		8CB3AB422F2AFECC00C16CEC /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB412F2AFECC00C16CEC /* LoginView.swift */; };
+		8CB3AB442F2AFED000C16CEC /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB432F2AFED000C16CEC /* ProfileView.swift */; };
+		8CB3AB482F2AFF2100C16CEC /* FlashcardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB472F2AFF2100C16CEC /* FlashcardsView.swift */; };
+		8CB3AB4A2F2AFF2500C16CEC /* AddFlashcardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB492F2AFF2500C16CEC /* AddFlashcardView.swift */; };
+		8CB3AB4C2F2AFF2800C16CEC /* FlashcardReviewSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB4B2F2AFF2800C16CEC /* FlashcardReviewSummaryView.swift */; };
+		8CB3AB4E2F2AFF2B00C16CEC /* AllQuestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB4D2F2AFF2B00C16CEC /* AllQuestions.swift */; };
+		8CB3AB502F2AFF2F00C16CEC /* uploadTrainingFlashcards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB4F2F2AFF2F00C16CEC /* uploadTrainingFlashcards.swift */; };
+		8CB3AB542F2AFF6D00C16CEC /* MiniAircarftMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB522F2AFF6D00C16CEC /* MiniAircarftMapView.swift */; };
+		8CB3AB562F2AFF7C00C16CEC /* FlightFetcherView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB552F2AFF7C00C16CEC /* FlightFetcherView.swift */; };
+		8CB3AB582F2AFF8100C16CEC /* AirportCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB572F2AFF8100C16CEC /* AirportCardView.swift */; };
+		8CB3AB5A2F2AFF8600C16CEC /* Flight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB592F2AFF8600C16CEC /* Flight.swift */; };
+		8CB3AB5C2F2AFF8B00C16CEC /* FlightListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB5B2F2AFF8B00C16CEC /* FlightListView.swift */; };
+		8CB3AB5E2F2AFF9000C16CEC /* FlightRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB5D2F2AFF9000C16CEC /* FlightRow.swift */; };
+		8CB3AB602F2AFF9300C16CEC /* FlightProgressBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB5F2F2AFF9300C16CEC /* FlightProgressBar.swift */; };
+		8CB3AB622F2AFF9800C16CEC /* AircraftInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB612F2AFF9800C16CEC /* AircraftInfo.swift */; };
+		8CB3AB642F2AFFA400C16CEC /* AircraftDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB632F2AFFA400C16CEC /* AircraftDetailView.swift */; };
+		8CB3AB662F2AFFAA00C16CEC /* AircraftFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB652F2AFFAA00C16CEC /* AircraftFetcher.swift */; };
+		8CB3AB6B2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 8CB3AB6A2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 */; };
+		8CB3AB6D2F2B06CF00C16CEC /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 8CB3AB6C2F2B06CF00C16CEC /* GoogleService-Info.plist */; };
+		8CB3AB702F2B0A7400C16CEC /* FlightLiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB6F2F2B0A6900C16CEC /* FlightLiveActivityManager.swift */; };
+		8CB3AB722F2B0D3400C16CEC /* NotificationListen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB712F2B0D1700C16CEC /* NotificationListen.swift */; };
+		8CB3AB742F3003CC00C16CEC /* FlightPhase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB732F3003BF00C16CEC /* FlightPhase.swift */; };
+		8CB3AB752F3003E500C16CEC /* FlightPhase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB732F3003BF00C16CEC /* FlightPhase.swift */; };
+		8CB3AB772F31A01100C16CEC /* AircraftInfoSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB762F319FFA00C16CEC /* AircraftInfoSheet.swift */; };
+		8CB3AB792F33EECD00C16CEC /* ArrivalFlightState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB782F33EEB200C16CEC /* ArrivalFlightState.swift */; };
+		8CB3AB7C2F33EF6B00C16CEC /* FlightRowViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB7B2F33EF5900C16CEC /* FlightRowViewModel.swift */; };
 		8CE0FB392F2307FA00FE8898 /* AirwaytrackerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE0FB382F2307FA00FE8898 /* AirwaytrackerApp.swift */; };
 		8CE0FB3B2F2307FA00FE8898 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE0FB3A2F2307FA00FE8898 /* ContentView.swift */; };
 		8CE0FB3D2F2307FB00FE8898 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8CE0FB3C2F2307FB00FE8898 /* Assets.xcassets */; };
 		8CE0FB402F2307FC00FE8898 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8CE0FB3F2F2307FC00FE8898 /* Preview Assets.xcassets */; };
+		8CE0FB4D2F2308E900FE8898 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8CE0FB4C2F2308E900FE8898 /* WidgetKit.framework */; };
+		8CE0FB4F2F2308E900FE8898 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8CE0FB4E2F2308E900FE8898 /* SwiftUI.framework */; };
+		8CE0FB522F2308E900FE8898 /* FlightLiveActivityExtensionBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE0FB512F2308E900FE8898 /* FlightLiveActivityExtensionBundle.swift */; };
+		8CE0FB542F2308E900FE8898 /* FlightLiveActivityExtensionLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE0FB532F2308E900FE8898 /* FlightLiveActivityExtensionLiveActivity.swift */; };
+		8CE0FB562F2308E900FE8898 /* FlightLiveActivityExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE0FB552F2308E900FE8898 /* FlightLiveActivityExtension.swift */; };
+		8CE0FB582F2308EA00FE8898 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8CE0FB572F2308EA00FE8898 /* Assets.xcassets */; };
+		8CE0FB5C2F2308EA00FE8898 /* FlightLiveActivityExtensionExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8CE0FB4A2F2308E900FE8898 /* FlightLiveActivityExtensionExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		8CE0FB622F2311DD00FE8898 /* FlightAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE0FB612F2311DD00FE8898 /* FlightAttributes.swift */; };
+		8CE0FB632F2311DD00FE8898 /* FlightAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE0FB612F2311DD00FE8898 /* FlightAttributes.swift */; };
+		A3157130710047058C0A5BBE /* AircraftRenderAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = C35C60D5348A4184A9DE8015 /* AircraftRenderAsset.swift */; };
+		AA069894BAF9419B8E1DCF7F /* AircraftMapMarkerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 839CA4B725E041EBA0ABC1D2 /* AircraftMapMarkerView.swift */; };
+		C8C506DDF6694F7988F690B9 /* AircraftMotionSmoother.swift in Sources */ = {isa = PBXBuildFile; fileRef = 757EF2C5244F455E9DAB2D6C /* AircraftMotionSmoother.swift */; };
+		F5B68A554A184FCBB983F23B /* AircraftRealityViewRepresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 298682260AEA422784C6E642 /* AircraftRealityViewRepresentable.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		8CE0FB5A2F2308EA00FE8898 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8CE0FB2D2F2307FA00FE8898 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8CE0FB492F2308E900FE8898;
+			remoteInfo = FlightLiveActivityExtensionExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		8CE0FB602F2308EA00FE8898 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				8CE0FB5C2F2308EA00FE8898 /* FlightLiveActivityExtensionExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		008056A324434D06A3E07DE7 /* AircraftModelCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftModelCache.swift; sourceTree = "<group>"; };
+		01BFA3C909354AC582AB9041 /* PlaceholderAircraftMarkerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceholderAircraftMarkerView.swift; sourceTree = "<group>"; };
+		298682260AEA422784C6E642 /* AircraftRealityViewRepresentable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftRealityViewRepresentable.swift; sourceTree = "<group>"; };
+		5E0444980E1441DB8E4A8E5F /* Resources */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources; sourceTree = "<group>"; };
+		757EF2C5244F455E9DAB2D6C /* AircraftMotionSmoother.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftMotionSmoother.swift; sourceTree = "<group>"; };
+		839CA4B725E041EBA0ABC1D2 /* AircraftMapMarkerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftMapMarkerView.swift; sourceTree = "<group>"; };
+		8CB3AB112F2AED5B00C16CEC /* LiveActivityDiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityDiagnosticsView.swift; sourceTree = "<group>"; };
+		8CB3AB132F2AF39100C16CEC /* TakeoffAirplaneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakeoffAirplaneView.swift; sourceTree = "<group>"; };
+		8CB3AB162F2AF4C800C16CEC /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		8CB3AB2D2F2AFE0400C16CEC /* MapairplaneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapairplaneView.swift; sourceTree = "<group>"; };
+		8CB3AB2F2F2AFE1400C16CEC /* WeatherPView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherPView.swift; sourceTree = "<group>"; };
+		8CB3AB312F2AFE1A00C16CEC /* MapairplaneViewtrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapairplaneViewtrack.swift; sourceTree = "<group>"; };
+		8CB3AB332F2AFE1E00C16CEC /* AircraftDataFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftDataFetcher.swift; sourceTree = "<group>"; };
+		8CB3AB362F2AFE8100C16CEC /* BorderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BorderView.swift; sourceTree = "<group>"; };
+		8CB3AB382F2AFE8500C16CEC /* BarcodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeView.swift; sourceTree = "<group>"; };
+		8CB3AB3A2F2AFE8900C16CEC /* BagTagView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BagTagView.swift; sourceTree = "<group>"; };
+		8CB3AB3D2F2AFEC400C16CEC /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		8CB3AB3F2F2AFEC900C16CEC /* SignUpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignUpView.swift; sourceTree = "<group>"; };
+		8CB3AB412F2AFECC00C16CEC /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		8CB3AB432F2AFED000C16CEC /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		8CB3AB472F2AFF2100C16CEC /* FlashcardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlashcardsView.swift; sourceTree = "<group>"; };
+		8CB3AB492F2AFF2500C16CEC /* AddFlashcardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddFlashcardView.swift; sourceTree = "<group>"; };
+		8CB3AB4B2F2AFF2800C16CEC /* FlashcardReviewSummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlashcardReviewSummaryView.swift; sourceTree = "<group>"; };
+		8CB3AB4D2F2AFF2B00C16CEC /* AllQuestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AllQuestions.swift; sourceTree = "<group>"; };
+		8CB3AB4F2F2AFF2F00C16CEC /* uploadTrainingFlashcards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = uploadTrainingFlashcards.swift; sourceTree = "<group>"; };
+		8CB3AB522F2AFF6D00C16CEC /* MiniAircarftMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniAircarftMapView.swift; sourceTree = "<group>"; };
+		8CB3AB552F2AFF7C00C16CEC /* FlightFetcherView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightFetcherView.swift; sourceTree = "<group>"; };
+		8CB3AB572F2AFF8100C16CEC /* AirportCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirportCardView.swift; sourceTree = "<group>"; };
+		8CB3AB592F2AFF8600C16CEC /* Flight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Flight.swift; sourceTree = "<group>"; };
+		8CB3AB5B2F2AFF8B00C16CEC /* FlightListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightListView.swift; sourceTree = "<group>"; };
+		8CB3AB5D2F2AFF9000C16CEC /* FlightRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightRow.swift; sourceTree = "<group>"; };
+		8CB3AB5F2F2AFF9300C16CEC /* FlightProgressBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightProgressBar.swift; sourceTree = "<group>"; };
+		8CB3AB612F2AFF9800C16CEC /* AircraftInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftInfo.swift; sourceTree = "<group>"; };
+		8CB3AB632F2AFFA400C16CEC /* AircraftDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftDetailView.swift; sourceTree = "<group>"; };
+		8CB3AB652F2AFFAA00C16CEC /* AircraftFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftFetcher.swift; sourceTree = "<group>"; };
+		8CB3AB6A2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "airplane-uhd_3840_2160_25fps.mp4"; sourceTree = "<group>"; };
+		8CB3AB6C2F2B06CF00C16CEC /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
+		8CB3AB6F2F2B0A6900C16CEC /* FlightLiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightLiveActivityManager.swift; sourceTree = "<group>"; };
+		8CB3AB712F2B0D1700C16CEC /* NotificationListen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationListen.swift; sourceTree = "<group>"; };
+		8CB3AB732F3003BF00C16CEC /* FlightPhase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightPhase.swift; sourceTree = "<group>"; };
+		8CB3AB762F319FFA00C16CEC /* AircraftInfoSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftInfoSheet.swift; sourceTree = "<group>"; };
+		8CB3AB782F33EEB200C16CEC /* ArrivalFlightState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArrivalFlightState.swift; sourceTree = "<group>"; };
+		8CB3AB7B2F33EF5900C16CEC /* FlightRowViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightRowViewModel.swift; sourceTree = "<group>"; };
 		8CE0FB352F2307FA00FE8898 /* Airwaytracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Airwaytracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8CE0FB382F2307FA00FE8898 /* AirwaytrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirwaytrackerApp.swift; sourceTree = "<group>"; };
 		8CE0FB3A2F2307FA00FE8898 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		8CE0FB3C2F2307FB00FE8898 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		8CE0FB3F2F2307FC00FE8898 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
+		8CE0FB4A2F2308E900FE8898 /* FlightLiveActivityExtensionExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FlightLiveActivityExtensionExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		8CE0FB4C2F2308E900FE8898 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		8CE0FB4E2F2308E900FE8898 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		8CE0FB512F2308E900FE8898 /* FlightLiveActivityExtensionBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightLiveActivityExtensionBundle.swift; sourceTree = "<group>"; };
+		8CE0FB532F2308E900FE8898 /* FlightLiveActivityExtensionLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightLiveActivityExtensionLiveActivity.swift; sourceTree = "<group>"; };
+		8CE0FB552F2308E900FE8898 /* FlightLiveActivityExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightLiveActivityExtension.swift; sourceTree = "<group>"; };
+		8CE0FB572F2308EA00FE8898 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		8CE0FB592F2308EA00FE8898 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		8CE0FB612F2311DD00FE8898 /* FlightAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightAttributes.swift; sourceTree = "<group>"; };
+		8CE0FB642F23161B00FE8898 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		9214CE117DB34FB19A1ECD11 /* Aircraft3DMarkerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Aircraft3DMarkerView.swift; sourceTree = "<group>"; };
+		C35C60D5348A4184A9DE8015 /* AircraftRenderAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftRenderAsset.swift; sourceTree = "<group>"; };
+		F602FEC49568473AA04AAA08 /* Models */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Models; path = Airwaytracker/Resources/Models; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -26,17 +182,195 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8CB3AB222F2AFC4700C16CEC /* FirebaseDatabase in Frameworks */,
+				8C039F6F2FEA110300E659AB /* FirebaseCore in Frameworks */,
+				8C039F792FEA110300E659AB /* FirebasePerformance in Frameworks */,
+				8CB3AB1A2F2AFC4700C16CEC /* FirebaseAnalytics in Frameworks */,
+				8CB3AB2A2F2AFC4700C16CEC /* FirebaseStorage in Frameworks */,
+				8C039F732FEA110300E659AB /* FirebaseFirestore in Frameworks */,
+				8C039F6B2FEA110300E659AB /* FirebaseAppDistribution-Beta in Frameworks */,
+				8CB3AB262F2AFC4700C16CEC /* FirebaseMessaging in Frameworks */,
+				8C039F712FEA110300E659AB /* FirebaseDatabase in Frameworks */,
+				8C039F772FEA110300E659AB /* FirebaseMessaging in Frameworks */,
+				8C039F6D2FEA110300E659AB /* FirebaseAuth in Frameworks */,
+				8C039F7B2FEA110300E659AB /* FirebaseStorage in Frameworks */,
+				8C039F692FEA110300E659AB /* FirebaseAppCheck in Frameworks */,
+				8CB3AB202F2AFC4700C16CEC /* FirebaseCrashlytics in Frameworks */,
+				8C039F752FEA110300E659AB /* FirebaseInAppMessaging-Beta in Frameworks */,
+				8CB3AB1E2F2AFC4700C16CEC /* FirebaseCore in Frameworks */,
+				8CB3AB1C2F2AFC4700C16CEC /* FirebaseAuth in Frameworks */,
+				8C039F672FEA110300E659AB /* FirebaseAnalyticsCore in Frameworks */,
+				8CB3AB282F2AFC4700C16CEC /* FirebasePerformance in Frameworks */,
+				8C039F652FEA110300E659AB /* FirebaseAnalytics in Frameworks */,
+				8CB3AB242F2AFC4700C16CEC /* FirebaseFirestore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8CE0FB472F2308E900FE8898 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8CE0FB4F2F2308E900FE8898 /* SwiftUI.framework in Frameworks */,
+				8CE0FB4D2F2308E900FE8898 /* WidgetKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		0B39E703362840F195359116 /* Map */ = {
+			isa = PBXGroup;
+			children = (
+				839CA4B725E041EBA0ABC1D2 /* AircraftMapMarkerView.swift */,
+				9214CE117DB34FB19A1ECD11 /* Aircraft3DMarkerView.swift */,
+				298682260AEA422784C6E642 /* AircraftRealityViewRepresentable.swift */,
+				01BFA3C909354AC582AB9041 /* PlaceholderAircraftMarkerView.swift */,
+			);
+			path = Map;
+			sourceTree = "<group>";
+		};
+		87B098F479D442F49BC1C494 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				008056A324434D06A3E07DE7 /* AircraftModelCache.swift */,
+				757EF2C5244F455E9DAB2D6C /* AircraftMotionSmoother.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		8CA821BC2FEC199000320D22 /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				F602FEC49568473AA04AAA08 /* Models */,
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
+		8CB3AB142F2AF39100C16CEC /* AirplaneHomeAnination */ = {
+			isa = PBXGroup;
+			children = (
+				8CB3AB132F2AF39100C16CEC /* TakeoffAirplaneView.swift */,
+			);
+			path = AirplaneHomeAnination;
+			sourceTree = "<group>";
+		};
+		8CB3AB2B2F2AFC9A00C16CEC /* MainFolder */ = {
+			isa = PBXGroup;
+			children = (
+				8CB3AB162F2AF4C800C16CEC /* RootView.swift */,
+				8CE0FB3A2F2307FA00FE8898 /* ContentView.swift */,
+				8CE0FB382F2307FA00FE8898 /* AirwaytrackerApp.swift */,
+			);
+			path = MainFolder;
+			sourceTree = "<group>";
+		};
+		8CB3AB2C2F2AFDEE00C16CEC /* Airplanetrackercode */ = {
+			isa = PBXGroup;
+			children = (
+				8CB3AB2D2F2AFE0400C16CEC /* MapairplaneView.swift */,
+				8CB3AB2F2F2AFE1400C16CEC /* WeatherPView.swift */,
+				8CB3AB312F2AFE1A00C16CEC /* MapairplaneViewtrack.swift */,
+				8CB3AB332F2AFE1E00C16CEC /* AircraftDataFetcher.swift */,
+				8CE0FB612F2311DD00FE8898 /* FlightAttributes.swift */,
+			);
+			path = Airplanetrackercode;
+			sourceTree = "<group>";
+		};
+		8CB3AB352F2AFE7200C16CEC /* BagTagCode */ = {
+			isa = PBXGroup;
+			children = (
+				8CB3AB362F2AFE8100C16CEC /* BorderView.swift */,
+				8CB3AB382F2AFE8500C16CEC /* BarcodeView.swift */,
+				8CB3AB3A2F2AFE8900C16CEC /* BagTagView.swift */,
+			);
+			path = BagTagCode;
+			sourceTree = "<group>";
+		};
+		8CB3AB3C2F2AFEAA00C16CEC /* SignUp-Login */ = {
+			isa = PBXGroup;
+			children = (
+				8CB3AB3D2F2AFEC400C16CEC /* HomeView.swift */,
+				8CB3AB3F2F2AFEC900C16CEC /* SignUpView.swift */,
+				8CB3AB412F2AFECC00C16CEC /* LoginView.swift */,
+				8CB3AB432F2AFED000C16CEC /* ProfileView.swift */,
+			);
+			path = "SignUp-Login";
+			sourceTree = "<group>";
+		};
+		8CB3AB462F2AFF0800C16CEC /* Flashcard */ = {
+			isa = PBXGroup;
+			children = (
+				8CB3AB472F2AFF2100C16CEC /* FlashcardsView.swift */,
+				8CB3AB492F2AFF2500C16CEC /* AddFlashcardView.swift */,
+				8CB3AB4B2F2AFF2800C16CEC /* FlashcardReviewSummaryView.swift */,
+				8CB3AB4D2F2AFF2B00C16CEC /* AllQuestions.swift */,
+				8CB3AB4F2F2AFF2F00C16CEC /* uploadTrainingFlashcards.swift */,
+			);
+			path = Flashcard;
+			sourceTree = "<group>";
+		};
+		8CB3AB512F2AFF5700C16CEC /* KeyPlaneTracker */ = {
+			isa = PBXGroup;
+			children = (
+				8CB3AB762F319FFA00C16CEC /* AircraftInfoSheet.swift */,
+				8CB3AB732F3003BF00C16CEC /* FlightPhase.swift */,
+				8CB3AB532F2AFF6D00C16CEC /* MiniMapAircraft */,
+				8CB3AB552F2AFF7C00C16CEC /* FlightFetcherView.swift */,
+				8CB3AB572F2AFF8100C16CEC /* AirportCardView.swift */,
+				8CB3AB592F2AFF8600C16CEC /* Flight.swift */,
+				8CB3AB5B2F2AFF8B00C16CEC /* FlightListView.swift */,
+				8CB3AB7A2F33EEF000C16CEC /* FlightRowFolder */,
+				8CB3AB5F2F2AFF9300C16CEC /* FlightProgressBar.swift */,
+				8CB3AB612F2AFF9800C16CEC /* AircraftInfo.swift */,
+				8CB3AB632F2AFFA400C16CEC /* AircraftDetailView.swift */,
+				8CB3AB652F2AFFAA00C16CEC /* AircraftFetcher.swift */,
+			);
+			path = KeyPlaneTracker;
+			sourceTree = "<group>";
+		};
+		8CB3AB532F2AFF6D00C16CEC /* MiniMapAircraft */ = {
+			isa = PBXGroup;
+			children = (
+				8CB3AB522F2AFF6D00C16CEC /* MiniAircarftMapView.swift */,
+			);
+			path = MiniMapAircraft;
+			sourceTree = "<group>";
+		};
+		8CB3AB672F2AFFD400C16CEC /* DiagnosticFolder */ = {
+			isa = PBXGroup;
+			children = (
+				8CB3AB112F2AED5B00C16CEC /* LiveActivityDiagnosticsView.swift */,
+			);
+			path = DiagnosticFolder;
+			sourceTree = "<group>";
+		};
+		8CB3AB6E2F2B0A4400C16CEC /* MainLIveWidgetTrackerFolder */ = {
+			isa = PBXGroup;
+			children = (
+				8CB3AB712F2B0D1700C16CEC /* NotificationListen.swift */,
+				8CB3AB6F2F2B0A6900C16CEC /* FlightLiveActivityManager.swift */,
+			);
+			path = MainLIveWidgetTrackerFolder;
+			sourceTree = "<group>";
+		};
+		8CB3AB7A2F33EEF000C16CEC /* FlightRowFolder */ = {
+			isa = PBXGroup;
+			children = (
+				8CB3AB7B2F33EF5900C16CEC /* FlightRowViewModel.swift */,
+				8CB3AB5D2F2AFF9000C16CEC /* FlightRow.swift */,
+				8CB3AB782F33EEB200C16CEC /* ArrivalFlightState.swift */,
+			);
+			path = FlightRowFolder;
+			sourceTree = "<group>";
+		};
 		8CE0FB2C2F2307FA00FE8898 = {
 			isa = PBXGroup;
 			children = (
 				8CE0FB372F2307FA00FE8898 /* Airwaytracker */,
+				8CE0FB502F2308E900FE8898 /* FlightLiveActivityExtension */,
+				8CE0FB4B2F2308E900FE8898 /* Frameworks */,
 				8CE0FB362F2307FA00FE8898 /* Products */,
+				8CA821BC2FEC199000320D22 /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -44,6 +378,7 @@
 			isa = PBXGroup;
 			children = (
 				8CE0FB352F2307FA00FE8898 /* Airwaytracker.app */,
+				8CE0FB4A2F2308E900FE8898 /* FlightLiveActivityExtensionExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -51,10 +386,24 @@
 		8CE0FB372F2307FA00FE8898 /* Airwaytracker */ = {
 			isa = PBXGroup;
 			children = (
-				8CE0FB382F2307FA00FE8898 /* AirwaytrackerApp.swift */,
-				8CE0FB3A2F2307FA00FE8898 /* ContentView.swift */,
+				D7F8E0A388394E658F54E42A /* Models */,
+				87B098F479D442F49BC1C494 /* Services */,
+				F75F1E0DF98A46408B1FE1FB /* Views */,
+				5E0444980E1441DB8E4A8E5F /* Resources */,
+				8CB3AB6E2F2B0A4400C16CEC /* MainLIveWidgetTrackerFolder */,
+				8CB3AB672F2AFFD400C16CEC /* DiagnosticFolder */,
+				8CB3AB512F2AFF5700C16CEC /* KeyPlaneTracker */,
+				8CB3AB462F2AFF0800C16CEC /* Flashcard */,
+				8CB3AB3C2F2AFEAA00C16CEC /* SignUp-Login */,
+				8CB3AB352F2AFE7200C16CEC /* BagTagCode */,
+				8CB3AB2C2F2AFDEE00C16CEC /* Airplanetrackercode */,
+				8CB3AB2B2F2AFC9A00C16CEC /* MainFolder */,
 				8CE0FB3C2F2307FB00FE8898 /* Assets.xcassets */,
+				8CE0FB642F23161B00FE8898 /* Info.plist */,
+				8CB3AB6A2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 */,
+				8CB3AB6C2F2B06CF00C16CEC /* GoogleService-Info.plist */,
 				8CE0FB3E2F2307FC00FE8898 /* Preview Content */,
+				8CB3AB142F2AF39100C16CEC /* AirplaneHomeAnination */,
 			);
 			path = Airwaytracker;
 			sourceTree = "<group>";
@@ -67,6 +416,43 @@
 			path = "Preview Content";
 			sourceTree = "<group>";
 		};
+		8CE0FB4B2F2308E900FE8898 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				8CE0FB4C2F2308E900FE8898 /* WidgetKit.framework */,
+				8CE0FB4E2F2308E900FE8898 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		8CE0FB502F2308E900FE8898 /* FlightLiveActivityExtension */ = {
+			isa = PBXGroup;
+			children = (
+				8CE0FB592F2308EA00FE8898 /* Info.plist */,
+				8CE0FB512F2308E900FE8898 /* FlightLiveActivityExtensionBundle.swift */,
+				8CE0FB532F2308E900FE8898 /* FlightLiveActivityExtensionLiveActivity.swift */,
+				8CE0FB552F2308E900FE8898 /* FlightLiveActivityExtension.swift */,
+				8CE0FB572F2308EA00FE8898 /* Assets.xcassets */,
+			);
+			path = FlightLiveActivityExtension;
+			sourceTree = "<group>";
+		};
+		D7F8E0A388394E658F54E42A /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				C35C60D5348A4184A9DE8015 /* AircraftRenderAsset.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		F75F1E0DF98A46408B1FE1FB /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				0B39E703362840F195359116 /* Map */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -77,15 +463,34 @@
 				8CE0FB312F2307FA00FE8898 /* Sources */,
 				8CE0FB322F2307FA00FE8898 /* Frameworks */,
 				8CE0FB332F2307FA00FE8898 /* Resources */,
+				8CE0FB602F2308EA00FE8898 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				8CE0FB5B2F2308EA00FE8898 /* PBXTargetDependency */,
 			);
 			name = Airwaytracker;
 			productName = Airwaytracker;
 			productReference = 8CE0FB352F2307FA00FE8898 /* Airwaytracker.app */;
 			productType = "com.apple.product-type.application";
+		};
+		8CE0FB492F2308E900FE8898 /* FlightLiveActivityExtensionExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8CE0FB5D2F2308EA00FE8898 /* Build configuration list for PBXNativeTarget "FlightLiveActivityExtensionExtension" */;
+			buildPhases = (
+				8CE0FB462F2308E900FE8898 /* Sources */,
+				8CE0FB472F2308E900FE8898 /* Frameworks */,
+				8CE0FB482F2308E900FE8898 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FlightLiveActivityExtensionExtension;
+			productName = FlightLiveActivityExtensionExtension;
+			productReference = 8CE0FB4A2F2308E900FE8898 /* FlightLiveActivityExtensionExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -100,10 +505,13 @@
 					8CE0FB342F2307FA00FE8898 = {
 						CreatedOnToolsVersion = 15.4;
 					};
+					8CE0FB492F2308E900FE8898 = {
+						CreatedOnToolsVersion = 15.4;
+					};
 				};
 			};
 			buildConfigurationList = 8CE0FB302F2307FA00FE8898 /* Build configuration list for PBXProject "Airwaytracker" */;
-			compatibilityVersion = "Xcode 14.0";
+			compatibilityVersion = "Xcode 15.3";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -111,11 +519,15 @@
 				Base,
 			);
 			mainGroup = 8CE0FB2C2F2307FA00FE8898;
+			packageReferences = (
+				8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			productRefGroup = 8CE0FB362F2307FA00FE8898 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				8CE0FB342F2307FA00FE8898 /* Airwaytracker */,
+				8CE0FB492F2308E900FE8898 /* FlightLiveActivityExtensionExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -125,8 +537,19 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7CF91C7B2AD640A798308362 /* Models in Resources */,
+				8CB3AB6B2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 in Resources */,
+				8CB3AB6D2F2B06CF00C16CEC /* GoogleService-Info.plist in Resources */,
 				8CE0FB402F2307FC00FE8898 /* Preview Assets.xcassets in Resources */,
 				8CE0FB3D2F2307FB00FE8898 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8CE0FB482F2308E900FE8898 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8CE0FB582F2308EA00FE8898 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -137,12 +560,75 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A3157130710047058C0A5BBE /* AircraftRenderAsset.swift in Sources */,
+				80B5A2450964457BB5D1D869 /* AircraftModelCache.swift in Sources */,
+				C8C506DDF6694F7988F690B9 /* AircraftMotionSmoother.swift in Sources */,
+				AA069894BAF9419B8E1DCF7F /* AircraftMapMarkerView.swift in Sources */,
+				47423E8F07D9472CB79E0825 /* Aircraft3DMarkerView.swift in Sources */,
+				F5B68A554A184FCBB983F23B /* AircraftRealityViewRepresentable.swift in Sources */,
+				74198F061F4A4E6FB2C4F162 /* PlaceholderAircraftMarkerView.swift in Sources */,
+				8CB3AB4C2F2AFF2800C16CEC /* FlashcardReviewSummaryView.swift in Sources */,
+				8CB3AB302F2AFE1400C16CEC /* WeatherPView.swift in Sources */,
+				8CB3AB792F33EECD00C16CEC /* ArrivalFlightState.swift in Sources */,
+				8CB3AB402F2AFEC900C16CEC /* SignUpView.swift in Sources */,
+				8CB3AB3E2F2AFEC400C16CEC /* HomeView.swift in Sources */,
+				8CB3AB562F2AFF7C00C16CEC /* FlightFetcherView.swift in Sources */,
+				8CB3AB122F2AED7400C16CEC /* LiveActivityDiagnosticsView.swift in Sources */,
+				8CB3AB3B2F2AFE8900C16CEC /* BagTagView.swift in Sources */,
 				8CE0FB3B2F2307FA00FE8898 /* ContentView.swift in Sources */,
+				8CB3AB642F2AFFA400C16CEC /* AircraftDetailView.swift in Sources */,
+				8CB3AB4E2F2AFF2B00C16CEC /* AllQuestions.swift in Sources */,
+				8CB3AB322F2AFE1A00C16CEC /* MapairplaneViewtrack.swift in Sources */,
+				8CB3AB772F31A01100C16CEC /* AircraftInfoSheet.swift in Sources */,
+				8CB3AB502F2AFF2F00C16CEC /* uploadTrainingFlashcards.swift in Sources */,
+				8CB3AB172F2AF4C800C16CEC /* RootView.swift in Sources */,
+				8CB3AB7C2F33EF6B00C16CEC /* FlightRowViewModel.swift in Sources */,
+				8CB3AB722F2B0D3400C16CEC /* NotificationListen.swift in Sources */,
+				8CB3AB582F2AFF8100C16CEC /* AirportCardView.swift in Sources */,
+				8CB3AB742F3003CC00C16CEC /* FlightPhase.swift in Sources */,
+				8CE0FB622F2311DD00FE8898 /* FlightAttributes.swift in Sources */,
+				8CB3AB482F2AFF2100C16CEC /* FlashcardsView.swift in Sources */,
+				8CB3AB442F2AFED000C16CEC /* ProfileView.swift in Sources */,
+				8CB3AB702F2B0A7400C16CEC /* FlightLiveActivityManager.swift in Sources */,
+				8CB3AB4A2F2AFF2500C16CEC /* AddFlashcardView.swift in Sources */,
+				8CB3AB602F2AFF9300C16CEC /* FlightProgressBar.swift in Sources */,
+				8CB3AB542F2AFF6D00C16CEC /* MiniAircarftMapView.swift in Sources */,
+				8CB3AB372F2AFE8100C16CEC /* BorderView.swift in Sources */,
 				8CE0FB392F2307FA00FE8898 /* AirwaytrackerApp.swift in Sources */,
+				8CB3AB5C2F2AFF8B00C16CEC /* FlightListView.swift in Sources */,
+				8CB3AB342F2AFE1E00C16CEC /* AircraftDataFetcher.swift in Sources */,
+				8CB3AB2E2F2AFE0400C16CEC /* MapairplaneView.swift in Sources */,
+				8CB3AB152F2AF3D200C16CEC /* TakeoffAirplaneView.swift in Sources */,
+				8CB3AB5E2F2AFF9000C16CEC /* FlightRow.swift in Sources */,
+				8CB3AB422F2AFECC00C16CEC /* LoginView.swift in Sources */,
+				8CB3AB392F2AFE8500C16CEC /* BarcodeView.swift in Sources */,
+				8CB3AB662F2AFFAA00C16CEC /* AircraftFetcher.swift in Sources */,
+				8CB3AB5A2F2AFF8600C16CEC /* Flight.swift in Sources */,
+				8CB3AB622F2AFF9800C16CEC /* AircraftInfo.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8CE0FB462F2308E900FE8898 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8CB3AB752F3003E500C16CEC /* FlightPhase.swift in Sources */,
+				8CE0FB522F2308E900FE8898 /* FlightLiveActivityExtensionBundle.swift in Sources */,
+				8CE0FB562F2308E900FE8898 /* FlightLiveActivityExtension.swift in Sources */,
+				8CE0FB632F2311DD00FE8898 /* FlightAttributes.swift in Sources */,
+				8CE0FB542F2308E900FE8898 /* FlightLiveActivityExtensionLiveActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		8CE0FB5B2F2308EA00FE8898 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8CE0FB492F2308E900FE8898 /* FlightLiveActivityExtensionExtension */;
+			targetProxy = 8CE0FB5A2F2308EA00FE8898 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		8CE0FB412F2307FC00FE8898 /* Debug */ = {
@@ -197,7 +683,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -254,7 +740,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -267,6 +753,7 @@
 		8CE0FB442F2307FC00FE8898 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -275,11 +762,13 @@
 				DEVELOPMENT_TEAM = K7J7WVUN32;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Airwaytracker/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -296,6 +785,7 @@
 		8CE0FB452F2307FC00FE8898 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -304,11 +794,13 @@
 				DEVELOPMENT_TEAM = K7J7WVUN32;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Airwaytracker/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -316,6 +808,62 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.DataoWave.Airwaytracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		8CE0FB5E2F2308EA00FE8898 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = K7J7WVUN32;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FlightLiveActivityExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = FlightLiveActivityExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.DataoWave.Airwaytracker.FlightLiveActivityExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		8CE0FB5F2F2308EA00FE8898 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = K7J7WVUN32;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FlightLiveActivityExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = FlightLiveActivityExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.DataoWave.Airwaytracker.FlightLiveActivityExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -343,7 +891,143 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		8CE0FB5D2F2308EA00FE8898 /* Build configuration list for PBXNativeTarget "FlightLiveActivityExtensionExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8CE0FB5E2F2308EA00FE8898 /* Debug */,
+				8CE0FB5F2F2308EA00FE8898 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 12.15.0;
+			};
+		};
+		8CB3AB182F2AFC4700C16CEC /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 12.8.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		8C039F642FEA110300E659AB /* FirebaseAnalytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAnalytics;
+		};
+		8C039F662FEA110300E659AB /* FirebaseAnalyticsCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAnalyticsCore;
+		};
+		8C039F682FEA110300E659AB /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
+		};
+		8C039F6A2FEA110300E659AB /* FirebaseAppDistribution-Beta */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = "FirebaseAppDistribution-Beta";
+		};
+		8C039F6C2FEA110300E659AB /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		8C039F6E2FEA110300E659AB /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		8C039F702FEA110300E659AB /* FirebaseDatabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseDatabase;
+		};
+		8C039F722FEA110300E659AB /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		8C039F742FEA110300E659AB /* FirebaseInAppMessaging-Beta */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = "FirebaseInAppMessaging-Beta";
+		};
+		8C039F762FEA110300E659AB /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
+		};
+		8C039F782FEA110300E659AB /* FirebasePerformance */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebasePerformance;
+		};
+		8C039F7A2FEA110300E659AB /* FirebaseStorage */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8C039F632FEA110300E659AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseStorage;
+		};
+		8CB3AB192F2AFC4700C16CEC /* FirebaseAnalytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8CB3AB182F2AFC4700C16CEC /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAnalytics;
+		};
+		8CB3AB1B2F2AFC4700C16CEC /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8CB3AB182F2AFC4700C16CEC /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		8CB3AB1D2F2AFC4700C16CEC /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8CB3AB182F2AFC4700C16CEC /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		8CB3AB1F2F2AFC4700C16CEC /* FirebaseCrashlytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8CB3AB182F2AFC4700C16CEC /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCrashlytics;
+		};
+		8CB3AB212F2AFC4700C16CEC /* FirebaseDatabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8CB3AB182F2AFC4700C16CEC /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseDatabase;
+		};
+		8CB3AB232F2AFC4700C16CEC /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8CB3AB182F2AFC4700C16CEC /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		8CB3AB252F2AFC4700C16CEC /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8CB3AB182F2AFC4700C16CEC /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
+		};
+		8CB3AB272F2AFC4700C16CEC /* FirebasePerformance */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8CB3AB182F2AFC4700C16CEC /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebasePerformance;
+		};
+		8CB3AB292F2AFC4700C16CEC /* FirebaseStorage */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8CB3AB182F2AFC4700C16CEC /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseStorage;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 8CE0FB2D2F2307FA00FE8898 /* Project object */;
 }

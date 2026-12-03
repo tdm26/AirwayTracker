@@ -1,0 +1,1565 @@
+//
+//  MapairplaneView.swift
+//  Airwaytrack
+//
+//  Created by CodeU on 6/10/25.
+//
+
+import Foundation
+import SwiftUI
+import MapKit
+import CoreLocation
+
+private enum AirlineFilterMode: String, CaseIterable, Identifiable {
+    case operatingCarrierOnly
+    case includeCodeshares
+
+    var id: String { rawValue }
+
+    var menuLabel: String {
+        switch self {
+        case .operatingCarrierOnly:
+            return "Operating carrier only"
+        case .includeCodeshares:
+            return "Include codeshares"
+        }
+    }
+}
+
+private enum FlightDirectionRole: String {
+    case inboundToSelectedAirport
+    case outboundFromSelectedAirport
+    case localNearSelectedAirport
+    case unknown
+}
+
+private struct AirlineFilterMatch {
+    let matches: Bool
+    let reason: String
+    let operatingCarrier: String
+    let callsignPrefix: String
+}
+
+private enum AirlineFilter: String, CaseIterable, Identifiable {
+    case all = "All"
+    case american = "American"
+    case delta = "Delta"
+    case united = "United"
+    case southwest = "Southwest"
+    case alaska = "Alaska"
+    case jetBlue = "JetBlue"
+    case spirit = "Spirit"
+    case frontier = "Frontier"
+
+    var id: String { rawValue }
+
+    var menuLabel: String {
+        switch self {
+        case .all:
+            return "All carriers"
+        case .american:
+            return "American Airlines"
+        case .delta:
+            return "Delta Air Lines"
+        case .united:
+            return "United Airlines"
+        default:
+            return rawValue
+        }
+    }
+
+    private var primaryCallsignPrefixes: [String] {
+        switch self {
+        case .all:
+            return []
+        case .american:
+            return ["AAL", "PDT", "ENY", "JIA", "PSA"]
+        case .delta:
+            return ["DAL", "EDV"]
+        case .united:
+            return ["UAL", "GJS", "ASH"]
+        case .southwest:
+            return ["SWA"]
+        case .alaska:
+            return ["ASA", "QXE"]
+        case .jetBlue:
+            return ["JBU"]
+        case .spirit:
+            return ["NKS"]
+        case .frontier:
+            return ["FFT"]
+        }
+    }
+
+    private var explicitOperatorKeywords: [String] {
+        switch self {
+        case .all:
+            return []
+        case .american:
+            return ["AMERICAN", "PIEDMONT", "ENVOY", "PSA AIRLINES"]
+        case .delta:
+            return ["DELTA", "ENDEAVOR"]
+        case .united:
+            return ["UNITED", "GOJET"]
+        case .southwest:
+            return ["SOUTHWEST"]
+        case .alaska:
+            return ["ALASKA", "HORIZON"]
+        case .jetBlue:
+            return ["JETBLUE"]
+        case .spirit:
+            return ["SPIRIT"]
+        case .frontier:
+            return ["FRONTIER"]
+        }
+    }
+
+    private var codeshareOperatorKeywords: [String] {
+        switch self {
+        case .all:
+            return []
+        case .american:
+            return ["AMERICAN EAGLE"]
+        case .delta:
+            return ["DELTA CONNECTION"]
+        case .united:
+            return ["UNITED EXPRESS"]
+        case .alaska:
+            return ["ALASKA HORIZON"]
+        default:
+            return explicitOperatorKeywords
+        }
+    }
+
+    func matches(_ aircraft: Aircraft, mode: AirlineFilterMode) -> Bool {
+        matchResult(for: aircraft, mode: mode).matches
+    }
+
+    func matchResult(for aircraft: Aircraft, mode: AirlineFilterMode) -> AirlineFilterMatch {
+        guard self != .all else {
+            return AirlineFilterMatch(
+                matches: true,
+                reason: "allCarriers",
+                operatingCarrier: aircraft.operatorName ?? "unknown",
+                callsignPrefix: callsignPrefix(for: aircraft)
+            )
+        }
+
+        let operatorText = aircraft.operatorName?.uppercased() ?? ""
+        let prefix = callsignPrefix(for: aircraft)
+        let explicitCarrier = AirlineFilter.explicitCarrier(from: operatorText)
+
+        if let explicitCarrier, explicitCarrier != self {
+            return AirlineFilterMatch(
+                matches: false,
+                reason: "explicitOperatorIs\(explicitCarrier.rawValue)",
+                operatingCarrier: aircraft.operatorName ?? "unknown",
+                callsignPrefix: prefix
+            )
+        }
+
+        if explicitOperatorKeywords.contains(where: { operatorText.contains($0) }) {
+            return AirlineFilterMatch(
+                matches: true,
+                reason: "explicitOperator",
+                operatingCarrier: aircraft.operatorName ?? "unknown",
+                callsignPrefix: prefix
+            )
+        }
+
+        if primaryCallsignPrefixes.contains(prefix) {
+            return AirlineFilterMatch(
+                matches: true,
+                reason: "callsignPrefix",
+                operatingCarrier: aircraft.operatorName ?? "unknown",
+                callsignPrefix: prefix
+            )
+        }
+
+        if mode == .includeCodeshares,
+           codeshareOperatorKeywords.contains(where: { operatorText.contains($0) }) {
+            return AirlineFilterMatch(
+                matches: true,
+                reason: "codeshareKeyword",
+                operatingCarrier: aircraft.operatorName ?? "unknown",
+                callsignPrefix: prefix
+            )
+        }
+
+        return AirlineFilterMatch(
+            matches: false,
+            reason: "noCarrierMatch",
+            operatingCarrier: aircraft.operatorName ?? "unknown",
+            callsignPrefix: prefix
+        )
+    }
+
+    private func callsignPrefix(for aircraft: Aircraft) -> String {
+        let callsign = normalizedCallsign(aircraft.callsign) ?? ""
+        return String(callsign.prefix { $0.isLetter })
+    }
+
+    private static func explicitCarrier(from operatorText: String) -> AirlineFilter? {
+        guard !operatorText.isEmpty else { return nil }
+
+        let orderedCarriers: [AirlineFilter] = [
+            .american,
+            .delta,
+            .united,
+            .southwest,
+            .alaska,
+            .jetBlue,
+            .spirit,
+            .frontier
+        ]
+
+        return orderedCarriers.first { carrier in
+            carrier.explicitOperatorKeywords.contains { operatorText.contains($0) }
+        }
+    }
+}
+
+struct MapairplaneView: View {
+    @StateObject private var dataFetcher = AircraftDataFetcher()
+    @StateObject private var airportSearch = AirportSearchService()
+
+    @AppStorage("showTrails") private var showTrails = true
+    @AppStorage("mapStyle") private var mapStyle = "Standard"
+    @AppStorage("showLiveAircraftBanner") private var showLiveAircraftBanner = false
+    @AppStorage("tracker.selectedAirportCode") private var selectedAirportCode = "BGR"
+    @AppStorage("tracker.selectedAirportName") private var selectedAirportName = "Bangor International Airport"
+    @AppStorage("tracker.selectedAirportCity") private var selectedAirportCity = "Bangor"
+    @AppStorage("tracker.selectedAirportState") private var selectedAirportState = "ME"
+    @AppStorage("tracker.selectedAirportLatitude") private var selectedAirportLatitude = 44.8074
+    @AppStorage("tracker.selectedAirportLongitude") private var selectedAirportLongitude = -68.8281
+    @AppStorage("tracker.selectedAirlineFilter") private var selectedAirlineRawValue = AirlineFilter.american.rawValue
+    @AppStorage("tracker.airlineFilterMode") private var airlineFilterModeRawValue = AirlineFilterMode.operatingCarrierOnly.rawValue
+    @AppStorage("tracker.selectedAudience") private var selectedAudienceRawValue = AircraftAudience.traveler.rawValue
+
+    @State private var cameraPosition: MapCameraPosition = .region(RadarAirport.bangor.defaultRegion)
+    @State private var searchText = ""
+    @State private var selectedAirport: RadarAirport = .bangor
+    @State private var selectedAirline: AirlineFilter = .american
+    @State private var selectedAircraftID: String?
+    @State private var selectedAudience: AircraftAudience = .traveler
+    @State private var showingSettingsSheet = false
+    @State private var showingUpgradeSheet = false
+    @State private var mapCameraHeadingDegrees: Double = 0
+    @State private var didRestorePreferences = false
+    @State private var airlineFilterLogSignatures: [String: String] = [:]
+    @State private var routeRoleLogSignatures: [String: String] = [:]
+    @State private var planeIconDirectionLogSignatures: [String: String] = [:]
+    @State private var lastLoggedMapCameraHeading: Int?
+
+    private var radarQueryRadiusNM: Double {
+        selectedAirport.displayCode == "BGR" ? 150 : 120
+    }
+
+    private var radarFilterRadiusMeters: CLLocationDistance {
+        radarQueryRadiusNM * 1852
+    }
+
+    private var currentAirlineFilterMode: AirlineFilterMode {
+        AirlineFilterMode(rawValue: airlineFilterModeRawValue) ?? .operatingCarrierOnly
+    }
+
+    private var selectedAircraft: Aircraft? {
+        guard let selectedAircraftID else { return nil }
+        return dataFetcher.aircrafts.first { $0.icao24 == selectedAircraftID }
+    }
+
+    private var filteredAircrafts: [Aircraft] {
+        dataFetcher.aircrafts.filter { aircraft in
+            selectedAirline.matches(aircraft, mode: currentAirlineFilterMode) &&
+            distance(from: aircraft.coordinate, to: selectedAirport.coordinate) <= radarFilterRadiusMeters
+        }
+    }
+
+    private var visibleAirports: [RadarAirport] {
+        uniqueAirports([selectedAirport] + airportSearch.recentAirports + airportSearch.results.prefixArray(4))
+    }
+
+    private var selectedTrail: [CLLocationCoordinate2D] {
+        guard let selectedAircraftID else { return [] }
+        var trail = dataFetcher.trails[selectedAircraftID] ?? []
+
+        if trail.isEmpty, let selectedAircraft {
+            trail = [selectedAircraft.coordinate]
+        }
+
+        return trail
+    }
+
+    private var searchAircraftMatches: [Aircraft] {
+        let query = normalizedSearch(searchText)
+        guard query.count >= 2 else { return [] }
+
+        return Array(
+            filteredAircrafts.filter { aircraft in
+                let values = [
+                    aircraft.callsign,
+                    aircraft.registration,
+                    aircraft.operatorName,
+                    aircraft.typeCode,
+                    aircraft.icao24
+                ]
+
+                return values.contains { value in
+                    (value?.uppercased().contains(query) ?? false)
+                }
+            }
+            .prefix(6)
+        )
+    }
+
+    private var isShowingSearchResults: Bool {
+        normalizedSearch(searchText).count >= 2 &&
+        (!airportSearch.results.isEmpty || !searchAircraftMatches.isEmpty)
+    }
+
+    private var currentMapStyle: MapStyle {
+        switch mapStyle {
+        case "Hybrid":
+            return .hybrid
+        case "Satellite":
+            return .imagery
+        default:
+            return .standard
+        }
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            mapLayer
+
+            VStack(spacing: 10) {
+                searchPanel
+                    .padding(.top, 10)
+                    .padding(.horizontal)
+
+                if isShowingSearchResults {
+                    searchResultsPanel
+                        .padding(.horizontal)
+                }
+
+                airportChips
+                    .padding(.horizontal)
+
+                controlsPanel
+                    .padding(.horizontal)
+
+                if showLiveAircraftBanner {
+                    radarStatusCard
+                        .padding(.horizontal)
+                }
+
+                if let aircraft = selectedAircraft {
+                    AircraftDetailView(
+                        aircraft: aircraft,
+                        airport: selectedAirport,
+                        trail: selectedTrail,
+                        routeStatus: routeStatus(for: aircraft),
+                        audience: $selectedAudience,
+                        onClose: { selectedAircraftID = nil },
+                        onFocusPlane: { focus(on: aircraft, closeZoom: true) },
+                        onFocusAirport: { focus(on: selectedAirport, closeZoom: true) }
+                    )
+                    .padding(.horizontal)
+                }
+
+                Spacer()
+            }
+        }
+        .navigationTitle("Aircraft Tracker")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showingSettingsSheet) {
+            TrackerSettingsView {
+                showingSettingsSheet = false
+                showingUpgradeSheet = true
+            }
+        }
+        .sheet(isPresented: $showingUpgradeSheet) {
+            UpgradeView()
+        }
+        .onAppear {
+            restoreTrackerPreferencesIfNeeded()
+            syncAirport(force: true)
+            logBannerVisibility(showLiveAircraftBanner)
+            logMapPreferenceSummary()
+            logAirlineFilterAudit()
+        }
+        .onChange(of: showTrails) { _, newValue in
+            print("[Preferences] saved showTrails=\(newValue)")
+        }
+        .onChange(of: mapStyle) { _, newValue in
+            print("[Preferences] saved mapStyle=\(newValue)")
+        }
+        .onChange(of: showLiveAircraftBanner) { _, newValue in
+            logBannerVisibility(newValue)
+            print("[Preferences] saved showLiveAircraftBanner=\(newValue)")
+        }
+        .onChange(of: searchText) { _, newValue in
+            airportSearch.updateSearch(for: newValue)
+        }
+        .onChange(of: selectedAirport.id) { _, _ in
+            saveSelectedAirport(selectedAirport)
+            syncAirport(force: true)
+            logAirlineFilterAudit()
+            if let selectedAircraft {
+                logRouteRoleIfNeeded(selectedAircraft)
+            }
+        }
+        .onChange(of: selectedAirline) { _, _ in
+            selectedAirlineRawValue = selectedAirline.rawValue
+            print("[Preferences] saved selectedAirlineFilter=\(selectedAirline.rawValue)")
+            logAirlineFilterAudit()
+            guard let selectedAircraft, !selectedAirline.matches(selectedAircraft, mode: currentAirlineFilterMode) else { return }
+            selectedAircraftID = nil
+        }
+        .onChange(of: airlineFilterModeRawValue) { _, newValue in
+            print("[Preferences] saved airlineFilterMode=\(newValue)")
+            logAirlineFilterAudit()
+            guard let selectedAircraft, !selectedAirline.matches(selectedAircraft, mode: currentAirlineFilterMode) else { return }
+            selectedAircraftID = nil
+        }
+        .onChange(of: selectedAudience) { _, newValue in
+            selectedAudienceRawValue = newValue.rawValue
+            print("[Preferences] saved selectedAudience=\(newValue.rawValue)")
+        }
+        .onChange(of: selectedAircraftID) { _, _ in
+            guard let aircraft = selectedAircraft else { return }
+            focus(on: aircraft, closeZoom: true)
+            logPlaneIconDirectionIfNeeded(aircraft)
+            logRouteRoleIfNeeded(aircraft)
+        }
+        .onChange(of: dataFetcher.aircrafts) { _, updatedAircraft in
+            logAirlineFilterAudit()
+            guard let selectedAircraftID else { return }
+            if updatedAircraft.contains(where: { $0.icao24 == selectedAircraftID }) == false {
+                self.selectedAircraftID = nil
+            } else if let aircraft = selectedAircraft {
+                logPlaneIconDirectionIfNeeded(aircraft)
+                logRouteRoleIfNeeded(aircraft)
+            }
+        }
+    }
+
+    private var mapLayer: some View {
+        Map(position: $cameraPosition) {
+            if showTrails, selectedTrail.count > 1 {
+                MapPolyline(coordinates: selectedTrail)
+                    .stroke(
+                        .blue.opacity(0.85),
+                        style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)
+                    )
+            }
+
+            if showTrails, let predictor = selectedPredictorCoordinates(), predictor.count == 2 {
+                MapPolyline(coordinates: predictor)
+                    .stroke(
+                        .cyan.opacity(0.85),
+                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
+                    )
+            }
+
+            if showTrails, let guide = selectedGuideCoordinates(), guide.count == 2 {
+                MapPolyline(coordinates: guide)
+                    .stroke(
+                        .orange.opacity(0.9),
+                        style: StrokeStyle(lineWidth: 2.5, dash: [8, 5])
+                    )
+            }
+
+            ForEach(visibleAirports) { airport in
+                Annotation(airport.displayName, coordinate: airport.coordinate) {
+                    airportPin(for: airport)
+                }
+            }
+
+            ForEach(filteredAircrafts) { aircraft in
+                Annotation(aircraft.callsign ?? aircraft.icao24, coordinate: aircraft.coordinate) {
+                    aircraftButton(for: aircraft)
+                }
+            }
+        }
+        .mapStyle(currentMapStyle)
+        .mapControls {
+            MapCompass()
+            MapScaleView()
+        }
+        .onMapCameraChange(frequency: .continuous) { context in
+            mapCameraHeadingDegrees = context.camera.heading
+            let roundedCameraHeading = Int(round(mapCameraHeadingDegrees))
+            if abs(mapCameraHeadingDegrees) > 1,
+               lastLoggedMapCameraHeading != roundedCameraHeading {
+                lastLoggedMapCameraHeading = roundedCameraHeading
+                print("[PlaneIconDirection] mapCameraHeading=\(roundedCameraHeading) applying camera compensation")
+            }
+            if let selectedAircraft {
+                logPlaneIconDirectionIfNeeded(selectedAircraft)
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    private var searchPanel: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+
+            TextField("Search airport, callsign, tail, or ICAO", text: $searchText)
+                .textInputAutocapitalization(.never)
+                .disableAutocorrection(true)
+
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                    airportSearch.clearResults()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.14), radius: 12, x: 0, y: 6)
+    }
+
+    private var searchResultsPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !airportSearch.results.isEmpty {
+                Text("Airports")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                ForEach(airportSearch.results.prefixArray(5)) { airport in
+                    Button {
+                        selectAirport(airport)
+                    } label: {
+                        HStack {
+                            Image(systemName: "mappin.and.ellipse")
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(airport.displayName)
+                                Text(airport.subtitle)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if !searchAircraftMatches.isEmpty {
+                Text("Aircraft")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                ForEach(searchAircraftMatches) { aircraft in
+                    Button {
+                        selectedAircraftID = aircraft.icao24
+                        searchText = ""
+                        airportSearch.clearResults()
+                    } label: {
+                        HStack {
+                            PlaceholderAircraftMarkerView(
+                                headingDegrees: aircraft.displayHeading ?? 0,
+                                mapHeadingDegrees: 0,
+                                isSelected: false
+                            )
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased())
+                                Text(aircraft.operatorName ?? aircraft.typeDescription ?? aircraft.source)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(14)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.14), radius: 12, x: 0, y: 6)
+    }
+
+    private var airportChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(airportSearch.recentAirports.prefixArray(8)) { airport in
+                    Button {
+                        selectAirport(airport)
+                    } label: {
+                        Label(airport.displayCode, systemImage: airport.id == selectedAirport.id ? "mappin.circle.fill" : "mappin.circle")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(
+                                airport.id == selectedAirport.id
+                                ? Color.blue.opacity(0.18)
+                                : Color.white.opacity(0.74),
+                                in: Capsule()
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var controlsPanel: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(AirlineFilter.allCases) { filter in
+                        Button {
+                            selectedAirline = filter
+                        } label: {
+                            if filter == selectedAirline {
+                                Label(filter.menuLabel, systemImage: "checkmark")
+                            } else {
+                                Text(filter.menuLabel)
+                            }
+                        }
+                    }
+                } label: {
+                    TrackerChip(icon: "line.3.horizontal.decrease.circle", text: selectedAirline.rawValue)
+                }
+
+                Button {
+                    focus(on: selectedAirport, closeZoom: true)
+                } label: {
+                    TrackerChip(icon: "mappin.and.ellipse", text: "Airport")
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    guard let aircraft = selectedAircraft else { return }
+                    focus(on: aircraft, closeZoom: true)
+                } label: {
+                    TrackerChip(icon: "scope", text: "Plane")
+                }
+                .buttonStyle(.plain)
+                .disabled(selectedAircraft == nil)
+
+                Button {
+                    focus(on: selectedAirport, closeZoom: false)
+                } label: {
+                    TrackerChip(icon: "plus.magnifyingglass", text: "Wide")
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    showingUpgradeSheet = true
+                } label: {
+                    TrackerChip(icon: "sparkles", text: "Pro")
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    showingSettingsSheet = true
+                } label: {
+                    TrackerChip(icon: "gearshape.fill", text: "Settings")
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    dataFetcher.fetchNow()
+                } label: {
+                    TrackerStatusChip(
+                        icon: "arrow.clockwise",
+                        text: "Refresh",
+                        color: trackerHealthColor
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var trackerHealthColor: Color {
+        if dataFetcher.lastSource == "Unavailable" {
+            return .red
+        }
+
+        if let error = dataFetcher.lastError, error.isEmpty == false {
+            return .yellow
+        }
+
+        return .green
+    }
+
+    private var radarStatusCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(filteredAircrafts.count) live aircraft")
+                    .font(.caption.weight(.semibold))
+
+                Text("within \(Int(radarQueryRadiusNM))nm of \(selectedAirport.displayCode)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                if let lastRefresh = dataFetcher.lastRefresh {
+                    Text(lastRefresh.formatted(date: .omitted, time: .shortened))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+
+                Button {
+                    dataFetcher.fetchNow()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text(dataFetcher.lastSource)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+
+            if let error = dataFetcher.lastError, !error.isEmpty {
+                Text(error)
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .lineLimit(3)
+            }
+        }
+        .padding(12)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.14), radius: 12, x: 0, y: 6)
+    }
+
+    private func airportPin(for airport: RadarAirport) -> some View {
+        Button {
+            selectAirport(airport)
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: airport.id == selectedAirport.id ? "mappin.circle.fill" : "mappin.circle")
+                    .font(.title2)
+                    .foregroundStyle(airport.id == selectedAirport.id ? .blue : .red)
+
+                Text(airport.displayCode)
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(.regularMaterial, in: Capsule())
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func aircraftButton(for aircraft: Aircraft) -> some View {
+        let isSelected = selectedAircraftID == aircraft.icao24
+
+        return Button {
+            let willSelect = selectedAircraftID != aircraft.icao24
+            selectedAircraftID = willSelect ? aircraft.icao24 : nil
+            logAircraftTap(aircraft, selected: willSelect)
+        } label: {
+            AircraftMapMarkerView(
+                aircraft: aircraft,
+                mapHeadingDegrees: mapCameraHeadingDegrees,
+                isSelected: isSelected,
+                prefers3D: shouldUse3DMarker(for: aircraft)
+            )
+            .frame(width: isSelected ? 98 : 74, height: isSelected ? 98 : 74)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(width: isSelected ? 98 : 74, height: isSelected ? 98 : 74)
+        .contentShape(Rectangle())
+        .zIndex(isSelected ? 1000 : (shouldUse3DMarker(for: aircraft) ? 500 : 100))
+    }
+
+    private func shouldUse3DMarker(for aircraft: Aircraft) -> Bool {
+        aircraft.renderAsset != nil
+    }
+
+    private func logAircraftTap(_ aircraft: Aircraft, selected: Bool) {
+        let callsign = aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased()
+        let type = aircraft.typeCode ?? aircraft.typeDescription ?? "unknown"
+        let source = shouldUse3DMarker(for: aircraft) ? "customModel" : "standard"
+        let cardMode = selected ? "compact" : "hidden"
+        print("[AircraftTap] tapped=\(callsign) type=\(type) source=\(source) selected=\(selected) card=\(cardMode)")
+
+        if selected {
+            logPlaneIconDirectionIfNeeded(aircraft)
+        }
+    }
+
+    private func logPlaneIconDirectionIfNeeded(_ aircraft: Aircraft) {
+        guard let rawHeading = aircraft.displayHeading else { return }
+
+        let calibration = aircraft.renderAsset?.visualCalibration ?? .default2D
+        let visualKind = aircraft.renderAsset == nil ? "defaultIcon" : "customModel"
+        let finalRotation = AircraftVisualCalibrationStore.displayRotationDegrees(
+            headingDegrees: rawHeading,
+            calibration: calibration,
+            mapCameraHeadingDegrees: mapCameraHeadingDegrees
+        )
+        let callsign = aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased()
+        let movement = aircraft.movementBearingDegrees
+        let movementText = movement.map { "\(Int(round($0)))" } ?? "unknown"
+        let delta = movement.map {
+            abs(AircraftHeadingResolver.shortestAngleDelta(from: $0, to: rawHeading))
+        }
+        let signature = [
+            callsign,
+            visualKind,
+            "\(Int(round(rawHeading)))",
+            aircraft.headingSource.rawValue,
+            "\(Int(round(calibration.noseDirectionAtZeroDegrees)))",
+            "\(Int(round(mapCameraHeadingDegrees)))",
+            "\(Int(round(finalRotation)))",
+            movementText
+        ].joined(separator: "|")
+
+        guard planeIconDirectionLogSignatures[aircraft.icao24] != signature else { return }
+        planeIconDirectionLogSignatures[aircraft.icao24] = signature
+
+        print("[PlaneIconDirection] flight=\(callsign) type=\(visualKind) rawHeading=\(Int(round(rawHeading))) source=\(aircraft.headingSource.rawValue) iconZeroNose=\(Int(round(calibration.noseDirectionAtZeroDegrees))) mapCamera=\(Int(round(mapCameraHeadingDegrees))) finalRotation=\(Int(round(finalRotation))) movementBearing=\(movementText)")
+
+        if let delta, delta > 45 {
+            print("[PlaneIconDirection BUG] flight=\(callsign) \(visualKind) appears off from movement line. Check DEFAULT_AIRPLANE_ICON noseDirectionAtZeroDegrees. movement=\(movementText) visual=\(Int(round(rawHeading))) delta=\(Int(round(delta)))")
+        }
+    }
+
+    private func logBannerVisibility(_ isVisible: Bool) {
+        print("[MapUI] showLiveAircraftBanner=\(isVisible) bannerHidden=\(!isVisible)")
+    }
+
+    private func logMapPreferenceSummary() {
+        print("[Preferences] restored airport=\(selectedAirport.displayCode) airline=\(selectedAirline.rawValue) mode=\(currentAirlineFilterMode.rawValue) banner=\(showLiveAircraftBanner) mapStyle=\(mapStyle) trails=\(showTrails)")
+    }
+
+    private func restoreTrackerPreferencesIfNeeded() {
+        guard !didRestorePreferences else { return }
+        didRestorePreferences = true
+
+        selectedAirport = restoredAirport()
+        selectedAirline = AirlineFilter(rawValue: selectedAirlineRawValue) ?? .american
+        selectedAudience = AircraftAudience(rawValue: selectedAudienceRawValue) ?? .traveler
+        airportSearch.select(selectedAirport)
+        print("[Preferences] restored selectedAirportCode=\(selectedAirport.displayCode)")
+        print("[Preferences] restored selectedAirlineFilter=\(selectedAirline.rawValue)")
+        print("[Preferences] restored selectedAudience=\(selectedAudience.rawValue)")
+    }
+
+    private func restoredAirport() -> RadarAirport {
+        let code = selectedAirportCode
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+
+        if let seedAirport = RadarAirport.seedAirports.first(where: { $0.displayCode == code }) {
+            return seedAirport
+        }
+
+        guard selectedAirportLatitude.isFinite,
+              selectedAirportLongitude.isFinite,
+              abs(selectedAirportLatitude) <= 90,
+              abs(selectedAirportLongitude) <= 180 else {
+            return .bangor
+        }
+
+        return RadarAirport(
+            code: code.isEmpty ? "BGR" : code,
+            name: selectedAirportName.isEmpty ? (code.isEmpty ? "Bangor International Airport" : code) : selectedAirportName,
+            city: selectedAirportCity,
+            state: selectedAirportState,
+            latitude: selectedAirportLatitude,
+            longitude: selectedAirportLongitude
+        )
+    }
+
+    private func saveSelectedAirport(_ airport: RadarAirport) {
+        selectedAirportCode = airport.displayCode
+        selectedAirportName = airport.name
+        selectedAirportCity = airport.city
+        selectedAirportState = airport.state
+        selectedAirportLatitude = airport.latitude
+        selectedAirportLongitude = airport.longitude
+        print("[Preferences] saved selectedAirportCode=\(airport.displayCode)")
+    }
+
+    private func logAirlineFilterAudit() {
+        let mode = currentAirlineFilterMode
+
+        for aircraft in dataFetcher.aircrafts {
+            let match = selectedAirline.matchResult(for: aircraft, mode: mode)
+            let callsign = aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased()
+            let signature = [
+                selectedAirline.rawValue,
+                mode.rawValue,
+                match.matches.description,
+                match.reason,
+                match.operatingCarrier,
+                match.callsignPrefix
+            ].joined(separator: "|")
+
+            guard airlineFilterLogSignatures[aircraft.icao24] != signature else { continue }
+            airlineFilterLogSignatures[aircraft.icao24] = signature
+
+            print("[AirlineFilter] selected=\(selectedAirline.rawValue) mode=\(mode.rawValue) flight=\(callsign) operating=\(match.operatingCarrier) callsignPrefix=\(match.callsignPrefix.isEmpty ? "unknown" : match.callsignPrefix) match=\(match.matches) reason=\(match.reason)")
+        }
+    }
+
+    private func syncAirport(force: Bool) {
+        let changed = dataFetcher.updateQuery(center: selectedAirport.coordinate, radiusNM: radarQueryRadiusNM)
+
+        if force {
+            focus(on: selectedAirport, closeZoom: false)
+        } else if !changed {
+            dataFetcher.fetchNow()
+        }
+    }
+
+    private func selectAirport(_ airport: RadarAirport) {
+        selectedAirport = airport
+        selectedAircraftID = nil
+        searchText = ""
+        airportSearch.select(airport)
+    }
+
+    private func focus(on airport: RadarAirport, closeZoom: Bool) {
+        let span = closeZoom
+        ? MKCoordinateSpan(latitudeDelta: 1.3, longitudeDelta: 1.3)
+        : MKCoordinateSpan(latitudeDelta: 3.1, longitudeDelta: 3.1)
+
+        withAnimation(.easeInOut(duration: 0.25)) {
+            cameraPosition = .region(
+                MKCoordinateRegion(center: airport.coordinate, span: span)
+            )
+        }
+    }
+
+    private func focus(on aircraft: Aircraft, closeZoom: Bool) {
+        let span = closeZoom
+        ? MKCoordinateSpan(latitudeDelta: 0.7, longitudeDelta: 0.7)
+        : MKCoordinateSpan(latitudeDelta: 1.6, longitudeDelta: 1.6)
+
+        withAnimation(.easeInOut(duration: 0.25)) {
+            cameraPosition = .region(
+                MKCoordinateRegion(center: aircraft.coordinate, span: span)
+            )
+        }
+    }
+
+    private func selectedGuideCoordinates() -> [CLLocationCoordinate2D]? {
+        guard let aircraft = selectedAircraft else { return nil }
+
+        switch directionRole(for: aircraft) {
+        case .inboundToSelectedAirport:
+            return [aircraft.coordinate, selectedAirport.coordinate]
+        case .outboundFromSelectedAirport:
+            return [selectedAirport.coordinate, aircraft.coordinate]
+        case .localNearSelectedAirport, .unknown:
+            return nil
+        }
+    }
+
+    private func selectedPredictorCoordinates() -> [CLLocationCoordinate2D]? {
+        guard let aircraft = selectedAircraft,
+              let heading = aircraft.displayHeading else { return nil }
+
+        let speedKnots = max(aircraft.speedKnots ?? 0, 0)
+        guard speedKnots >= 3 else { return nil }
+
+        let projectionSeconds = speedKnots <= 45 ? 30.0 : 45.0
+        let projectedMeters = speedKnots * 0.514444 * projectionSeconds
+        let clampedMeters = min(max(projectedMeters, 120), 8_000)
+        let end = coordinate(
+            from: aircraft.coordinate,
+            bearingDegrees: heading,
+            distanceMeters: clampedMeters
+        )
+
+        return [aircraft.coordinate, end]
+    }
+
+    private func routeStatus(for aircraft: Aircraft) -> String {
+        let currentDistanceNM = (aircraft.distanceNauticalMiles
+                                 ?? distance(from: aircraft.coordinate, to: selectedAirport.coordinate) / 1852)
+
+        switch directionRole(for: aircraft) {
+        case .localNearSelectedAirport:
+            return "Live near \(selectedAirport.displayCode) • \(String(format: "%.1f", currentDistanceNM))nm out"
+        case .inboundToSelectedAirport:
+            return "Inbound to \(selectedAirport.displayCode) • \(String(format: "%.1f", currentDistanceNM))nm out"
+        case .outboundFromSelectedAirport:
+            return "Outbound from \(selectedAirport.displayCode) • \(String(format: "%.1f", currentDistanceNM))nm away"
+        case .unknown:
+            if let trend = distanceTrendNM(for: aircraft), abs(trend) < 0.3, (aircraft.speedKnots ?? 0) > 40 {
+                return "Holding near \(selectedAirport.displayCode)"
+            }
+
+            return "Live near \(selectedAirport.displayCode) • \(String(format: "%.1f", currentDistanceNM))nm out"
+        }
+    }
+
+    private func directionRole(for aircraft: Aircraft) -> FlightDirectionRole {
+        let currentDistanceNM = distance(from: aircraft.coordinate, to: selectedAirport.coordinate) / 1852
+        let speedKnots = aircraft.speedKnots ?? 0
+
+        if currentDistanceNM <= 1.5 && speedKnots <= 45 {
+            return .localNearSelectedAirport
+        }
+
+        if let trend = distanceTrendNM(for: aircraft) {
+            if trend <= -0.35 {
+                return .inboundToSelectedAirport
+            }
+
+            if trend >= 0.35 {
+                return .outboundFromSelectedAirport
+            }
+        }
+
+        if let heading = aircraft.displayHeading {
+            let outboundBearing = AircraftHeadingResolver.bearingDegrees(
+                from: selectedAirport.coordinate,
+                to: aircraft.coordinate
+            )
+            let inboundBearing = AircraftHeadingResolver.bearingDegrees(
+                from: aircraft.coordinate,
+                to: selectedAirport.coordinate
+            )
+            let outboundDelta = abs(AircraftHeadingResolver.shortestAngleDelta(from: outboundBearing, to: heading))
+            let inboundDelta = abs(AircraftHeadingResolver.shortestAngleDelta(from: inboundBearing, to: heading))
+
+            if outboundDelta <= 70 {
+                return .outboundFromSelectedAirport
+            }
+
+            if inboundDelta <= 70 {
+                return .inboundToSelectedAirport
+            }
+        }
+
+        if currentDistanceNM <= 3 {
+            return .localNearSelectedAirport
+        }
+
+        return .unknown
+    }
+
+    private func distanceTrendNM(for aircraft: Aircraft) -> Double? {
+        let trail = dataFetcher.trails[aircraft.icao24] ?? []
+        guard trail.count > 1 else { return nil }
+
+        let currentDistanceNM = distance(from: aircraft.coordinate, to: selectedAirport.coordinate) / 1852
+        let currentCoordinate = aircraft.coordinate
+        let previous = trail.dropLast().last { coordinate in
+            distance(from: coordinate, to: currentCoordinate) > 30
+        } ?? trail.first
+
+        guard let previous else { return nil }
+        let previousDistanceNM = distance(from: previous, to: selectedAirport.coordinate) / 1852
+        return currentDistanceNM - previousDistanceNM
+    }
+
+    private func logRouteRoleIfNeeded(_ aircraft: Aircraft) {
+        let role = directionRole(for: aircraft)
+        let callsign = aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased()
+        let target: String
+
+        switch role {
+        case .inboundToSelectedAirport:
+            target = selectedAirport.displayCode
+        case .outboundFromSelectedAirport:
+            target = "forwardAwayFrom\(selectedAirport.displayCode)"
+        case .localNearSelectedAirport:
+            target = "currentMovementOnly"
+        case .unknown:
+            target = "none"
+        }
+
+        let signature = [
+            selectedAirport.displayCode,
+            role.rawValue,
+            target,
+            aircraft.displayHeading.map { "\(Int(round($0)))" } ?? "unknown",
+            aircraft.speedKnots.map { "\(Int(round($0)))" } ?? "unknown"
+        ].joined(separator: "|")
+
+        guard routeRoleLogSignatures[aircraft.icao24] != signature else { return }
+        routeRoleLogSignatures[aircraft.icao24] = signature
+        print("[RouteRole] flight=\(callsign) role=\(role.rawValue) selectedAirport=\(selectedAirport.displayCode)")
+        print("[RouteTarget] flight=\(callsign) role=\(role.rawValue) target=\(target)")
+    }
+
+    private func coordinate(from coordinate: CLLocationCoordinate2D,
+                            bearingDegrees: Double,
+                            distanceMeters: CLLocationDistance) -> CLLocationCoordinate2D {
+        let earthRadiusMeters = 6_371_000.0
+        let bearing = bearingDegrees * .pi / 180
+        let angularDistance = distanceMeters / earthRadiusMeters
+        let latitude = coordinate.latitude * .pi / 180
+        let longitude = coordinate.longitude * .pi / 180
+
+        let destinationLatitude = asin(
+            sin(latitude) * cos(angularDistance) +
+            cos(latitude) * sin(angularDistance) * cos(bearing)
+        )
+        let destinationLongitude = longitude + atan2(
+            sin(bearing) * sin(angularDistance) * cos(latitude),
+            cos(angularDistance) - sin(latitude) * sin(destinationLatitude)
+        )
+
+        return CLLocationCoordinate2D(
+            latitude: destinationLatitude * 180 / .pi,
+            longitude: AircraftHeadingResolver.normalizeDegrees(destinationLongitude * 180 / .pi + 540) - 180
+        )
+    }
+
+    private func normalizedSearch(_ value: String) -> String {
+        value
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+    }
+
+    private func uniqueAirports(_ airports: [RadarAirport]) -> [RadarAirport] {
+        var seen: Set<String> = []
+        var unique: [RadarAirport] = []
+
+        for airport in airports {
+            if seen.insert(airport.id).inserted {
+                unique.append(airport)
+            }
+        }
+
+        return unique
+    }
+
+    private func distance(from lhs: CLLocationCoordinate2D,
+                          to rhs: CLLocationCoordinate2D) -> CLLocationDistance {
+        CLLocation(latitude: lhs.latitude, longitude: lhs.longitude)
+            .distance(from: CLLocation(latitude: rhs.latitude, longitude: rhs.longitude))
+    }
+}
+
+private struct TrackerChip: View {
+    let icon: String
+    let text: String
+
+    var body: some View {
+        Label(text, systemImage: icon)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.thinMaterial, in: Capsule())
+    }
+}
+
+private struct TrackerStatusChip: View {
+    let icon: String
+    let text: String
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: icon)
+                .font(.caption.weight(.semibold))
+
+            Circle()
+                .fill(color)
+                .frame(width: 7, height: 7)
+
+            Text(text)
+                .font(.caption.weight(.semibold))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.thinMaterial, in: Capsule())
+        .accessibilityLabel("\(text), tracker status")
+    }
+}
+
+private struct PlaneMarkerView: View {
+    let heading: Double?
+    let isSelected: Bool
+    let mapHeadingDegrees: Double
+
+    private let glyphCalibration = AircraftVisualCalibration(
+        aircraftType: "DEFAULT",
+        assetName: "legacy_plane_glyph",
+        assetKind: .custom2D,
+        noseDirectionAtZeroDegrees: 0,
+        extraYawCorrectionDegrees: 0
+    )
+
+    var body: some View {
+        let visualRotation = AircraftVisualCalibrationStore.displayRotationDegrees(
+            headingDegrees: heading ?? 0,
+            calibration: glyphCalibration,
+            mapCameraHeadingDegrees: mapHeadingDegrees
+        )
+
+        ZStack {
+            Circle()
+                .fill(isSelected ? Color.orange : Color.red)
+                .frame(width: isSelected ? 34 : 30, height: isSelected ? 34 : 30)
+
+            PlaneGlyph()
+                .fill(Color.white)
+                .frame(width: 14, height: 14)
+                .rotationEffect(.degrees(visualRotation))
+        }
+        .shadow(color: .black.opacity(0.18), radius: 8, x: 0, y: 4)
+    }
+}
+
+private struct PlaneGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        let midX = w / 2
+
+        var path = Path()
+        path.move(to: CGPoint(x: midX, y: 0))
+        path.addLine(to: CGPoint(x: w * 0.38, y: h * 0.34))
+        path.addLine(to: CGPoint(x: w * 0.08, y: h * 0.40))
+        path.addLine(to: CGPoint(x: w * 0.08, y: h * 0.56))
+        path.addLine(to: CGPoint(x: w * 0.40, y: h * 0.54))
+        path.addLine(to: CGPoint(x: w * 0.32, y: h))
+        path.addLine(to: CGPoint(x: w * 0.68, y: h))
+        path.addLine(to: CGPoint(x: w * 0.60, y: h * 0.54))
+        path.addLine(to: CGPoint(x: w * 0.92, y: h * 0.56))
+        path.addLine(to: CGPoint(x: w * 0.92, y: h * 0.40))
+        path.addLine(to: CGPoint(x: w * 0.62, y: h * 0.34))
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct TrackerSettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("showTrails") private var showTrails = true
+    @AppStorage("mapStyle") private var mapStyle = "Standard"
+    @AppStorage("showLiveAircraftBanner") private var showLiveAircraftBanner = false
+    @AppStorage("tracker.airlineFilterMode") private var airlineFilterModeRawValue = AirlineFilterMode.operatingCarrierOnly.rawValue
+
+    let onUpgrade: () -> Void
+
+    private var airlineFilterMode: Binding<AirlineFilterMode> {
+        Binding {
+            AirlineFilterMode(rawValue: airlineFilterModeRawValue) ?? .operatingCarrierOnly
+        } set: { newValue in
+            airlineFilterModeRawValue = newValue.rawValue
+            print("[Preferences] saved airlineFilterMode=\(newValue.rawValue)")
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Display") {
+                    Toggle("Show selected aircraft trail", isOn: $showTrails)
+                    Toggle("Show Live Aircraft Banner", isOn: $showLiveAircraftBanner)
+
+                    Picker("Map Style", selection: $mapStyle) {
+                        Text("Standard").tag("Standard")
+                        Text("Hybrid").tag("Hybrid")
+                        Text("Satellite").tag("Satellite")
+                    }
+                }
+
+                Section("Filters") {
+                    Picker("Airline Match", selection: airlineFilterMode) {
+                        ForEach(AirlineFilterMode.allCases) { mode in
+                            Text(mode.menuLabel).tag(mode)
+                        }
+                    }
+                }
+
+                Section("Preferences") {
+                    Button("Reset Tracker Preferences", role: .destructive) {
+                        resetTrackerPreferences()
+                    }
+                }
+
+                Section("Free Mode") {
+                    Text("Free mode uses public ADS-B feeds and refreshes live traffic around the airport you select.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Section("Upgrade") {
+                    Button("See Pro Tracking") {
+                        dismiss()
+                        onUpgrade()
+                    }
+                }
+
+                Section("Developer") {
+                    NavigationLink("Aircraft Direction Calibration") {
+                        AircraftDirectionCalibrationView()
+                    }
+
+                    NavigationLink("Plane Icon Direction Test") {
+                        PlaneIconDirectionTestView()
+                    }
+                }
+            }
+            .navigationTitle("Radar Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+
+    private func resetTrackerPreferences() {
+        let defaults = UserDefaults.standard
+        [
+            "tracker.selectedAirportCode",
+            "tracker.selectedAirportName",
+            "tracker.selectedAirportCity",
+            "tracker.selectedAirportState",
+            "tracker.selectedAirportLatitude",
+            "tracker.selectedAirportLongitude",
+            "tracker.selectedAirlineFilter",
+            "tracker.airlineFilterMode",
+            "tracker.selectedAudience",
+            "tracker.selectedListMode",
+            "tracker.selectedFlightListFilter",
+            "tracker.showLiveAircraftBanner",
+            "tracker.selectedRangeNm",
+            "tracker.selectedMapFilter",
+            "tracker.selectedPlaneFilter",
+            "tracker.lastSelectedAircraftId",
+            "showTrails",
+            "mapStyle",
+            "showLiveAircraftBanner"
+        ].forEach { defaults.removeObject(forKey: $0) }
+
+        showTrails = true
+        mapStyle = "Standard"
+        showLiveAircraftBanner = false
+        airlineFilterModeRawValue = AirlineFilterMode.operatingCarrierOnly.rawValue
+        defaults.set("BGR", forKey: "tracker.selectedAirportCode")
+        defaults.set("Bangor International Airport", forKey: "tracker.selectedAirportName")
+        defaults.set("Bangor", forKey: "tracker.selectedAirportCity")
+        defaults.set("ME", forKey: "tracker.selectedAirportState")
+        defaults.set(44.8074, forKey: "tracker.selectedAirportLatitude")
+        defaults.set(-68.8281, forKey: "tracker.selectedAirportLongitude")
+        defaults.set(AirlineFilter.american.rawValue, forKey: "tracker.selectedAirlineFilter")
+        defaults.set(AircraftAudience.traveler.rawValue, forKey: "tracker.selectedAudience")
+        defaults.set("arrivals", forKey: "tracker.selectedListMode")
+        defaults.set("Upcoming", forKey: "tracker.selectedFlightListFilter")
+        print("[Preferences] reset tracker preferences to defaults")
+    }
+}
+
+private struct PlaneIconDirectionTestView: View {
+    @AppStorage("aircraftCalibration.default_aircraft_icon.noseDirectionAtZeroDegrees")
+    private var defaultIconNoseDirection = 45.0
+    @State private var selectedHeading = 0.0
+
+    private let testHeadings: [Double] = [0, 45, 90, 135, 180, 225, 270, 315]
+
+    var body: some View {
+        Form {
+            Section("Default Icon Preview") {
+                VStack(spacing: 12) {
+                    PlaceholderAircraftMarkerView(
+                        headingDegrees: selectedHeading,
+                        mapHeadingDegrees: 0,
+                        isSelected: true
+                    )
+                    .frame(width: 80, height: 80)
+
+                    Text("Heading \(Int(selectedHeading)) deg")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
+
+            Section("Compass Checks") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 8)], spacing: 12) {
+                    ForEach(testHeadings, id: \.self) { heading in
+                        VStack(spacing: 6) {
+                            PlaceholderAircraftMarkerView(
+                                headingDegrees: heading,
+                                mapHeadingDegrees: 0,
+                                isSelected: false
+                            )
+                            .frame(width: 52, height: 52)
+
+                            Text("\(Int(heading)) deg")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .onTapGesture {
+                            selectedHeading = heading
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+
+                Text("0 deg north/up • 90 deg east/right • 180 deg south/down • 270 deg west/left")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Icon Nose At Zero") {
+                Button("Icon points up at zero") { saveDefaultNoseDirection(0) }
+                Button("Icon points up-right at zero") { saveDefaultNoseDirection(45) }
+                Button("Icon points right at zero") { saveDefaultNoseDirection(90) }
+                Button("Icon points down at zero") { saveDefaultNoseDirection(180) }
+                Button("Icon points left at zero") { saveDefaultNoseDirection(270) }
+
+                Text("Current zero nose: \(Int(defaultIconNoseDirection)) deg")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Plane Icon Direction")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func saveDefaultNoseDirection(_ direction: Double) {
+        defaultIconNoseDirection = direction
+        AircraftVisualCalibrationStore.saveOverride(
+            assetName: "default_aircraft_icon",
+            noseDirectionAtZeroDegrees: direction
+        )
+    }
+}
+
+private struct AircraftDirectionCalibrationView: View {
+    @AppStorage("aircraftCalibration.american_e175.noseDirectionAtZeroDegrees")
+    private var e175NoseDirection = 90.0
+    @AppStorage("aircraftCalibration.american_e175.extraYawCorrectionDegrees")
+    private var e175ExtraCorrection = 0.0
+
+    @State private var testHeading = 0.0
+
+    private let testHeadings: [Double] = [0, 45, 90, 135, 180, 225, 270, 315]
+
+    var body: some View {
+        Form {
+            Section("E175 Preview") {
+                VStack(spacing: 14) {
+                    Aircraft3DMarkerView(
+                        asset: .americanE175,
+                        headingDegrees: testHeading,
+                        pitchDegrees: 0,
+                        rollDegrees: 0,
+                        mapHeadingDegrees: 0
+                    )
+                    .frame(height: 180)
+                    .background(Color.black.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+
+                    Text("Heading \(Int(testHeading)) deg")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+            }
+
+            Section("Test Heading") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 8)], spacing: 8) {
+                    ForEach(testHeadings, id: \.self) { heading in
+                        Button("\(Int(heading)) deg") {
+                            testHeading = heading
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section("Nose At Zero") {
+                Button("Nose points up") { saveNoseDirection(0) }
+                Button("Nose points right") { saveNoseDirection(90) }
+                Button("Nose points down") { saveNoseDirection(180) }
+                Button("Nose points left") { saveNoseDirection(270) }
+
+                Stepper("Extra correction \(Int(e175ExtraCorrection)) deg", value: $e175ExtraCorrection, in: -45...45, step: 5)
+            }
+        }
+        .navigationTitle("Direction Calibration")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func saveNoseDirection(_ direction: Double) {
+        e175NoseDirection = direction
+        AircraftVisualCalibrationStore.saveOverride(
+            assetName: "american_e175",
+            noseDirectionAtZeroDegrees: direction
+        )
+    }
+}
+
+private struct UpgradeView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Airwaytracker Free")
+                    .font(.title2.weight(.bold))
+
+                Text("Free tracking stays focused on public live ADS-B sources, airport search, route direction, and the plane history trail.")
+                    .foregroundStyle(.secondary)
+
+                Divider()
+
+                Text("Pro can build on this later with:")
+                    .font(.headline)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Higher-priority or premium tracking feeds", systemImage: "dot.radiowaves.left.and.right")
+                    Label("Longer route history and saved watches", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                    Label("Richer dispatch and gate context", systemImage: "building.2.crop.circle")
+                }
+                .font(.subheadline)
+
+                Spacer()
+
+                Button("Keep Using Free Tracking") {
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .padding(24)
+            .navigationTitle("Upgrade")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
+private extension Array {
+    func prefixArray(_ maxLength: Int) -> [Element] {
+        Array(prefix(maxLength))
+    }
+}
+
+struct MapairplaneView_Previews: PreviewProvider {
+    static var previews: some View {
+        NavigationStack {
+            MapairplaneView()
+        }
+    }
+}
