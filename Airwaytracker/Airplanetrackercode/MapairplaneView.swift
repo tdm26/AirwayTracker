@@ -260,6 +260,8 @@ struct MapairplaneView: View {
     @State private var routeRoleLogSignatures: [String: String] = [:]
     @State private var planeIconDirectionLogSignatures: [String: String] = [:]
     @State private var lastLoggedMapCameraHeading: Int?
+    /// Emergency banners the user closed (plane ID + code), so they stay closed.
+    @State private var dismissedEmergencyKeys: Set<String> = []
 
     private var radarQueryRadiusNM: Double {
         selectedAirport.displayCode == "BGR" ? 150 : 120
@@ -288,12 +290,33 @@ struct MapairplaneView: View {
     private var filteredAircrafts: [Aircraft] {
         let filters = mapFilters
         return dataFetcher.aircrafts.filter { aircraft in
-            selectedAirline.matches(aircraft, mode: currentAirlineFilterMode) &&
             distance(from: aircraft.coordinate, to: selectedAirport.coordinate) <= radarFilterRadiusMeters &&
-            // The plane you tapped stays on the map even if it climbs or
-            // lands out of the filter while you're following it.
-            (aircraft.icao24 == selectedAircraftID || filters.matches(aircraft, airport: selectedAirport.coordinate))
+            // Planes in an emergency always show, whatever airline or filter is picked.
+            (aircraft.emergencySquawk != nil ||
+             (selectedAirline.matches(aircraft, mode: currentAirlineFilterMode) &&
+              // The plane you tapped stays on the map even if it climbs or
+              // lands out of the filter while you're following it.
+              (aircraft.icao24 == selectedAircraftID || filters.matches(aircraft, airport: selectedAirport.coordinate))))
         }
+    }
+
+    /// Nearby planes squawking 7500/7600/7700 whose banner hasn't been closed,
+    /// closest first.
+    private var activeEmergencies: [(aircraft: Aircraft, squawk: EmergencySquawk)] {
+        filteredAircrafts
+            .compactMap { aircraft -> (aircraft: Aircraft, squawk: EmergencySquawk)? in
+                guard let squawk = aircraft.emergencySquawk else { return nil }
+                return (aircraft, squawk)
+            }
+            .filter { !dismissedEmergencyKeys.contains(emergencyKey($0.aircraft, $0.squawk)) }
+            .sorted {
+                distance(from: $0.aircraft.coordinate, to: selectedAirport.coordinate)
+                < distance(from: $1.aircraft.coordinate, to: selectedAirport.coordinate)
+            }
+    }
+
+    private func emergencyKey(_ aircraft: Aircraft, _ squawk: EmergencySquawk) -> String {
+        "\(aircraft.icao24)-\(squawk.code)"
     }
 
     private var visibleAirports: [RadarAirport] {
@@ -382,6 +405,20 @@ struct MapairplaneView: View {
                 searchPanel
                     .padding(.top, 10)
                     .padding(.horizontal)
+
+                if let first = activeEmergencies.first {
+                    EmergencyBanner(
+                        aircraft: first.aircraft,
+                        squawk: first.squawk,
+                        othersCount: activeEmergencies.count - 1,
+                        onShow: { selectedAircraftID = first.aircraft.icao24 },
+                        onDismiss: {
+                            dismissedEmergencyKeys.insert(emergencyKey(first.aircraft, first.squawk))
+                        }
+                    )
+                    .padding(.horizontal)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
 
                 if isShowingSearchResults {
                     searchResultsPanel
@@ -966,8 +1003,20 @@ struct MapairplaneView: View {
             )
         }
         .buttonStyle(.plain)
-        // Higher planes draw over lower ones, the way they'd overlap in 3D.
-        .zIndex(isSelected ? 100_000 : (aircraft.altitude ?? 0) / 10)
+        .background {
+            if let squawk = aircraft.emergencySquawk {
+                EmergencyPulseRing(squawk: squawk)
+            }
+        }
+        .overlay(alignment: .top) {
+            if let squawk = aircraft.emergencySquawk {
+                EmergencyCodeTag(squawk: squawk)
+                    .offset(y: -14)
+            }
+        }
+        // Higher planes draw over lower ones, the way they'd overlap in 3D;
+        // planes in an emergency draw over everything but the selected one.
+        .zIndex(isSelected ? 100_000 : (aircraft.emergencySquawk != nil ? 90_000 : (aircraft.altitude ?? 0) / 10))
     }
 
     private struct RouteAirportPin: Identifiable {
@@ -1500,6 +1549,7 @@ private struct TrackerSettingsView: View {
     @AppStorage("mapStyle") private var mapStyle = "Standard"
     @AppStorage("showLiveAircraftBanner") private var showLiveAircraftBanner = false
     @AppStorage("tracker.airlineFilterMode") private var airlineFilterModeRawValue = AirlineFilterMode.operatingCarrierOnly.rawValue
+    @AppStorage(EmergencyAlertCenter.enabledKey) private var emergencyAlertsEnabled = true
 
     let onUpgrade: () -> Void
 
@@ -1524,6 +1574,14 @@ private struct TrackerSettingsView: View {
                         Text("Hybrid").tag("Hybrid")
                         Text("Satellite").tag("Satellite")
                     }
+                }
+
+                Section {
+                    Toggle("Emergency alerts", isOn: $emergencyAlertsEnabled)
+                } header: {
+                    Text("Alerts")
+                } footer: {
+                    Text("Buzz and notify when a plane nearby squawks 7500 (hijack), 7600 (lost radio) or 7700 (emergency). Those planes are always shown in red on the map.")
                 }
 
                 Section("Filters") {

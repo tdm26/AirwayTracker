@@ -52,6 +52,8 @@ struct Aircraft: Identifiable, Equatable {
     var distanceNauticalMiles: Double?
     var category: String?
     var emergency: String?
+    /// Transponder code, e.g. "1200" or "7700".
+    var squawk: String? = nil
     var source: String
     var lastSeen: Date
     var lastPosition: CLLocationCoordinate2D?
@@ -441,6 +443,7 @@ private struct ADSBXAircraft: Decodable {
     let geom_rate: Double?
     let category: String?
     let emergency: String?
+    let squawk: String?
     let seen_pos: Double?
     let dst: Double?
     let lastPosition: ADSBXLastPosition?
@@ -467,6 +470,7 @@ private struct ADSBXAircraft: Decodable {
         case geom_rate
         case category
         case emergency
+        case squawk
         case seen_pos
         case dst
         case lastPosition
@@ -495,6 +499,7 @@ private struct ADSBXAircraft: Decodable {
         geom_rate = container.decodeFlexibleDouble(forKey: .geom_rate)
         category = try container.decodeIfPresent(String.self, forKey: .category)
         emergency = try container.decodeIfPresent(String.self, forKey: .emergency)
+        squawk = try? container.decodeIfPresent(String.self, forKey: .squawk)
         seen_pos = container.decodeFlexibleDouble(forKey: .seen_pos)
         dst = container.decodeFlexibleDouble(forKey: .dst)
         lastPosition = try container.decodeIfPresent(ADSBXLastPosition.self, forKey: .lastPosition)
@@ -573,6 +578,7 @@ private func makeAircraft(from sourceAircraft: ADSBXAircraft,
         lastPositionAge: sourceAircraft.lastPosition?.seenPos ?? sourceAircraft.seen_pos,
         headingChangeDegreesPerSecond: nil
     )
+    aircraft.squawk = sourceAircraft.squawk
     aircraft.positionTimestamp = seenAt.addingTimeInterval(-positionAge)
     aircraft.confirmingSources = [provider.rawValue]
     return aircraft
@@ -684,6 +690,8 @@ struct OpenSkyProvider: AircraftProvider {
                 lastPositionAge: positionAge,
                 headingChangeDegreesPerSecond: nil
             )
+            // state[14] is the transponder code.
+            aircraft.squawk = state.count > 14 ? state[14] as? String : nil
             aircraft.positionTimestamp = positionTime ?? seenAt
             aircraft.confirmingSources = [kind.rawValue]
             return aircraft
@@ -917,6 +925,7 @@ final class AircraftDataFetcher: ObservableObject {
         )
 
         publishSmoothedAircrafts(reference: refreshStart)
+        EmergencyAlertCenter.shared.check(Array(resolvedAircraft.values))
         lastSource = successes.joined(separator: " • ")
         lastError = failures.isEmpty ? nil : "Fallback active: \(failures.joined(separator: " | "))"
         lastRefresh = refreshStart
@@ -1002,6 +1011,10 @@ final class AircraftDataFetcher: ObservableObject {
             if result.category == nil { result.category = other.category }
             if result.emergency == nil || result.emergency == "none" {
                 if let emergency = other.emergency, emergency != "none" { result.emergency = emergency }
+            }
+            // Keep an emergency code if any feed reports one.
+            if result.squawk == nil || (result.emergencySquawk == nil && other.emergencySquawk != nil) {
+                if let squawk = other.squawk { result.squawk = squawk }
             }
 
             // Kinematics only from feeds whose position agreed with ours.

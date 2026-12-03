@@ -109,14 +109,20 @@ struct AircraftDetailView: View {
 
     private var cardMaxHeight: CGFloat {
         let screenHeight = UIScreen.main.bounds.height
+        // Room for the red emergency notice at the top of the card.
+        let emergencyExtra: CGFloat = aircraft.emergencySquawk == nil ? 0 : 76
         return isExpanded
-            ? min(460, screenHeight * 0.55)
-            : min(190, screenHeight * 0.24)
+            ? min(460 + emergencyExtra, screenHeight * 0.62)
+            : min(190 + emergencyExtra, screenHeight * 0.34)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
+
+            if let squawk = aircraft.emergencySquawk {
+                EmergencyDetailNotice(squawk: squawk)
+            }
 
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -292,7 +298,8 @@ struct AircraftDetailView: View {
             detailRow("Type", aircraft.typeCode ?? "Unknown")
             detailRow("Vertical", verticalRateLabel)
             detailRow("Category", aircraft.category ?? "Unknown")
-            detailRow("Emergency", aircraft.emergency ?? "None")
+            detailRow("Squawk", aircraft.squawk ?? "Unknown")
+            detailRow("Emergency", aircraft.emergencySquawk.map { "\($0.title) (\($0.code))" } ?? "None")
             detailRow("Feed", aircraft.source)
             detailRow("Seen", lastSeenLabel)
             detailRow("Last Pos", lastPositionAgeLabel)
