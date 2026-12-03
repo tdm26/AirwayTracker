@@ -858,8 +858,12 @@ struct FlightRow: View {
         var hasCallsignMatch = false
         var hasRegistrationMatch = false
 
-        let callsign = aircraft.callsign?.uppercased() ?? ""
-        if expectedCallsigns.contains(where: { callsign == $0 || callsign.hasPrefix($0) }) {
+        // ADS-B callsigns are space-padded ("AAL5891 "). Compare the trimmed value
+        // exactly: a prefix match let AA58 latch onto AAL5891.
+        let callsign = (aircraft.callsign ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+        if !callsign.isEmpty, expectedCallsigns.contains(callsign) {
             hasCallsignMatch = true
             score += 120
         }
