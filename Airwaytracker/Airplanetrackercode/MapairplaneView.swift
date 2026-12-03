@@ -247,6 +247,8 @@ struct MapairplaneView: View {
     @State private var selectedAudience: AircraftAudience = .traveler
     @State private var showingSettingsSheet = false
     @State private var showingUpgradeSheet = false
+    /// "Look Up": camera view that labels the planes in the sky.
+    @State private var showingSkyView = false
     @State private var mapCameraHeadingDegrees: Double = 0
     @State private var mapCameraPitchDegrees: Double = 0
     /// Last camera center/distance, kept in a plain object so panning
@@ -420,6 +422,9 @@ struct MapairplaneView: View {
         }
         .sheet(isPresented: $showingUpgradeSheet) {
             UpgradeView()
+        }
+        .fullScreenCover(isPresented: $showingSkyView) {
+            SkyLookUpView()
         }
         .onAppear {
             restoreTrackerPreferencesIfNeeded()
@@ -745,6 +750,14 @@ struct MapairplaneView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(map3DEnabled ? "3D view on. Switch to flat map" : "Flat map. Switch to 3D view")
+
+                Button {
+                    showingSkyView = true
+                } label: {
+                    TrackerChip(icon: "camera.viewfinder", text: "Look Up")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Look up: point your camera at the sky to name the planes")
 
                 Button {
                     showingUpgradeSheet = true

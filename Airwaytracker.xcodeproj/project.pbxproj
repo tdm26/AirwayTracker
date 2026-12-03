@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5C1A7E0B2F4E4A1B9C0D0001 /* SkyViewSensors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A7E0B2F4E4A1B9C0D0002 /* SkyViewSensors.swift */; };
+		5C1A7E0B2F4E4A1B9C0D0003 /* SkyLookUpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A7E0B2F4E4A1B9C0D0004 /* SkyLookUpView.swift */; };
 		47423E8F07D9472CB79E0825 /* Aircraft3DMarkerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9214CE117DB34FB19A1ECD11 /* Aircraft3DMarkerView.swift */; };
 		74198F061F4A4E6FB2C4F162 /* PlaceholderAircraftMarkerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01BFA3C909354AC582AB9041 /* PlaceholderAircraftMarkerView.swift */; };
 		7CF91C7B2AD640A798308362 /* Models in Resources */ = {isa = PBXBuildFile; fileRef = F602FEC49568473AA04AAA08 /* Models */; };
@@ -122,6 +124,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		5C1A7E0B2F4E4A1B9C0D0002 /* SkyViewSensors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkyViewSensors.swift; sourceTree = "<group>"; };
+		5C1A7E0B2F4E4A1B9C0D0004 /* SkyLookUpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkyLookUpView.swift; sourceTree = "<group>"; };
 		3D5A1B0C2F4E4A1B9C0D0002 /* AircraftSpriteRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftSpriteRenderer.swift; sourceTree = "<group>"; };
 		3D5A1B0C2F4E4A1B9C0D0004 /* AircraftMapPhase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftMapPhase.swift; sourceTree = "<group>"; };
 		3D5A1B0C2F4E4A1B9C0D0006 /* AircraftModelStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftModelStyle.swift; sourceTree = "<group>"; };
@@ -241,6 +245,8 @@
 				9214CE117DB34FB19A1ECD11 /* Aircraft3DMarkerView.swift */,
 				01BFA3C909354AC582AB9041 /* PlaceholderAircraftMarkerView.swift */,
 				3D5A1B0C2F4E4A1B9C0D000A /* FlightTrail.swift */,
+				5C1A7E0B2F4E4A1B9C0D0002 /* SkyViewSensors.swift */,
+				5C1A7E0B2F4E4A1B9C0D0004 /* SkyLookUpView.swift */,
 			);
 			path = Map;
 			sourceTree = "<group>";
@@ -622,6 +628,8 @@
 				C8C506DDF6694F7988F690B9 /* AircraftMotionSmoother.swift in Sources */,
 				AA069894BAF9419B8E1DCF7F /* AircraftMapMarkerView.swift in Sources */,
 				47423E8F07D9472CB79E0825 /* Aircraft3DMarkerView.swift in Sources */,
+				5C1A7E0B2F4E4A1B9C0D0001 /* SkyViewSensors.swift in Sources */,
+				5C1A7E0B2F4E4A1B9C0D0003 /* SkyLookUpView.swift in Sources */,
 				74198F061F4A4E6FB2C4F162 /* PlaceholderAircraftMarkerView.swift in Sources */,
 				8CB3AB4C2F2AFF2800C16CEC /* FlashcardReviewSummaryView.swift in Sources */,
 				8CB3AB302F2AFE1400C16CEC /* WeatherPView.swift in Sources */,
@@ -819,6 +827,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Airwaytracker/Info.plist;
+				INFOPLIST_KEY_NSCameraUsageDescription = "The Look Up view shows the planes in the sky over your camera picture.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to find which planes are above you in the Look Up view.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -851,6 +861,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Airwaytracker/Info.plist;
+				INFOPLIST_KEY_NSCameraUsageDescription = "The Look Up view shows the planes in the sky over your camera picture.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to find which planes are above you in the Look Up view.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
