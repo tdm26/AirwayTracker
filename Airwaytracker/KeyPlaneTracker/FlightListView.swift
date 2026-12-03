@@ -70,7 +70,7 @@ struct FlightListView: View {
 
                 let sections = currentFlightSections
 
-                if sections.isEmpty {
+                if sections.isEmpty && isInitialLoad {
                     VStack(spacing: 10) {
                         ProgressView()
                         Text("Loading American flights…")
@@ -79,11 +79,22 @@ struct FlightListView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if !hasVisibleRows(in: sections) {
-                    VStack(spacing: 8) {
-                        Text(emptyStateText)
+                    // Previously an empty board (or a failed first fetch) showed the
+                    // loading spinner forever. Show a real empty state with a retry.
+                    VStack(spacing: 12) {
+                        Image(systemName: fetcher.lastFetchError == nil ? "airplane" : "wifi.exclamationmark")
+                            .font(.title2)
+                            .foregroundColor(.secondary)
+                        Text(fetcher.lastFetchError == nil ? emptyStateText : "Couldn't load the BGR flight board.")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                        Button("Try Again") {
+                            fetcher.fetchBGR()
+                        }
+                        .buttonStyle(.bordered)
                     }
+                    .padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List {
@@ -144,6 +155,11 @@ struct FlightListView: View {
         } set: { newValue in
             selectedFlightListFilterRaw = newValue.rawValue
         }
+    }
+
+    /// True until the first fetch finishes (successfully or not).
+    private var isInitialLoad: Bool {
+        fetcher.lastUpdated == nil && fetcher.lastFetchError == nil
     }
 
     private var currentFlights: [Flight] {
