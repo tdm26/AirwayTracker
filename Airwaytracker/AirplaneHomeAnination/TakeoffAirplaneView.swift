@@ -21,6 +21,10 @@ struct TakeoffAirplaneView: View {
 
     // NEW — lifecycle control
     @State private var isActive = true
+    /// Bumped every time the cycle restarts. Delayed steps from an older cycle
+    /// check it and bail out, so leaving and returning to the screen no longer
+    /// starts a second, overlapping landing/takeoff loop.
+    @State private var cycleID = 0
 
     // ✈️ List of plane image names
     let planeImages = ["airplaneimagev1", "airplaneimagev3", "largepassenger1"]
@@ -64,10 +68,19 @@ struct TakeoffAirplaneView: View {
                     }
                     .onDisappear {
                         isActive = false
+                        cycleID += 1
                     }
             }
             .onReceive(timer) { _ in
                 guard isActive, isClimbing else { return }
+
+                // Move the climb one step per tick instead of with a single
+                // withAnimation: an animated offset jumps straight to its final
+                // value in state, so the smoke trail was drawn off-screen at the
+                // destination rather than behind the plane.
+                let climbStepX = (screenWidth + 200) / 100   // ~5s at 20 fps
+                xOffset += climbStepX
+                yOffset -= 2
 
                 let trailX = geo.size.width * 0.3 + xOffset - 10
                 let trailY = -69 + yOffset + 20
@@ -85,6 +98,7 @@ struct TakeoffAirplaneView: View {
 
     // MARK: - RESET
     func resetAnimation() {
+        cycleID += 1
         xOffset = -160
         yOffset = -160
         angle = 0
@@ -107,8 +121,9 @@ struct TakeoffAirplaneView: View {
             yOffset = landingY
         }
 
+        let cycle = cycleID
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
-            guard isActive else { return }
+            guard isActive, cycle == cycleID else { return }
             startTakeoffSequence()
         }
     }
@@ -130,18 +145,14 @@ struct TakeoffAirplaneView: View {
             yOffset -= 10
         }
 
+        let cycle = cycleID
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            guard isActive else { return }
+            guard isActive, cycle == cycleID else { return }
 
-            isClimbing = true
-
-            withAnimation(.linear(duration: 5)) {
-                xOffset = screenWidth + 200
-                yOffset = -200
-            }
+            isClimbing = true   // the timer now moves the plane and lays the trail
 
             DispatchQueue.main.asyncAfter(deadline: .now() + 5.5) {
-                guard isActive else { return }
+                guard isActive, cycle == cycleID else { return }
 
                 currentPlaneIndex = (currentPlaneIndex + 1) % planeImages.count
                 performLanding()
