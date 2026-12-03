@@ -223,6 +223,8 @@ struct MapairplaneView: View {
     @StateObject private var dataFetcher = AircraftDataFetcher()
     @StateObject private var airportSearch = AirportSearchService()
     @ObservedObject private var routeService = FlightRouteService.shared
+    @ObservedObject private var historyService = FlightHistoryService.shared
+    @State private var replayTarget: FlightReplayTarget?
 
     @AppStorage("showTrails") private var showTrails = true
     @AppStorage("mapStyle") private var mapStyle = "Standard"
@@ -448,6 +450,17 @@ struct MapairplaneView: View {
                         onFocusAirport: { focus(on: selectedAirport, closeZoom: true) }
                     )
                     .padding(.horizontal)
+
+                    Button {
+                        replayTarget = FlightReplayTarget(aircraft: aircraft, route: selectedRoute)
+                    } label: {
+                        Label("Replay flight", systemImage: "play.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(.thinMaterial, in: Capsule())
+                    }
+                    .accessibilityHint("Plays back where this plane has flown, with altitude and speed graphs")
                 }
 
                 Spacer()
@@ -460,6 +473,13 @@ struct MapairplaneView: View {
         }
         .task(id: selectedAircraft?.callsign) {
             await routeService.load(callsign: selectedAircraft?.callsign)
+        }
+        .task(id: selectedAircraftID) {
+            // Where the plane was before the app opened, drawn under the live trail.
+            await historyService.load(icao24: selectedAircraftID)
+        }
+        .sheet(item: $replayTarget) { target in
+            FlightReplayView(icao24: target.id, title: target.title, subtitle: target.subtitle)
         }
         .navigationTitle("Aircraft Tracker")
         .navigationBarTitleDisplayMode(.inline)
@@ -570,6 +590,22 @@ struct MapairplaneView: View {
                     Annotation(pin.airport.name, coordinate: pin.airport.coordinate) {
                         routeAirportPin(pin)
                     }
+                }
+            }
+
+            if showTrails, let history = historyService.history(for: selectedAircraftID), history.points.count > 1 {
+                // Earlier part of this flight, from before the app was watching.
+                ForEach(FlightTrail.segments(
+                    coordinates: history.coordinates,
+                    altitudesMeters: history.altitudesMeters,
+                    currentPosition: nil,
+                    currentAltitudeMeters: nil
+                )) { segment in
+                    MapPolyline(coordinates: segment.coordinates)
+                        .stroke(
+                            segment.color.opacity(0.7),
+                            style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
+                        )
                 }
             }
 
@@ -1879,5 +1915,20 @@ struct MapairplaneView_Previews: PreviewProvider {
         NavigationStack {
             MapairplaneView()
         }
+    }
+}
+
+/// The plane being replayed, kept apart from the map's selection so the
+/// replay stays open even if the plane drops off the radar.
+private struct FlightReplayTarget: Identifiable {
+    let id: String
+    let title: String
+    let subtitle: String?
+
+    init(aircraft: Aircraft, route: FlightRoute?) {
+        id = aircraft.icao24.lowercased()
+        let callsign = aircraft.callsign?.trimmingCharacters(in: .whitespaces)
+        title = (callsign?.isEmpty == false ? callsign : nil) ?? aircraft.registration ?? aircraft.icao24.uppercased()
+        subtitle = route?.label
     }
 }
