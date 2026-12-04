@@ -39,7 +39,7 @@ struct AircraftInfoSheet: View {
 
     private func infoRow(_ label: String, _ value: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Text(label)
+            Text(localizing: label)
                 .font(.subheadline.weight(.semibold))
                 .frame(width: 90, alignment: .leading)
 

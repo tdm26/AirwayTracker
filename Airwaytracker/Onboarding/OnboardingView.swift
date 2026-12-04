@@ -80,6 +80,7 @@ struct OnboardingView: View {
             Image(systemName: "airplane.circle.fill")
                 .font(.system(size: 64))
                 .foregroundStyle(AppTheme.accent)
+                .accessibilityHidden(true)
             title("Welcome to Airwaytracker", "Live flights, planes overhead and airport weather in one place.")
 
             feature("list.bullet.rectangle.fill", "Arrivals and departures", "Today's board with gates, delays and countdowns.")
@@ -158,6 +159,7 @@ struct OnboardingView: View {
             Image(systemName: "bell.badge.fill")
                 .font(.system(size: 56))
                 .foregroundStyle(AppTheme.warning)
+                .accessibilityHidden(true)
             title("Get flight alerts", "We'll let you know when a flight you track takes off, lands, gets delayed or is canceled. We never send ads.")
 
             if notificationsAsked {
@@ -172,6 +174,7 @@ struct OnboardingView: View {
             Image(systemName: "hand.raised.fill")
                 .font(.system(size: 56))
                 .foregroundStyle(AppTheme.positive)
+                .accessibilityHidden(true)
             title("Your privacy", "We only keep what the app needs: your account and the flights you choose to track or share. We don't sell your data.")
 
             Toggle(isOn: $crashReportsEnabled) {
@@ -240,11 +243,11 @@ struct OnboardingView: View {
 
     private func title(_ title: String, _ subtitle: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
+            Text(localizing: title)
                 .font(.largeTitle.bold())
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(subtitle)
+            Text(localizing: subtitle)
                 .font(.body)
                 .foregroundStyle(AppTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -258,10 +261,10 @@ struct OnboardingView: View {
                 .foregroundStyle(AppTheme.accent)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(localizing: title)
                     .font(.headline)
                     .foregroundStyle(.white)
-                Text(detail)
+                Text(localizing: detail)
                     .font(.subheadline)
                     .foregroundStyle(AppTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -271,7 +274,7 @@ struct OnboardingView: View {
 
     private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
+            Text(localizing: title)
                 .font(.headline)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)

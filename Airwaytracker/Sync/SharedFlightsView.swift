@@ -237,7 +237,7 @@ struct SharedFlightsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
                     .foregroundStyle(AppTheme.primaryText)
-                Text(detail)
+                Text(localizing: detail)
                     .font(.caption)
                     .foregroundStyle(AppTheme.secondaryText)
             }
@@ -254,7 +254,7 @@ struct SharedFlightsView: View {
             Image(systemName: icon)
                 .font(.title3)
                 .foregroundStyle(AppTheme.tertiaryText)
-            Text(text)
+            Text(localizing: text)
                 .font(.subheadline)
                 .foregroundStyle(AppTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -394,7 +394,8 @@ struct TrackedFlightCard: View {
 
     private func detail(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title.uppercased())
+            Text(localizing: title)
+                .textCase(.uppercase)
                 .font(.caption2)
                 .foregroundStyle(AppTheme.tertiaryText)
             Text(value)

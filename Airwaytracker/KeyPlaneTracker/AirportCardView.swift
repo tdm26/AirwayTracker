@@ -81,7 +81,7 @@ struct AirportCardView: View {
                     .font(.title3.weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(AppTheme.primaryText)
-                Text(label)
+                Text(localizing: label)
                     .font(.caption2)
                     .foregroundStyle(AppTheme.secondaryText)
             }

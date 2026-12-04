@@ -43,10 +43,10 @@ struct SignUpView: View {
 
                 VStack(spacing: 6) {
                     Text("uWired")
-                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .foregroundColor(.white)
                     Text("Create Account")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(.title3, weight: .medium))
                         .foregroundColor(.white.opacity(0.85))
                 }
                 .padding(.bottom, 20)
@@ -77,6 +77,7 @@ struct SignUpView: View {
                                     .foregroundColor(.gray)
                             }
                             .padding(.trailing, 16)
+                            .accessibilityLabel(isPasswordVisible ? "Hide password" : "Show password")
                         }
                     }
                     .background(Color.white.opacity(0.9))
@@ -100,6 +101,7 @@ struct SignUpView: View {
                                     .foregroundColor(.gray)
                             }
                             .padding(.trailing, 16)
+                            .accessibilityLabel(isConfirmPasswordVisible ? "Hide password" : "Show password")
                         }
                     }
                     .background(Color.white.opacity(0.9))
@@ -145,6 +147,9 @@ struct SignUpView: View {
                 }
                 .padding()
                 .background(Color.white.opacity(0.85))
+                // The form sits on a white card, so always draw it in light colors.
+                // In Dark Mode typed text, placeholders and "Remember Me" were white on white.
+                .environment(\.colorScheme, .light)
                 .cornerRadius(20)
                 .shadow(radius: 10)
                 .padding(.horizontal)
@@ -156,10 +161,11 @@ struct SignUpView: View {
             if showToast {
                 VStack {
                     Spacer()
-                    Text(toastMessage)
+                    Text(localizing: toastMessage)
                         .font(.footnote)
                         .padding()
-                        .background(Color.white.opacity(0.85))
+                        // Was white text on a white background, unreadable in any mode.
+                        .background(Color.black.opacity(0.85))
                         .foregroundColor(.white)
                         .cornerRadius(12)
                         .padding(.bottom, 30)

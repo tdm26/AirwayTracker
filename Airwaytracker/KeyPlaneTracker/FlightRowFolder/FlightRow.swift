@@ -261,6 +261,8 @@ struct FlightRow: View {
     @State private var isTracking = false
     @State private var showLiveActivitiesDisabledAlert = false
     @State private var showAircraftInfo = false
+    // Grows the airline/flight-number chip row with the user's text size (was a fixed 26pt).
+    @ScaledMetric(relativeTo: .headline) private var chipRowHeight: CGFloat = 26
     @State private var fullMapAircraft: Aircraft?
     @State private var shareInfo: FlightShareInfo?
     @State private var logbookDraft: LogbookEntry?
@@ -402,7 +404,7 @@ struct FlightRow: View {
                         }
                         .frame(width: geo.size.width, alignment: .leading)
                     }
-                    .frame(height: 26)
+                    .frame(height: chipRowHeight)
 
                     Text(flight.city)
                         .font(.subheadline)
@@ -419,7 +421,7 @@ struct FlightRow: View {
                             Text(gateKnown ? "Gate \(gate)" : (state == .arrived ? "" : "Gate –"))
                                 .font(.caption)
                                 .foregroundColor(.secondary)
-                                .frame(width: 60, alignment: .leading)
+                                .frame(minWidth: 60, alignment: .leading)
 
                             FlightProgressBar(
                                 progress: liveProgress,
@@ -433,7 +435,7 @@ struct FlightRow: View {
                             Text("Gate \(display)")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
-                                .frame(width: 60, alignment: .leading)
+                                .frame(minWidth: 60, alignment: .leading)
                         }
                     }
                 }
@@ -446,7 +448,7 @@ struct FlightRow: View {
                         .font(.title3.bold())
                         .monospacedDigit()
 
-                    Text(rightPillText)
+                    Text(localizing: rightPillText)
                         .font(.caption2.bold())
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -902,7 +904,7 @@ struct FlightRow: View {
     // ------------------------------------------------------------
     private func infoRow(_ title: String, _ value: String) -> some View {
         HStack {
-            Text(title)
+            Text(localizing: title)
             Spacer()
             Text(value).multilineTextAlignment(.trailing)
         }
@@ -2175,10 +2177,12 @@ private struct RampArrivalStrip: View {
                         Capsule()
                             .fill(index <= currentStep ? color : Color.secondary.opacity(0.2))
                             .frame(height: 4)
-                        Text(step.label)
-                            .font(.system(size: 9, weight: index == currentStep ? .bold : .regular))
+                        Text(localizing: step.label)
+                            // Was a fixed 9pt that never grew with the user's text size.
+                            .font(.caption2.weight(index == currentStep ? .bold : .regular))
                             .foregroundColor(index == currentStep ? color : .secondary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
                 }
             }
@@ -2187,7 +2191,7 @@ private struct RampArrivalStrip: View {
     }
 
     private func chip(_ text: String) -> some View {
-        Text(text)
+        Text(localizing: text)
             .font(.caption2.bold())
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
@@ -2200,7 +2204,7 @@ private struct RampArrivalStrip: View {
         let clock = RampArrivalPlanner.airportTime(date)
         let countdown = date > now ? RampArrivalPlanner.minutesText(until: date, now: now) : nil
         return HStack(spacing: 3) {
-            Text(title)
+            Text(localizing: title)
                 .font(.caption2)
                 .foregroundColor(.secondary)
             Text(clock)

@@ -361,7 +361,7 @@ struct FlightListView: View {
     @ViewBuilder
     private func flightSection(_ title: String, models: [FlightDisplayModel]) -> some View {
         Section(
-            header: Text(title)
+            header: Text(localizing: title)
                 .font(.headline)
                 .foregroundColor(.primary)
         ) {
@@ -732,7 +732,8 @@ private struct TomorrowFlightRow: View {
         HStack(spacing: 12) {
             Text(flight.time)
                 .font(.headline.monospacedDigit())
-                .frame(width: 64, alignment: .leading)
+                // minWidth (not a fixed width) so larger text sizes don't cut the time off.
+                .frame(minWidth: 64, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text("AA \(flight.flightNumber)")
                     .font(.subheadline.weight(.semibold))
@@ -750,8 +751,11 @@ private struct TomorrowFlightRow: View {
             Image(systemName: "chevron.right")
                 .font(.caption)
                 .foregroundColor(.secondary)
+                .accessibilityHidden(true)
         }
         .padding(.vertical, 6)
+        // VoiceOver reads the row as one line: "10:42, AA 4420, From Philadelphia, Gate 3".
+        .accessibilityElement(children: .combine)
     }
 }
 

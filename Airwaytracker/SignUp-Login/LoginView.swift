@@ -38,10 +38,10 @@ struct LoginView: View {
 
                 VStack(spacing: 6) {
                     Text("uWired")
-                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .foregroundColor(.white)
                     Text("Welcome")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(.title3, weight: .medium))
                         .foregroundColor(.white.opacity(0.85))
                 }
                 .padding(.bottom, 20)
@@ -71,6 +71,7 @@ struct LoginView: View {
                                     .foregroundColor(.gray)
                             }
                             .padding(.trailing, 16)
+                            .accessibilityLabel(isPasswordVisible ? "Hide password" : "Show password")
                         }
                     }
                     .background(Color.white.opacity(0.9))
@@ -89,6 +90,7 @@ struct LoginView: View {
                                     .foregroundColor(.primary)
                             }
                         }
+                        .accessibilityAddTraits(rememberMe ? .isSelected : [])
 
                         Spacer()
 
@@ -187,6 +189,7 @@ struct LoginView: View {
                                 .scaledToFit()
                                 .frame(width: 30, height: 30)
                         }
+                        .accessibilityLabel("Sign in with Google")
 
                         Button {
                             toastMessage = "This feature is coming soon. Stay tuned!"
@@ -197,11 +200,15 @@ struct LoginView: View {
                                 .scaledToFit()
                                 .frame(width: 30, height: 30)
                         }
+                        .accessibilityLabel("Sign in with X")
                     }
                     .padding(.top, 8)
                 }
                 .padding()
                 .background(Color.white.opacity(0.85))
+                // The form sits on a white card, so always draw it in light colors.
+                // In Dark Mode typed text, placeholders and "Remember Me" were white on white.
+                .environment(\.colorScheme, .light)
                 .cornerRadius(20)
                 .shadow(radius: 10)
                 .padding(.horizontal)
@@ -213,7 +220,7 @@ struct LoginView: View {
             if showToast {
                 VStack {
                     Spacer()
-                    Text(toastMessage)
+                    Text(localizing: toastMessage)
                         .font(.footnote)
                         .padding()
                         .background(Color.black.opacity(0.85))

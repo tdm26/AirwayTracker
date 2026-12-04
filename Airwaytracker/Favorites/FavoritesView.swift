@@ -74,6 +74,7 @@ struct FavoritesView: View {
             Image(systemName: "star")
                 .font(.system(size: 44))
                 .foregroundStyle(AppTheme.warning)
+                .accessibilityHidden(true)
             Text("No favorites yet")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(AppTheme.primaryText)

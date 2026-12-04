@@ -889,6 +889,7 @@ struct MapairplaneView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
             }
         }
         .padding(12)
@@ -1171,6 +1172,7 @@ struct MapairplaneView: View {
                         .font(.caption.weight(.semibold))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Refresh live aircraft")
             }
 
             Text(dataFetcher.lastSource)
@@ -1710,7 +1712,7 @@ private struct TrackerStatusChip: View {
                 .fill(color)
                 .frame(width: 7, height: 7)
 
-            Text(text)
+            Text(localizing: text)
                 .font(.caption.weight(.semibold))
         }
         .padding(.horizontal, 12)

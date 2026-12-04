@@ -142,7 +142,8 @@ struct FlightSearchDetailView: View {
     private func endpointRow(_ endpoint: FlightStatsEndpoint, title: String, delay: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(title.uppercased())
+                Text(localizing: title)
+                    .textCase(.uppercase)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(AppTheme.tertiaryText)
                 Spacer()
@@ -169,7 +170,7 @@ struct FlightSearchDetailView: View {
 
     private func detail(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label)
+            Text(localizing: label)
                 .font(.caption2)
                 .foregroundStyle(AppTheme.tertiaryText)
             Text(value)

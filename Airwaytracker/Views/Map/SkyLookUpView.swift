@@ -425,7 +425,7 @@ private struct SkyPlaneCard: View {
 
     private func fact(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title)
+            Text(localizing: title)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(value)

@@ -139,7 +139,7 @@ struct OfflineBanner: View {
         if !network.isOnline {
             HStack(spacing: 8) {
                 Image(systemName: "wifi.slash")
-                Text(text)
+                Text(localizing: text)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
