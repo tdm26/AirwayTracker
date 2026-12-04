@@ -3,8 +3,9 @@
 //  Airwaytracker
 //
 //  Picks which 3D model and paint colors a plane on the map gets, from its
-//  ICAO type code, ADS-B category and callsign. Planes with a bundled model
-//  (the American E175) use that model; every other plane gets a generated
+//  ICAO type code, ADS-B category and callsign. American E175, E145, CRJ700
+//  and CRJ900s with a model file installed use that model (see
+//  AircraftRenderAsset.swift); every other plane gets a generated
 //  model of the right shape: regional jet, narrowbody, widebody, turboprop…
 //
 
@@ -186,11 +187,14 @@ struct AircraftModelDescriptor: Hashable {
     let asset: AircraftRenderAsset?
     /// Compass direction the bundled model's nose points before rotation.
     let assetNoseDegrees: Int
+    /// Bundled model repainted plain white (easier to spot) instead of its own paint.
+    let assetPlainPaint: Bool
 
     init(style: AircraftBodyStyle, livery: AircraftLivery, asset: AircraftRenderAsset? = nil) {
         self.style = style
         self.livery = livery
         self.asset = asset
+        assetPlainPaint = asset?.prefersHighVisibilityMaterials ?? false
         if let asset {
             let calibration = asset.visualCalibration
             assetNoseDegrees = Int(AircraftHeadingResolver.normalizeDegrees(

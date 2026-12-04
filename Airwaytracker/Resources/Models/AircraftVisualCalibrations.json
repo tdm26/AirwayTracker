@@ -13,6 +13,27 @@
       "assetKind": "custom3D",
       "noseDirectionAtZeroDegrees": 90,
       "extraYawCorrectionDegrees": 0
+    },
+    {
+      "aircraftType": "E145",
+      "assetName": "american_e145",
+      "assetKind": "custom3D",
+      "noseDirectionAtZeroDegrees": 90,
+      "extraYawCorrectionDegrees": 0
+    },
+    {
+      "aircraftType": "CRJ700",
+      "assetName": "american_crj700",
+      "assetKind": "custom3D",
+      "noseDirectionAtZeroDegrees": 90,
+      "extraYawCorrectionDegrees": 0
+    },
+    {
+      "aircraftType": "CRJ900",
+      "assetName": "american_crj900",
+      "assetKind": "custom3D",
+      "noseDirectionAtZeroDegrees": 90,
+      "extraYawCorrectionDegrees": 0
     }
   ]
 }

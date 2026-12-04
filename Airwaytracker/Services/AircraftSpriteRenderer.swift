@@ -169,7 +169,12 @@ final class AircraftSpriteRenderer: @unchecked Sendable {
 
         let node: SCNNode
         if let asset = model.asset,
-           let assetNode = ModelBuilder.bundledModel(asset: asset, noseDegrees: model.assetNoseDegrees, livery: model.livery) {
+           let assetNode = ModelBuilder.bundledModel(
+               asset: asset,
+               noseDegrees: model.assetNoseDegrees,
+               plainPaint: model.assetPlainPaint,
+               livery: model.livery
+           ) {
             node = assetNode
         } else {
             node = ModelBuilder.generatedModel(style: model.style, livery: model.livery)
@@ -380,15 +385,20 @@ private enum ModelBuilder {
 
     /// Loads a bundled USD model, stands it upright, centers it, scales it to
     /// 1 unit long and turns its nose toward -Z using the saved calibration.
-    static func bundledModel(asset: AircraftRenderAsset, noseDegrees: Int, livery: AircraftLivery) -> SCNNode? {
-        let url = Bundle.main.url(
-            forResource: asset.modelName,
-            withExtension: asset.fileExtension,
-            subdirectory: asset.bundleSubdirectory
-        ) ?? Bundle.main.url(forResource: asset.modelName, withExtension: asset.fileExtension)
-
-        guard let url, let loaded = try? SCNScene(url: url, options: nil) else {
-            print("[Aircraft3D] Could not load \(asset.modelName).\(asset.fileExtension); using generated model")
+    static func bundledModel(
+        asset: AircraftRenderAsset,
+        noseDegrees: Int,
+        plainPaint: Bool,
+        livery: AircraftLivery
+    ) -> SCNNode? {
+        guard let url = asset.modelURL else {
+            return nil
+        }
+        let loaded: SCNScene
+        do {
+            loaded = try SCNScene(url: url, options: nil)
+        } catch {
+            print("[Aircraft3D] Could not open \(url.lastPathComponent): \(error.localizedDescription). Using the built-in shape.")
             return nil
         }
 
@@ -425,7 +435,7 @@ private enum ModelBuilder {
         calibrated.addChildNode(scaled)
         calibrated.simdEulerAngles = SIMD3<Float>(0, Float(Double(noseDegrees) * .pi / 180), 0)
 
-        if asset.prefersHighVisibilityMaterials {
+        if plainPaint {
             applyHighVisibilityMaterials(to: content, livery: livery)
         }
 

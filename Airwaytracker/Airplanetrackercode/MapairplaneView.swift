@@ -422,6 +422,10 @@ struct MapairplaneView: View {
     private static let tiltedMapPitch: Double = 55
 
     var body: some View {
+        observingChanges(mainContent)
+    }
+
+    private var mainContent: some View {
         ZStack(alignment: .top) {
             MapReader { proxy in
                 mapLayer
@@ -546,75 +550,81 @@ struct MapairplaneView: View {
         .fullScreenCover(isPresented: $showingSkyView) {
             SkyLookUpView()
         }
-        .onAppear {
-            restoreTrackerPreferencesIfNeeded()
-            syncAirport(force: true)
-            logBannerVisibility(showLiveAircraftBanner)
-            logMapPreferenceSummary()
-            logAirlineFilterAudit()
-        }
-        .onChange(of: showTrails) { _, newValue in
-            print("[Preferences] saved showTrails=\(newValue)")
-        }
-        .onChange(of: mapStyle) { _, newValue in
-            print("[Preferences] saved mapStyle=\(newValue)")
-        }
-        .onChange(of: showLiveAircraftBanner) { _, newValue in
-            logBannerVisibility(newValue)
-            print("[Preferences] saved showLiveAircraftBanner=\(newValue)")
-        }
-        .onChange(of: searchText) { _, newValue in
-            airportSearch.updateSearch(for: newValue)
-        }
-        .onChange(of: selectedAirport.id) { _, _ in
-            saveSelectedAirport(selectedAirport)
-            syncAirport(force: true)
-            logAirlineFilterAudit()
-            if let selectedAircraft {
-                logRouteRoleIfNeeded(selectedAircraft)
+    }
+
+    /// Saves preferences and reacts to changes. Kept apart from `body` so the
+    /// compiler checks two shorter modifier chains instead of one very long one.
+    private func observingChanges<Content: View>(_ content: Content) -> some View {
+        content
+            .onAppear {
+                restoreTrackerPreferencesIfNeeded()
+                syncAirport(force: true)
+                logBannerVisibility(showLiveAircraftBanner)
+                logMapPreferenceSummary()
+                logAirlineFilterAudit()
             }
-        }
-        .onChange(of: selectedAirline) { _, _ in
-            selectedAirlineRawValue = selectedAirline.rawValue
-            print("[Preferences] saved selectedAirlineFilter=\(selectedAirline.rawValue)")
-            logAirlineFilterAudit()
-            guard let selectedAircraft, !selectedAirline.matches(selectedAircraft, mode: currentAirlineFilterMode) else { return }
-            selectedAircraftID = nil
-        }
-        .onChange(of: airlineFilterModeRawValue) { _, newValue in
-            print("[Preferences] saved airlineFilterMode=\(newValue)")
-            logAirlineFilterAudit()
-            guard let selectedAircraft, !selectedAirline.matches(selectedAircraft, mode: currentAirlineFilterMode) else { return }
-            selectedAircraftID = nil
-        }
-        .onChange(of: mapAltitudeFilterRawValue) { _, newValue in
-            print("[Preferences] saved mapAltitudeFilter=\(newValue)")
-            deselectAircraftHiddenByMapFilters()
-        }
-        .onChange(of: mapKindFilterRawValue) { _, newValue in
-            print("[Preferences] saved mapKindFilter=\(newValue)")
-            deselectAircraftHiddenByMapFilters()
-        }
-        .onChange(of: selectedAudience) { _, newValue in
-            selectedAudienceRawValue = newValue.rawValue
-            print("[Preferences] saved selectedAudience=\(newValue.rawValue)")
-        }
-        .onChange(of: selectedAircraftID) { _, _ in
-            guard let aircraft = selectedAircraft else { return }
-            focus(on: aircraft, closeZoom: true)
-            logPlaneIconDirectionIfNeeded(aircraft)
-            logRouteRoleIfNeeded(aircraft)
-        }
-        .onChange(of: dataFetcher.aircrafts) { _, updatedAircraft in
-            logAirlineFilterAudit()
-            guard let selectedAircraftID else { return }
-            if updatedAircraft.contains(where: { $0.icao24 == selectedAircraftID }) == false {
-                self.selectedAircraftID = nil
-            } else if let aircraft = selectedAircraft {
+            .onChange(of: showTrails) { _, newValue in
+                print("[Preferences] saved showTrails=\(newValue)")
+            }
+            .onChange(of: mapStyle) { _, newValue in
+                print("[Preferences] saved mapStyle=\(newValue)")
+            }
+            .onChange(of: showLiveAircraftBanner) { _, newValue in
+                logBannerVisibility(newValue)
+                print("[Preferences] saved showLiveAircraftBanner=\(newValue)")
+            }
+            .onChange(of: searchText) { _, newValue in
+                airportSearch.updateSearch(for: newValue)
+            }
+            .onChange(of: selectedAirport.id) { _, _ in
+                saveSelectedAirport(selectedAirport)
+                syncAirport(force: true)
+                logAirlineFilterAudit()
+                if let selectedAircraft {
+                    logRouteRoleIfNeeded(selectedAircraft)
+                }
+            }
+            .onChange(of: selectedAirline) { _, _ in
+                selectedAirlineRawValue = selectedAirline.rawValue
+                print("[Preferences] saved selectedAirlineFilter=\(selectedAirline.rawValue)")
+                logAirlineFilterAudit()
+                guard let selectedAircraft, !selectedAirline.matches(selectedAircraft, mode: currentAirlineFilterMode) else { return }
+                selectedAircraftID = nil
+            }
+            .onChange(of: airlineFilterModeRawValue) { _, newValue in
+                print("[Preferences] saved airlineFilterMode=\(newValue)")
+                logAirlineFilterAudit()
+                guard let selectedAircraft, !selectedAirline.matches(selectedAircraft, mode: currentAirlineFilterMode) else { return }
+                selectedAircraftID = nil
+            }
+            .onChange(of: mapAltitudeFilterRawValue) { _, newValue in
+                print("[Preferences] saved mapAltitudeFilter=\(newValue)")
+                deselectAircraftHiddenByMapFilters()
+            }
+            .onChange(of: mapKindFilterRawValue) { _, newValue in
+                print("[Preferences] saved mapKindFilter=\(newValue)")
+                deselectAircraftHiddenByMapFilters()
+            }
+            .onChange(of: selectedAudience) { _, newValue in
+                selectedAudienceRawValue = newValue.rawValue
+                print("[Preferences] saved selectedAudience=\(newValue.rawValue)")
+            }
+            .onChange(of: selectedAircraftID) { _, _ in
+                guard let aircraft = selectedAircraft else { return }
+                focus(on: aircraft, closeZoom: true)
                 logPlaneIconDirectionIfNeeded(aircraft)
                 logRouteRoleIfNeeded(aircraft)
             }
-        }
+            .onChange(of: dataFetcher.aircrafts) { _, updatedAircraft in
+                logAirlineFilterAudit()
+                guard let selectedAircraftID else { return }
+                if updatedAircraft.contains(where: { $0.icao24 == selectedAircraftID }) == false {
+                    self.selectedAircraftID = nil
+                } else if let aircraft = selectedAircraft {
+                    logPlaneIconDirectionIfNeeded(aircraft)
+                    logRouteRoleIfNeeded(aircraft)
+                }
+            }
     }
 
     private var mapLayer: some View {
@@ -1956,27 +1966,47 @@ private struct PlaneIconDirectionTestView: View {
     }
 }
 
+/// Lines up each American 3D model with the map. Pick a plane type, check
+/// that the nose follows the test heading, and fix it with the buttons if not.
 private struct AircraftDirectionCalibrationView: View {
-    @AppStorage("aircraftCalibration.american_e175.noseDirectionAtZeroDegrees")
-    private var e175NoseDirection = 90.0
-    @AppStorage("aircraftCalibration.american_e175.extraYawCorrectionDegrees")
-    private var e175ExtraCorrection = 0.0
-
+    @State private var selectedAsset: AircraftRenderAsset = .americanE175
+    @State private var noseDirection = 90.0
+    @State private var extraCorrection = 0.0
+    @State private var plainPaint = false
     @State private var testHeading = 0.0
 
     private let testHeadings: [Double] = [0, 45, 90, 135, 180, 225, 270, 315]
 
     var body: some View {
         Form {
-            Section("E175 Preview") {
+            Section {
+                Picker("Plane", selection: $selectedAsset) {
+                    ForEach(AircraftRenderAsset.allCases) { asset in
+                        Text(asset.displayName).tag(asset)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                if selectedAsset.isInstalled {
+                    Label("Using your 3D model", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                } else {
+                    Label("No model file yet: showing the built-in shape", systemImage: "cube.transparent")
+                        .foregroundStyle(.orange)
+                }
+            } footer: {
+                Text("Model files go in Resources/Models/Aircraft/American_\(selectedAsset.displayName). See HOW_TO_ADD_3D_MODELS.md.")
+            }
+
+            Section("Preview (seen from above)") {
                 VStack(spacing: 14) {
                     // Seen straight down, so "nose points up/right" below
                     // means up/right on screen.
                     Aircraft3DMarkerView(
                         model: AircraftModelDescriptor(
-                            style: .regionalJet,
+                            style: selectedAsset.fallbackBodyStyle,
                             livery: AircraftLivery.resolve(callsign: "AAL", operatorName: "American Airlines"),
-                            asset: .americanE175
+                            asset: selectedAsset.isInstalled ? selectedAsset : nil
                         ),
                         headingDegrees: testHeading,
                         pitchDegrees: 0,
@@ -1985,8 +2015,10 @@ private struct AircraftDirectionCalibrationView: View {
                     )
                     .frame(height: 180)
                     .background(Color.black.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+                    // Rebuild the picture whenever a setting changes.
+                    .id("\(selectedAsset.rawValue)-\(noseDirection)-\(extraCorrection)-\(plainPaint)")
 
-                    Text("Heading \(Int(testHeading)) deg")
+                    Text("Heading \(Int(testHeading)) deg: the nose should point \(compassWord(testHeading))")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
@@ -2005,25 +2037,85 @@ private struct AircraftDirectionCalibrationView: View {
                 .padding(.vertical, 4)
             }
 
-            Section("Nose At Zero") {
-                Button("Nose points up") { saveNoseDirection(0) }
-                Button("Nose points right") { saveNoseDirection(90) }
-                Button("Nose points down") { saveNoseDirection(180) }
-                Button("Nose points left") { saveNoseDirection(270) }
+            if selectedAsset.isInstalled {
+                Section {
+                    Button("Nose points up") { saveNoseDirection(0) }
+                    Button("Nose points right") { saveNoseDirection(90) }
+                    Button("Nose points down") { saveNoseDirection(180) }
+                    Button("Nose points left") { saveNoseDirection(270) }
 
-                Stepper("Extra correction \(Int(e175ExtraCorrection)) deg", value: $e175ExtraCorrection, in: -45...45, step: 5)
+                    Stepper("Fine tune \(Int(extraCorrection)) deg", value: extraCorrectionBinding, in: -45...45, step: 5)
+                } header: {
+                    Text("Where does the nose point at heading 0?")
+                } footer: {
+                    Text("Tap 0 deg above. If the nose doesn't point up, tap the button for where it points now. It turns the model so the nose points up.")
+                }
+
+                Section {
+                    Toggle("Plain white paint (easier to spot)", isOn: plainPaintBinding)
+                }
             }
         }
         .navigationTitle("Direction Calibration")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { loadSettings(for: selectedAsset) }
+        .onChange(of: selectedAsset) { _, asset in
+            loadSettings(for: asset)
+        }
     }
 
-    private func saveNoseDirection(_ direction: Double) {
-        e175NoseDirection = direction
-        AircraftVisualCalibrationStore.saveOverride(
-            assetName: "american_e175",
-            noseDirectionAtZeroDegrees: direction
+    // Saved as soon as they change, so the preview redraws with the new value.
+    private var extraCorrectionBinding: Binding<Double> {
+        Binding(
+            get: { extraCorrection },
+            set: { value in
+                UserDefaults.standard.set(value, forKey: Self.correctionKey(selectedAsset))
+                extraCorrection = value
+            }
         )
+    }
+
+    private var plainPaintBinding: Binding<Bool> {
+        Binding(
+            get: { plainPaint },
+            set: { value in
+                UserDefaults.standard.set(value, forKey: Self.plainPaintKey(selectedAsset))
+                plainPaint = value
+            }
+        )
+    }
+
+    private static func correctionKey(_ asset: AircraftRenderAsset) -> String {
+        "aircraftCalibration.\(asset.modelName).extraYawCorrectionDegrees"
+    }
+
+    private static func plainPaintKey(_ asset: AircraftRenderAsset) -> String {
+        "aircraftModel.\(asset.modelName).plainPaint"
+    }
+
+    private func loadSettings(for asset: AircraftRenderAsset) {
+        let calibration = asset.visualCalibration
+        noseDirection = calibration.noseDirectionAtZeroDegrees
+        extraCorrection = calibration.extraYawCorrectionDegrees
+        plainPaint = asset.prefersHighVisibilityMaterials
+    }
+
+    /// `observed` is where the nose points on screen at heading 0
+    /// (0 up, 90 right…). Turn the saved setting by that much so it points up.
+    private func saveNoseDirection(_ observed: Double) {
+        let updated = AircraftHeadingResolver.normalizeDegrees(noseDirection + observed)
+        AircraftVisualCalibrationStore.saveOverride(
+            assetName: selectedAsset.modelName,
+            noseDirectionAtZeroDegrees: updated
+        )
+        noseDirection = updated
+        testHeading = 0
+    }
+
+    private func compassWord(_ heading: Double) -> String {
+        let words = ["up", "up-right", "right", "down-right", "down", "down-left", "left", "up-left"]
+        let index = Int((heading / 45).rounded()) % words.count
+        return words[index]
     }
 }
 
