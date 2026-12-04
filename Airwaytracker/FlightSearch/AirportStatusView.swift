@@ -38,6 +38,11 @@ struct AirportStatusCard: View {
                             .font(.caption)
                             .foregroundStyle(AppTheme.secondaryText)
                     }
+                    if let wind = bangor.metar.flatMap(BangorRunways.favored), wind.crosswindKnots > 0 {
+                        Label("Runway \(wind.runway): \(wind.crosswindText)", systemImage: "wind")
+                            .font(.caption)
+                            .foregroundStyle(wind.severity == .light ? AppTheme.secondaryText : AppTheme.warning)
+                    }
                     if let deicing = bangor.deicing {
                         Label("De-icing: \(deicing)", systemImage: "snowflake")
                             .font(.caption)
@@ -91,6 +96,11 @@ struct AirportStatusView: View {
                             .padding(.top, 40)
                     }
 
+                    NavigationLink(destination: BangorWeatherDetailView()) {
+                        BangorWeatherLinkCard(metar: service.bangor?.metar)
+                    }
+                    .buttonStyle(.plain)
+
                     ForEach(service.statuses) { status in
                         AirportStatusRow(status: status)
                     }
@@ -111,6 +121,46 @@ struct AirportStatusView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task { await service.refresh() }
+    }
+}
+
+/// Entry point to BGR's decoded weather, runway crosswind, forecast and live ATC.
+struct BangorWeatherLinkCard: View {
+    let metar: METARReport?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "text.bubble.fill")
+                .font(.title2)
+                .foregroundStyle(AppTheme.accent)
+                .frame(width: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("BGR weather in plain English")
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.primaryText)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundStyle(AppTheme.tertiaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(padding: 14)
+        .contentShape(Rectangle())
+    }
+
+    private var subtitle: String {
+        var parts: [String] = []
+        if let wind = metar.flatMap(BangorRunways.favored) {
+            parts.append("Runway \(wind.runway): \(wind.crosswindText.lowercased())")
+        }
+        parts.append("Forecast and live tower and ground audio")
+        return parts.joined(separator: ". ")
     }
 }
 
