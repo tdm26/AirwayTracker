@@ -19,6 +19,11 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // Takeoff / landing / delay alerts, in the app and as push from the server.
         PushAlertsSetup.shared.configure(application)
 
+        // Send tracked flights and favorites to the Apple Watch app.
+        MainActor.assumeIsolated {
+            WatchSyncManager.shared.start()
+        }
+
         return true
     }
 }

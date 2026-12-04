@@ -262,6 +262,8 @@ struct FlightRow: View {
     @State private var showLiveActivitiesDisabledAlert = false
     @State private var showAircraftInfo = false
     @State private var fullMapAircraft: Aircraft?
+    @State private var shareInfo: FlightShareInfo?
+    @State private var logbookDraft: LogbookEntry?
 
     @State private var matchedAircraft: Aircraft?
     @State private var flightStatsEstimate: FlightStatsArrivalEstimate?
@@ -391,6 +393,9 @@ struct FlightRow: View {
                                     // whole row, so tapping anywhere on the card toggled tracking.
                                     .buttonStyle(.borderless)
                                     .accessibilityLabel(isTracking ? "Stop tracking flight" : "Track flight")
+
+                                    // Star: keep this flight number in Favorites, every day.
+                                    FavoriteStarButton(flight: flight)
                                 }
                             }
                             .padding(.vertical, 1)
@@ -559,6 +564,9 @@ struct FlightRow: View {
                 .foregroundColor(.secondary)
                 .padding(.horizontal)
                 .padding(.bottom, 12)
+
+                // ───────────── SHARE / LOGBOOK ─────────────
+                shareAndLogbookButtons
             }
         }
         .frame(minHeight: 96)
@@ -784,6 +792,12 @@ struct FlightRow: View {
         .sheet(item: $fullMapAircraft) { aircraft in
             FullAircraftMapView(aircraft: aircraft)
         }
+        .sheet(item: $shareInfo) { info in
+            FlightShareSheet(info: info)
+        }
+        .sheet(item: $logbookDraft) { draft in
+            LogbookEditView(entry: draft, isNew: !LogbookStore.shared.contains(id: draft.id))
+        }
         .alert("Tracking with notifications", isPresented: $showLiveActivitiesDisabledAlert) {
             Button("Open Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -794,6 +808,93 @@ struct FlightRow: View {
         } message: {
             Text("You'll still get a notification when this flight takes off, lands or is delayed. Turn on Live Activities for Airwaytracker in Settings to also see it on your Lock Screen.")
         }
+    }
+
+    // ------------------------------------------------------------
+    // MARK: Share + Logbook
+    // ------------------------------------------------------------
+    private var shareAndLogbookButtons: some View {
+        HStack(spacing: 10) {
+            cardActionButton("Share", systemImage: "square.and.arrow.up") {
+                shareInfo = makeShareInfo()
+            }
+            cardActionButton("Add to Logbook", systemImage: "book.pages") {
+                logbookDraft = makeLogbookDraft()
+            }
+        }
+        .padding(.horizontal)
+        .padding(.bottom, 22)
+    }
+
+    /// Borderless on purpose: inside a List row any other button style makes
+    /// a tap anywhere on the card press every button in it.
+    private func cardActionButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.footnote.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background(Color.blue.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .foregroundColor(.blue)
+        }
+        .buttonStyle(.borderless)
+    }
+
+    /// The flight as it looks right now, for the share card and message.
+    private func makeShareInfo() -> FlightShareInfo {
+        let now = Date()
+        let live = liveArrivalMetrics(now: now)
+        let state = live?.state ?? vm.state(now: now)
+        let ramp = flight.isArrival ? rampSnapshot(now: now, liveArrival: live) : nil
+        let status = flight.isArrival
+            ? (ramp?.headline ?? live?.statusText ?? vm.stateTextForArrival(state: state, now: now))
+            : vm.stateTextForDeparture(state: state, now: now)
+        let origin = vm.originCode()
+        let eta: Date? = flight.isArrival
+            ? (ramp?.landingTime ?? live?.window?.end)
+            : vm.departureTimeWindow()?.start
+
+        return FlightShareInfo(
+            airlineCode: vm.shortAirline,
+            flightNumber: flight.flightNumber,
+            city: flight.city,
+            originCode: flight.isArrival ? origin : "BGR",
+            destinationCode: flight.isArrival ? "BGR" : origin,
+            isArrival: flight.isArrival,
+            scheduledTime: flight.time,
+            status: status,
+            progress: live?.progress ?? vm.liveProgress(now: now),
+            eta: vm.isCancelled ? nil : eta,
+            gate: gateDetailForThisFlight(),
+            aircraftType: displayAircraftType,
+            tailNumber: displayTailNumber,
+            date: flight.date
+        )
+    }
+
+    /// A logbook entry filled in from this card. Uses the flight's own id, so
+    /// adding the same flight twice edits the first entry instead.
+    private func makeLogbookDraft() -> LogbookEntry {
+        if let existing = LogbookStore.shared.entries.first(where: { $0.id == vm.trackID }) {
+            return existing
+        }
+        let origin = vm.originCode()
+        let other = origin == "—" ? "" : origin
+        return LogbookEntry(
+            id: vm.trackID,
+            date: flight.date,
+            role: .worked,
+            airlineCode: AirlineCodes.marketing(for: vm.shortAirline),
+            flightNumber: flight.flightNumber,
+            originCode: flight.isArrival ? other : "BGR",
+            destinationCode: flight.isArrival ? "BGR" : other,
+            aircraftType: displayAircraftType ?? "",
+            tailNumber: displayTailNumber ?? "",
+            gate: gateDetailForThisFlight() ?? "",
+            notes: "",
+            durationMinutes: vm.routeDuration().map { Int($0 / 60) },
+            createdAt: Date()
+        )
     }
 
     // ------------------------------------------------------------

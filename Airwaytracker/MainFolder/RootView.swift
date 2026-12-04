@@ -44,12 +44,16 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(darkMode ? .dark : nil)
-        // Start/stop syncing tracked flights with the signed-in account.
+        // Start/stop syncing tracked flights, favorites and the logbook with the signed-in account.
         .onChange(of: isLoggedIn) {
             if isLoggedIn {
                 TrackedFlightsStore.shared.start()
+                FavoritesStore.shared.start()
+                LogbookStore.shared.start()
             } else {
                 TrackedFlightsStore.shared.stop()
+                FavoritesStore.shared.stop()
+                LogbookStore.shared.stop()
             }
         }
         .onDisappear {
