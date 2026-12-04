@@ -138,6 +138,15 @@ final class FlightFetcher: ObservableObject {
     private var lastSuccessfulSnapshot: (arrivals: [Flight], departures: [Flight])?
     /// When today's earlier arrivals were last filled in from FlightStats.
     private var lastEarlierArrivalsBackfill: Date?
+    /// When today's early-morning departures were last filled in from FlightStats.
+    fileprivate var lastEarlierDeparturesBackfill: Date?
+    /// Tomorrow's American flights (board rows + FlightStats schedule), for the Tomorrow tab.
+    @Published var tomorrowArrivals: [Flight] = []
+    @Published var tomorrowDepartures: [Flight] = []
+    @Published var isLoadingTomorrow = false
+    fileprivate var lastTomorrowFetch: Date?
+    /// Rows from the BGR board's "for Tomorrow" section, kept for the Tomorrow tab.
+    fileprivate var boardTomorrowRows: [Flight] = []
     private let trackedCarrierKeywords = ["american", "piedmont", "envoy"]
     private var dailyScheduleCaches: [String: AirportDailyScheduleCache] = [:]
     private static let scheduleCacheDefaultsKey = "Airwaytracker.BGRDailyScheduleCache.v2"
@@ -278,6 +287,8 @@ final class FlightFetcher: ObservableObject {
                 self.lastSuccessfulSnapshot = (arrivals, departures)
                 self.log("loaded \(arrivals.count) arrivals and \(departures.count) departures")
                 self.backfillEarlierArrivalsIfNeeded()
+                self.backfillEarlierDeparturesIfNeeded()
+                self.keepBoardTomorrowRows(datedArrivals + departureRefresh)
             }
         }.resume()
     }
@@ -1215,5 +1226,147 @@ extension FlightFetcher {
         let digits = String(text.filter(\.isNumber))
         let trimmed = digits.drop { $0 == "0" }
         return String(trimmed)
+    }
+}
+
+// ------------------------------------------------------
+// MARK: - Full departures day (early-morning flights)
+// ------------------------------------------------------
+// The BGR board drops a departure soon after it leaves, so the 5–6 AM
+// flights were gone by the time most people opened the app. FlightStats'
+// departures pages list the whole day; any of today's American departures
+// missing from the board are filled in from there.
+
+extension FlightFetcher {
+
+    func backfillEarlierDeparturesIfNeeded(now: Date = Date()) {
+        if let last = lastEarlierDeparturesBackfill, now.timeIntervalSince(last) < 20 * 60 { return }
+        lastEarlierDeparturesBackfill = now
+
+        Task { [weak self] in
+            let found = (try? await FlightStatsClient.board(airport: "BGR", arrivals: false, date: now)) ?? []
+            await MainActor.run { self?.mergeEarlierDepartures(found, now: now) }
+        }
+    }
+
+    private func mergeEarlierDepartures(_ found: [FlightStatsListing], now: Date) {
+        let today = Self.airportCalendar.startOfDay(for: now)
+        let known = Set(departures
+            .filter { Self.airportCalendar.isDate($0.date, inSameDayAs: today) }
+            .map { $0.flightNumber.trimmingCharacters(in: .whitespacesAndNewlines) })
+
+        let missing: [Flight] = found
+            .filter { listing in
+                guard listing.carrierCode == "AA", !listing.isCodeshare,
+                      let time = listing.sortTime,
+                      Self.airportCalendar.isDate(time, inSameDayAs: today) else { return false }
+                return !known.contains(listing.flightNumber)
+            }
+            .map { listing in
+                // Off the board and well past its time: it left. A flight only
+                // just past its time keeps a blank remark, since it may be late.
+                let leftAlready = (listing.sortTime ?? now) < now.addingTimeInterval(-30 * 60)
+                return Flight(
+                    airline: "American",
+                    flightNumber: listing.flightNumber,
+                    city: Self.boardCityName(code: listing.otherAirportCode ?? "", fallback: listing.otherAirportCity ?? listing.otherAirportCode ?? ""),
+                    time: Self.boardTime(from: listing.departureTimeText),
+                    remarks: leftAlready ? "DEPARTED" : "",
+                    bagOrGate: "",
+                    isArrival: false,
+                    date: today
+                )
+            }
+
+        guard !missing.isEmpty else {
+            log("[EarlierDepartures] FlightStats listed \(found.count) departures, none missing")
+            return
+        }
+
+        departures = mergeDailyScheduleCache(newFlights: missing, mode: .departures, now: now)
+        log("[EarlierDepartures] added \(missing.count) departures from FlightStats: \(missing.map(\.flightNumber).joined(separator: ", "))")
+    }
+}
+
+// ------------------------------------------------------
+// MARK: - Tomorrow tab
+// ------------------------------------------------------
+
+extension FlightFetcher {
+
+    private static var tomorrowDate: Date {
+        airportCalendar.date(byAdding: .day, value: 1, to: airportCalendar.startOfDay(for: Date())) ?? Date()
+    }
+
+    fileprivate func keepBoardTomorrowRows(_ flights: [Flight]) {
+        let tomorrow = Self.tomorrowDate
+        boardTomorrowRows = flights.filter { Self.airportCalendar.isDate($0.date, inSameDayAs: tomorrow) }
+        if !boardTomorrowRows.isEmpty {
+            combineTomorrow(arrivals: tomorrowArrivals, departures: tomorrowDepartures)
+        }
+    }
+
+    /// Tomorrow's American arrivals and departures. Refreshes at most every
+    /// 30 minutes unless forced; schedules a day out barely change.
+    func fetchTomorrow(force: Bool = false) {
+        let now = Date()
+        if !force, let last = lastTomorrowFetch, now.timeIntervalSince(last) < 30 * 60 { return }
+        guard !isLoadingTomorrow else { return }
+        lastTomorrowFetch = now
+        isLoadingTomorrow = true
+        let tomorrow = Self.tomorrowDate
+
+        Task { [weak self] in
+            async let arrivalList = FlightStatsClient.board(airport: "BGR", arrivals: true, date: tomorrow)
+            async let departureList = FlightStatsClient.board(airport: "BGR", arrivals: false, date: tomorrow)
+            let arrivals = ((try? await arrivalList) ?? []).compactMap { Self.tomorrowFlight($0, isArrival: true, day: tomorrow) }
+            let departures = ((try? await departureList) ?? []).compactMap { Self.tomorrowFlight($0, isArrival: false, day: tomorrow) }
+
+            await MainActor.run {
+                guard let self else { return }
+                self.isLoadingTomorrow = false
+                self.combineTomorrow(arrivals: arrivals, departures: departures)
+                self.log("[Tomorrow] \(self.tomorrowArrivals.count) arrivals, \(self.tomorrowDepartures.count) departures")
+            }
+        }
+    }
+
+    /// FlightStats rows plus the board's own "for Tomorrow" rows (the board
+    /// wins: it has gates and remarks), sorted by time.
+    private func combineTomorrow(arrivals: [Flight], departures: [Flight]) {
+        func merged(_ fromStats: [Flight], isArrival: Bool) -> [Flight] {
+            let board = boardTomorrowRows.filter { $0.isArrival == isArrival && isTrackedRampCarrier($0.airline) }
+            let boardNumbers = Set(board.map(\.flightNumber))
+            let extra = fromStats.filter { !boardNumbers.contains($0.flightNumber) }
+            return (board + extra).sorted { Self.minutesOfDay($0.time) < Self.minutesOfDay($1.time) }
+        }
+        tomorrowArrivals = merged(arrivals, isArrival: true)
+        tomorrowDepartures = merged(departures, isArrival: false)
+    }
+
+    private static func tomorrowFlight(_ listing: FlightStatsListing, isArrival: Bool, day: Date) -> Flight? {
+        guard listing.carrierCode == "AA", !listing.isCodeshare else { return nil }
+        let code = listing.otherAirportCode ?? ""
+        return Flight(
+            airline: "American",
+            flightNumber: listing.flightNumber,
+            city: boardCityName(code: code, fallback: listing.otherAirportCity ?? code),
+            time: boardTime(from: isArrival ? listing.arrivalTimeText : listing.departureTimeText),
+            remarks: "SCHEDULED",
+            bagOrGate: "",
+            isArrival: isArrival,
+            date: day
+        )
+    }
+
+    /// "6:05A" → 365, for sorting.
+    fileprivate static func minutesOfDay(_ boardTime: String) -> Int {
+        let text = boardTime.uppercased().trimmingCharacters(in: .whitespaces)
+        let isPM = text.hasSuffix("P") || text.hasSuffix("PM")
+        let digits = text.filter { $0.isNumber || $0 == ":" }.split(separator: ":")
+        guard digits.count == 2, var hour = Int(digits[0]), let minute = Int(digits[1]) else { return Int.max }
+        if hour == 12 { hour = 0 }
+        if isPM { hour += 12 }
+        return hour * 60 + minute
     }
 }

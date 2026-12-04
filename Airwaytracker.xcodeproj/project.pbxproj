@@ -125,6 +125,12 @@
 		0C0240E47E916FFE8578BCC6 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 580879B09DA09BF76D3671D2 /* OnboardingView.swift */; };
 		A68187C7686BA7820ECE156A /* OfflineSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15900F8C39063B047F47D9C1 /* OfflineSupport.swift */; };
 		161763CD6D30947590FDD081 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FA0DD70C1C9EFE12A54FDB41 /* PrivacyInfo.xcprivacy */; };
+		F5EA0C000000000000000011 /* FlightStatsClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EA0C000000000000000010 /* FlightStatsClient.swift */; };
+		F5EA0C000000000000000013 /* AircraftDayService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EA0C000000000000000012 /* AircraftDayService.swift */; };
+		F5EA0C000000000000000015 /* FlightSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EA0C000000000000000014 /* FlightSearchView.swift */; };
+		F5EA0C000000000000000017 /* FlightSearchDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EA0C000000000000000016 /* FlightSearchDetailView.swift */; };
+		F5EA0C000000000000000019 /* AirportDelayService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EA0C000000000000000018 /* AirportDelayService.swift */; };
+		F5EA0C00000000000000001B /* AirportStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EA0C00000000000000001A /* AirportStatusView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -253,6 +259,12 @@
 		580879B09DA09BF76D3671D2 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		15900F8C39063B047F47D9C1 /* OfflineSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineSupport.swift; sourceTree = "<group>"; };
 		FA0DD70C1C9EFE12A54FDB41 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		F5EA0C000000000000000010 /* FlightStatsClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightStatsClient.swift; sourceTree = "<group>"; };
+		F5EA0C000000000000000012 /* AircraftDayService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftDayService.swift; sourceTree = "<group>"; };
+		F5EA0C000000000000000014 /* FlightSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightSearchView.swift; sourceTree = "<group>"; };
+		F5EA0C000000000000000016 /* FlightSearchDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightSearchDetailView.swift; sourceTree = "<group>"; };
+		F5EA0C000000000000000018 /* AirportDelayService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirportDelayService.swift; sourceTree = "<group>"; };
+		F5EA0C00000000000000001A /* AirportStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirportStatusView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -492,6 +504,7 @@
 				FA0DD70C1C9EFE12A54FDB41 /* PrivacyInfo.xcprivacy */,
 				D7F8E0A388394E658F54E42A /* Models */,
 				87B098F479D442F49BC1C494 /* Services */,
+				F5EA0C0000000000000000A0 /* FlightSearch */,
 				A51313EB588F4C1199F05318 /* Sync */,
 				F1A1E7000000000000000005 /* FlightAlerts */,
 				FA1D7E000000000000000001 /* PaidTier */,
@@ -633,6 +646,19 @@
 				15900F8C39063B047F47D9C1 /* OfflineSupport.swift */,
 			);
 			path = Offline;
+			sourceTree = "<group>";
+		};
+		F5EA0C0000000000000000A0 /* FlightSearch */ = {
+			isa = PBXGroup;
+			children = (
+				F5EA0C000000000000000010 /* FlightStatsClient.swift */,
+				F5EA0C000000000000000012 /* AircraftDayService.swift */,
+				F5EA0C000000000000000014 /* FlightSearchView.swift */,
+				F5EA0C000000000000000016 /* FlightSearchDetailView.swift */,
+				F5EA0C000000000000000018 /* AirportDelayService.swift */,
+				F5EA0C00000000000000001A /* AirportStatusView.swift */,
+			);
+			path = FlightSearch;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -798,6 +824,12 @@
 				3D5A1B0C2F4E4A1B9C0D0005 /* AircraftModelStyle.swift in Sources */,
 				3D5A1B0C2F4E4A1B9C0D0007 /* FlightRouteService.swift in Sources */,
 				7E0A1C2D3F4B5A6978000003 /* OriginDepartureService.swift in Sources */,
+				F5EA0C000000000000000011 /* FlightStatsClient.swift in Sources */,
+				F5EA0C000000000000000013 /* AircraftDayService.swift in Sources */,
+				F5EA0C000000000000000015 /* FlightSearchView.swift in Sources */,
+				F5EA0C000000000000000017 /* FlightSearchDetailView.swift in Sources */,
+				F5EA0C000000000000000019 /* AirportDelayService.swift in Sources */,
+				F5EA0C00000000000000001B /* AirportStatusView.swift in Sources */,
 				3D5A1B0C2F4E4A1B9C0D0009 /* FlightTrail.swift in Sources */,
 				5A1C0D7E2F8B4C3DA1E9F001 /* AircraftPhotoView.swift in Sources */,
 				E7700A1B2C3D4E5F60718201 /* EmergencySquawk.swift in Sources */,
