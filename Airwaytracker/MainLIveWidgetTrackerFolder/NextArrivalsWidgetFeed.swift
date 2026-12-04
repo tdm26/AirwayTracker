@@ -150,6 +150,10 @@ final class NextArrivalsWidgetFeed {
         if reloadKey != lastReloadKey {
             lastReloadKey = reloadKey
             WidgetCenter.shared.reloadTimelines(ofKind: NextArrivalsWidgetShared.widgetKind)
+            // The Ramp widget falls back to your next shift arrival, so it needs the new times too.
+            WidgetCenter.shared.reloadTimelines(ofKind: TurnaroundShared.widgetKind)
+            // Let Siri know today's flight numbers ("When does AA 4420 land?").
+            AirwayShortcuts.updateAppShortcutParameters()
         }
     }
 

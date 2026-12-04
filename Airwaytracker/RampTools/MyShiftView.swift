@@ -1,0 +1,385 @@
+//
+//  MyShiftView.swift
+//  Airwaytracker
+//
+//  Only the arrivals you work: the ones landing during your shift (and, if you
+//  choose, only at your gates), plus any flight you're tracking. Each shows its
+//  stage and a countdown, and you can start the gate's turnaround from here.
+//
+
+import SwiftUI
+
+struct MyShiftView: View {
+    @StateObject private var fetcher = FlightFetcher()
+    @ObservedObject private var store = TurnaroundStore.shared
+    @ObservedObject private var trackedStore = TrackedFlightsStore.shared
+    @Environment(\.scenePhase) private var scenePhase
+
+    @State private var showSettings = false
+
+    private var shift: RampShift { store.shift ?? RampShift() }
+
+    private var shiftArrivals: [RampArrival] {
+        RampBoard.shiftArrivals(
+            RampBoard.arrivals(from: fetcher),
+            shift: shift,
+            trackedIDs: Set(trackedStore.myFlights.map(\.id))
+        )
+    }
+
+    var body: some View {
+        ZStack {
+            AppBackground()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+                    OfflineBanner(message: "You're offline. Showing the last saved board.")
+
+                    if store.shift == nil {
+                        setupCard
+                    }
+
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        content(now: context.date)
+                    }
+
+                    NavigationLink(destination: TurnaroundView()) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "timer")
+                                .foregroundStyle(AppTheme.accent)
+                            Text(store.active.isEmpty
+                                 ? "Turnaround timers"
+                                 : "Turnaround timers · \(store.active.count) running")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppTheme.primaryText)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .foregroundStyle(AppTheme.tertiaryText)
+                        }
+                        .glassCard(padding: 14)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    Spacer(minLength: 20)
+                }
+                .padding(.horizontal, AppTheme.screenPadding)
+                .padding(.top, 8)
+            }
+            .refreshable { fetcher.fetchBGR() }
+        }
+        .navigationTitle("My Shift")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    showSettings = true
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                }
+                .accessibilityLabel("Shift settings")
+            }
+        }
+        .sheet(isPresented: $showSettings) {
+            ShiftSettingsSheet(
+                shift: shift,
+                knownGates: RampBoard.knownGates(
+                    arrivals: RampBoard.arrivals(from: fetcher),
+                    departures: RampBoard.departures(from: fetcher)
+                )
+            ) { updated in
+                store.shift = updated
+            }
+        }
+        .onAppear {
+            store.reload()
+            fetcher.fetchBGR()
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active {
+                store.reload()
+                fetcher.fetchBGR()
+            }
+        }
+    }
+
+    // MARK: Setup
+
+    private var setupCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Set your shift", systemImage: "clock.badge.checkmark")
+                .font(.headline)
+                .foregroundStyle(AppTheme.primaryText)
+            Text("Tell the app the hours you work and, if you like, your gates. This list, Siri and the Ramp widget will then show only your arrivals.")
+                .font(.footnote)
+                .foregroundStyle(AppTheme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Set shift hours") { showSettings = true }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.accent)
+        }
+        .glassCard()
+    }
+
+    // MARK: List
+
+    @ViewBuilder
+    private func content(now: Date) -> some View {
+        let arrivals = shiftArrivals
+        let window = shift.window(around: now)
+        let toGo = arrivals.filter { ($0.gateTime ?? $0.landingTime ?? .distantPast) > now && $0.stage != .cancelled }
+
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(shift.isOnShift(at: now)
+                     ? "On shift until \(RampFormat.time(window.end))"
+                     : "Next shift \(RampFormat.time(window.start.addingTimeInterval(30 * 60))) – \(RampFormat.time(window.end))")
+                    .font(.title3.bold())
+                    .foregroundStyle(AppTheme.primaryText)
+                Text(summaryLine(total: arrivals.count, toGo: toGo.count))
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.secondaryText)
+                if !shift.gates.isEmpty {
+                    Text("Gates \(shift.gates.joined(separator: ", "))")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.tertiaryText)
+                }
+            }
+
+            if fetcher.arrivals.isEmpty, fetcher.lastFetchError == nil {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Loading the board…")
+                        .foregroundStyle(AppTheme.secondaryText)
+                }
+                .glassCard(padding: 14)
+            } else if arrivals.isEmpty {
+                InlineNotice(
+                    text: "No arrivals on your shift yet. Check your hours and gates with the settings button.",
+                    systemImage: "info.circle.fill",
+                    color: AppTheme.accent
+                )
+            } else {
+                ForEach(arrivals) { arrival in
+                    ShiftArrivalRow(
+                        arrival: arrival,
+                        now: now,
+                        isNext: arrival.id == toGo.first?.id,
+                        turnRunning: arrival.gate.flatMap { store.activeTurn(atGate: $0) } != nil,
+                        onBlock: { startTurn(for: arrival, now: now) }
+                    )
+                }
+            }
+        }
+    }
+
+    private func summaryLine(total: Int, toGo: Int) -> String {
+        switch total {
+        case 0: return "No arrivals"
+        case 1: return toGo == 1 ? "1 arrival, still to come" : "1 arrival, done"
+        default: return "\(total) arrivals · \(toGo) still to come"
+        }
+    }
+
+    private func startTurn(for arrival: RampArrival, now: Date) {
+        guard let gate = arrival.gate else { return }
+        let departure = RampBoard.nextDeparture(
+            fromGate: gate,
+            after: now,
+            in: RampBoard.departures(from: fetcher)
+        )
+        store.start(gate: gate, arrival: arrival, departure: departure, at: now)
+    }
+}
+
+// MARK: - Row
+
+private struct ShiftArrivalRow: View {
+    let arrival: RampArrival
+    let now: Date
+    let isNext: Bool
+    let turnRunning: Bool
+    let onBlock: () -> Void
+
+    private var stage: ArrivalStage { arrival.stage(at: now) }
+
+    private var stageColor: Color {
+        switch stage {
+        case .scheduled, .enroute:       return AppTheme.accent
+        case .approaching:               return AppTheme.warning
+        case .finalApproach, .cancelled: return AppTheme.danger
+        case .landed, .taxiing, .atGate: return AppTheme.positive
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: stage.symbol)
+                    .foregroundStyle(stageColor)
+                Text(arrival.label)
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.primaryText)
+                Text("from \(arrival.origin)")
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.secondaryText)
+                Spacer()
+                Text(arrival.gateLabel ?? "Gate TBD")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(arrival.gate == nil ? AppTheme.tertiaryText : AppTheme.primaryText)
+            }
+
+            HStack(alignment: .firstTextBaseline) {
+                Text(arrival.stageText(at: now))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(stageColor)
+                Spacer()
+                if let target = arrival.countdownTarget(at: now) {
+                    Text("\(target.label) \(RampFormat.duration(target.date.timeIntervalSince(now)))")
+                        .font(.subheadline.bold())
+                        .monospacedDigit()
+                        .foregroundStyle(AppTheme.primaryText)
+                }
+            }
+
+            HStack(spacing: 12) {
+                if let landing = arrival.landingTime {
+                    Label(RampFormat.time(landing), systemImage: "airplane.arrival")
+                }
+                if let gateTime = arrival.gateTime {
+                    Label(RampFormat.time(gateTime), systemImage: "door.left.hand.open")
+                }
+                if !arrival.aircraftType.isEmpty {
+                    Text(arrival.aircraftType)
+                }
+                Spacer()
+                Text(arrival.isLive ? "Live" : arrival.source)
+                    .foregroundStyle(arrival.isLive ? AppTheme.positive : AppTheme.tertiaryText)
+            }
+            .font(.caption)
+            .foregroundStyle(AppTheme.secondaryText)
+
+            if arrival.gate != nil, (stage == .landed || stage == .taxiing || stage == .atGate || stage == .finalApproach) {
+                if turnRunning {
+                    Label("Turn running at \(arrival.gateLabel ?? "the gate")", systemImage: "timer")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.positive)
+                } else {
+                    Button(action: onBlock) {
+                        Label("On block · start turn", systemImage: "timer")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(AppTheme.positive)
+                }
+            }
+        }
+        .glassCard(padding: 14)
+        .overlay(
+            RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
+                .stroke(isNext ? AppTheme.accent : Color.clear, lineWidth: 2)
+        )
+        .accessibilityElement(children: .contain)
+    }
+}
+
+// MARK: - Settings
+
+private struct ShiftSettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var shift: RampShift
+    let knownGates: [String]
+    let onSave: (RampShift) -> Void
+
+    init(shift: RampShift, knownGates: [String], onSave: @escaping (RampShift) -> Void) {
+        _shift = State(initialValue: shift)
+        self.knownGates = knownGates
+        self.onSave = onSave
+    }
+
+    /// Gates to offer: the board's, plus any saved ones no longer on it.
+    private var gateChoices: [String] {
+        let all = Set(knownGates + shift.gates.map(TurnaroundShared.normalizedGate))
+        return all.sorted { lhs, rhs in
+            switch (Int(lhs), Int(rhs)) {
+            case let (l?, r?): return l < r
+            default: return lhs < rhs
+            }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    DatePicker("Starts", selection: timeBinding(\.startMinutes), displayedComponents: .hourAndMinute)
+                    DatePicker("Ends", selection: timeBinding(\.endMinutes), displayedComponents: .hourAndMinute)
+                } header: {
+                    Text("Hours (Bangor time)")
+                } footer: {
+                    Text(shift.crossesMidnight
+                         ? "Overnight shift: \(shift.hoursText). Arrivals from 30 minutes before you start are included."
+                         : "\(shift.hoursText). Arrivals from 30 minutes before you start are included.")
+                }
+
+                Section {
+                    if gateChoices.isEmpty {
+                        Text("Gates appear here once the board has loaded.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(gateChoices, id: \.self) { gate in
+                        Toggle("Gate \(gate)", isOn: gateBinding(gate))
+                    }
+                } header: {
+                    Text("Your gates")
+                } footer: {
+                    Text("Leave all off to see every gate. Arrivals without a gate yet are always shown.")
+                }
+
+                Section {
+                    Toggle("Always show flights I'm tracking", isOn: $shift.includeTracked)
+                }
+            }
+            // The shift is in Bangor time, whatever time zone the phone is set to.
+            .environment(\.timeZone, RampShift.bangorTimeZone)
+            .navigationTitle("Your shift")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(shift)
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+
+    /// DatePicker works in Dates; the shift stores minutes after midnight, Bangor time.
+    private func timeBinding(_ keyPath: WritableKeyPath<RampShift, Int>) -> Binding<Date> {
+        Binding(
+            get: {
+                let calendar = RampShift.bangorCalendar
+                return calendar.startOfDay(for: Date()).addingTimeInterval(TimeInterval(shift[keyPath: keyPath] * 60))
+            },
+            set: { date in
+                let parts = RampShift.bangorCalendar.dateComponents([.hour, .minute], from: date)
+                shift[keyPath: keyPath] = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            }
+        )
+    }
+
+    private func gateBinding(_ gate: String) -> Binding<Bool> {
+        Binding(
+            get: { shift.gates.contains { TurnaroundShared.normalizedGate($0) == gate } },
+            set: { on in
+                shift.gates.removeAll { TurnaroundShared.normalizedGate($0) == gate }
+                if on { shift.gates.append(gate) }
+                shift.gates.sort()
+            }
+        )
+    }
+}
