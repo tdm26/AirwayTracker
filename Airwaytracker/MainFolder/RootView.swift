@@ -13,6 +13,8 @@ struct RootView: View {
     // The Settings "Dark Mode" switch wasn't applied anywhere. On = always dark,
     // off = follow the system setting.
     @AppStorage("darkMode") private var darkMode = false
+    // Welcome screens (home airport, units, alerts, privacy) on first launch.
+    @AppStorage(SettingsKeys.onboardingCompleted) private var onboardingCompleted = false
 
     var body: some View {
         Group {
@@ -44,6 +46,12 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(darkMode ? .dark : nil)
+        .fullScreenCover(isPresented: Binding(
+            get: { !onboardingCompleted },
+            set: { showing in if !showing { onboardingCompleted = true } }
+        )) {
+            OnboardingView()
+        }
         // Start/stop syncing tracked flights with the signed-in account.
         .onChange(of: isLoggedIn) {
             if isLoggedIn {

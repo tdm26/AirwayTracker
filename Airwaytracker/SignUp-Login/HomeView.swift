@@ -85,6 +85,9 @@ struct HomeView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
 
+                        // Only shows while there's no connection.
+                        OfflineBanner(message: "You're offline. Showing the last saved flights and weather.")
+
                         // Greeting + takeoff animation, together in one card so the
                         // plane can never fly over the text again.
                         heroCard

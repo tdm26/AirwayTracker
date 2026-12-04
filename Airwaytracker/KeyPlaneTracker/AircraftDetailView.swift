@@ -46,12 +46,12 @@ struct AircraftDetailView: View {
 
     private var altitudeLabel: String {
         guard let altitude = aircraft.altitude else { return "Unknown" }
-        return "\(Int((altitude / 0.3048).rounded())) ft"
+        return Units.altitude(feet: altitude / 0.3048)
     }
 
     private var speedLabel: String {
         guard let speed = aircraft.speedKnots else { return "Unknown" }
-        return "\(Int(speed.rounded())) kt"
+        return Units.speed(knots: speed)
     }
 
     private var headingLabel: String {
@@ -69,7 +69,7 @@ struct AircraftDetailView: View {
     private var distanceLabel: String {
         let nm = aircraft.distanceNauticalMiles
         ?? (distanceMeters(from: aircraft.coordinate, to: airport.coordinate) / 1852)
-        return String(format: "%.1f nm", nm)
+        return Units.distance(nauticalMiles: nm)
     }
 
     private var lastSeenLabel: String {

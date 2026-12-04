@@ -361,8 +361,8 @@ struct TrackedFlightCard: View {
 
     private var liveSummary: String {
         var parts: [String] = []
-        if let alt = record.altitudeFeet { parts.append("\(Int(alt.rounded()).formatted()) ft") }
-        if let speed = record.speedKnots { parts.append("\(Int(speed.rounded())) kt") }
+        if let alt = record.altitudeFeet { parts.append(Units.altitude(feet: alt)) }
+        if let speed = record.speedKnots { parts.append(Units.speed(knots: speed)) }
         if record.liveSources.count >= 2 {
             parts.append("\(record.liveSources.count) feeds agree")
         } else if let source = record.liveSources.first {

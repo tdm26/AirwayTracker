@@ -60,6 +60,8 @@ struct FlightListView: View {
                         .foregroundColor(.secondary)
                 }
 
+                OfflineBanner(message: "You're offline. Showing the last saved flight board.")
+
                 if let lastFetchError = fetcher.lastFetchError {
                     Text(lastFetchError)
                         .font(.caption2)

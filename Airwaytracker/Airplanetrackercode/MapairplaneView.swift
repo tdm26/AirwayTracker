@@ -494,6 +494,8 @@ struct MapairplaneView: View {
             }
 
             VStack(spacing: 10) {
+                OfflineBanner(message: "You're offline. Planes will move again when you're back online.")
+
                 searchPanel
                     .padding(.top, 10)
                     .padding(.horizontal)

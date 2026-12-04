@@ -112,6 +112,17 @@
 		470350706E7878B04CDF9871 /* SharedFlightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6DBE10911BA4F1CC827BB9 /* SharedFlightsView.swift */; };
 		2981EB830BB0FD5D5FD31280 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F878C369E62AC4EDBBDC435 /* AppTheme.swift */; };
 		B94175A34914A9F9297F0932 /* WeatherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 533D5D9FF1D1CAC6218C217C /* WeatherService.swift */; };
+		863581C3E646D01729EC9BED /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A305F52B1F9BC9F2E3624409 /* AppSettings.swift */; };
+		36682795B01D3F6AD10327E3 /* AccountDeletion.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8BA9B03678D80B565E1830 /* AccountDeletion.swift */; };
+		D443B150D3CC4EEA11690504 /* SettingsExtraSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = F36721824CB41080AFA288CB /* SettingsExtraSections.swift */; };
+		FE4B954BE007F87A98266C9A /* HomeAirportPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3091179A819BEE3FAB09CB9 /* HomeAirportPicker.swift */; };
+		2B29DE606CD9460C54A9A5AC /* CrashReporting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9106D4895CEC8B0E0D39B010 /* CrashReporting.swift */; };
+		0B00F3B147273F3C2322FFBC /* PrivacyPolicyText.swift in Sources */ = {isa = PBXBuildFile; fileRef = C60E88AC100149ECA9D96248 /* PrivacyPolicyText.swift */; };
+		467C79655BD91CBBBF4B6DC6 /* PrivacyPolicyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53FB6282FC7035FFE7442E20 /* PrivacyPolicyView.swift */; };
+		8409F7ED557DE9F956440F6D /* AppSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC09C86AFFD15874407E015D /* AppSettingsView.swift */; };
+		0C0240E47E916FFE8578BCC6 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 580879B09DA09BF76D3671D2 /* OnboardingView.swift */; };
+		A68187C7686BA7820ECE156A /* OfflineSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15900F8C39063B047F47D9C1 /* OfflineSupport.swift */; };
+		161763CD6D30947590FDD081 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FA0DD70C1C9EFE12A54FDB41 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -226,6 +237,17 @@
 		AA6DBE10911BA4F1CC827BB9 /* SharedFlightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedFlightsView.swift; sourceTree = "<group>"; };
 		2F878C369E62AC4EDBBDC435 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
 		533D5D9FF1D1CAC6218C217C /* WeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherService.swift; sourceTree = "<group>"; };
+		A305F52B1F9BC9F2E3624409 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		DF8BA9B03678D80B565E1830 /* AccountDeletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletion.swift; sourceTree = "<group>"; };
+		F36721824CB41080AFA288CB /* SettingsExtraSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsExtraSections.swift; sourceTree = "<group>"; };
+		A3091179A819BEE3FAB09CB9 /* HomeAirportPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeAirportPicker.swift; sourceTree = "<group>"; };
+		9106D4895CEC8B0E0D39B010 /* CrashReporting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashReporting.swift; sourceTree = "<group>"; };
+		C60E88AC100149ECA9D96248 /* PrivacyPolicyText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyPolicyText.swift; sourceTree = "<group>"; };
+		53FB6282FC7035FFE7442E20 /* PrivacyPolicyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyPolicyView.swift; sourceTree = "<group>"; };
+		FC09C86AFFD15874407E015D /* AppSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsView.swift; sourceTree = "<group>"; };
+		580879B09DA09BF76D3671D2 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		15900F8C39063B047F47D9C1 /* OfflineSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineSupport.swift; sourceTree = "<group>"; };
+		FA0DD70C1C9EFE12A54FDB41 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -449,6 +471,10 @@
 		8CE0FB372F2307FA00FE8898 /* Airwaytracker */ = {
 			isa = PBXGroup;
 			children = (
+				336630FB581AB485FD9E99C1 /* Settings */,
+				2499C12C2840D17DB36EE61F /* Onboarding */,
+				CD6C75546D7FBE5B2E664DCF /* Offline */,
+				FA0DD70C1C9EFE12A54FDB41 /* PrivacyInfo.xcprivacy */,
 				D7F8E0A388394E658F54E42A /* Models */,
 				87B098F479D442F49BC1C494 /* Services */,
 				A51313EB588F4C1199F05318 /* Sync */,
@@ -562,6 +588,37 @@
 			path = Weather;
 			sourceTree = "<group>";
 		};
+		336630FB581AB485FD9E99C1 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				A305F52B1F9BC9F2E3624409 /* AppSettings.swift */,
+				DF8BA9B03678D80B565E1830 /* AccountDeletion.swift */,
+				F36721824CB41080AFA288CB /* SettingsExtraSections.swift */,
+				A3091179A819BEE3FAB09CB9 /* HomeAirportPicker.swift */,
+				9106D4895CEC8B0E0D39B010 /* CrashReporting.swift */,
+				C60E88AC100149ECA9D96248 /* PrivacyPolicyText.swift */,
+				53FB6282FC7035FFE7442E20 /* PrivacyPolicyView.swift */,
+				FC09C86AFFD15874407E015D /* AppSettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		2499C12C2840D17DB36EE61F /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				580879B09DA09BF76D3671D2 /* OnboardingView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		CD6C75546D7FBE5B2E664DCF /* Offline */ = {
+			isa = PBXGroup;
+			children = (
+				15900F8C39063B047F47D9C1 /* OfflineSupport.swift */,
+			);
+			path = Offline;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -573,6 +630,7 @@
 				8CE0FB322F2307FA00FE8898 /* Frameworks */,
 				8CE0FB332F2307FA00FE8898 /* Resources */,
 				8CE0FB602F2308EA00FE8898 /* Embed Foundation Extensions */,
+				BBB05BAE87E299F325B1CCCE /* Upload Crashlytics Symbols */,
 			);
 			buildRules = (
 			);
@@ -646,6 +704,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				161763CD6D30947590FDD081 /* PrivacyInfo.xcprivacy in Resources */,
 				7CF91C7B2AD640A798308362 /* Models in Resources */,
 				8CB3AB6B2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 in Resources */,
 				8CB3AB6D2F2B06CF00C16CEC /* GoogleService-Info.plist in Resources */,
@@ -664,11 +723,48 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		BBB05BAE87E299F325B1CCCE /* Upload Crashlytics Symbols */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Upload Crashlytics Symbols";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Sends debug symbols to Firebase so crash reports show readable code.\n# Only for Release builds (TestFlight / App Store); Xcode test runs skip it.\nif [ \"${CONFIGURATION}\" != \"Release\" ]; then\n  echo \"Skipping Crashlytics symbol upload for ${CONFIGURATION} build\"\n  exit 0\nfi\n\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		8CE0FB312F2307FA00FE8898 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				863581C3E646D01729EC9BED /* AppSettings.swift in Sources */,
+				36682795B01D3F6AD10327E3 /* AccountDeletion.swift in Sources */,
+				D443B150D3CC4EEA11690504 /* SettingsExtraSections.swift in Sources */,
+				FE4B954BE007F87A98266C9A /* HomeAirportPicker.swift in Sources */,
+				2B29DE606CD9460C54A9A5AC /* CrashReporting.swift in Sources */,
+				0B00F3B147273F3C2322FFBC /* PrivacyPolicyText.swift in Sources */,
+				467C79655BD91CBBBF4B6DC6 /* PrivacyPolicyView.swift in Sources */,
+				8409F7ED557DE9F956440F6D /* AppSettingsView.swift in Sources */,
+				0C0240E47E916FFE8578BCC6 /* OnboardingView.swift in Sources */,
+				A68187C7686BA7820ECE156A /* OfflineSupport.swift in Sources */,
 				D21CFCD266F0B4007F15EE71 /* TrackedFlightRecord.swift in Sources */,
 				F1A1E7000000000000000002 /* FlightAlertNotifier.swift in Sources */,
 				F1A1E7000000000000000004 /* PushAlertsSetup.swift in Sources */,
@@ -799,7 +895,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;

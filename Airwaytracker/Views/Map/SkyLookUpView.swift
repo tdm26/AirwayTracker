@@ -322,8 +322,7 @@ private enum SkyFormat {
     }
 
     static func miles(_ meters: Double) -> String {
-        let miles = meters / 1609.344
-        return miles < 10 ? String(format: "%.1f mi", miles) : "\(Int(miles.rounded())) mi"
+        Units.distance(meters: meters)
     }
 
     static func altitude(_ aircraft: Aircraft) -> String {
@@ -413,7 +412,7 @@ private struct SkyPlaneCard: View {
             HStack(spacing: 0) {
                 fact("Height", SkyFormat.altitude(aircraft))
                 fact("Away", SkyFormat.miles(item.distanceMeters))
-                fact("Speed", aircraft.speedKnots.map { "\(Int(($0 * 1.15078).rounded())) mph" } ?? "–")
+                fact("Speed", aircraft.speedKnots.map { Units.speed(knots: $0) } ?? "–")
             }
 
             Label(trend.text, systemImage: trend.symbol)
