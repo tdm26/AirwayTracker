@@ -30,6 +30,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // Takeoff / landing / delay alerts, in the app and as push from the server.
         PushAlertsSetup.shared.configure(application)
 
+        // Paid tier: does nothing while PaidTier.isEnabled is false.
+        Task { @MainActor in Entitlements.shared.start() }
+
         return true
     }
 }
