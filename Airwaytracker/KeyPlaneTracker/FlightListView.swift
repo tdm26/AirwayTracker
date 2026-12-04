@@ -16,6 +16,8 @@ struct FlightListView: View {
     @State private var expandedFlightID: String?
     @State private var showEarlierToday = false
     @State private var currentTime = Date()
+    /// Flight picked for "Where's my plane?" (swipe or long-press a row).
+    @State private var inboundLookup: InboundLookup?
 
     private let refreshTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
     private static let completedFlightHistoryWindow: TimeInterval = 2 * 60 * 60
@@ -76,7 +78,7 @@ struct FlightListView: View {
 
                 Picker("", selection: selectedFilterBinding) {
                     ForEach(FlightListFilter.allCases) { filter in
-                        Text(filter.rawValue).tag(filter)
+                        Text(filter.label).tag(filter)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -84,7 +86,9 @@ struct FlightListView: View {
 
                 let sections = currentFlightSections
 
-                if sections.isEmpty && isInitialLoad {
+                if selectedFilter == .tomorrow {
+                    tomorrowList
+                } else if sections.isEmpty && isInitialLoad {
                     VStack(spacing: 10) {
                         ProgressView()
                         Text("Loading American flights…")
@@ -124,6 +128,7 @@ struct FlightListView: View {
         .onAppear {
             currentTime = Date()
             fetcher.fetchBGR()
+            if selectedFilter == .tomorrow { fetcher.fetchTomorrow() }
             print("[Preferences] restored selectedListMode=\(selectedMode.rawValue) selectedFlightListFilter=\(selectedFilter.rawValue)")
         }
         .onReceive(refreshTimer) { now in
@@ -140,9 +145,85 @@ struct FlightListView: View {
             if selectedFilter == .earlierToday {
                 showEarlierToday = true
             }
+            if selectedFilter == .tomorrow {
+                fetcher.fetchTomorrow()
+            }
             print("[Preferences] saved selectedFlightListFilter=\(newValue)")
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                NavigationLink(destination: FlightSearchView()) {
+                    Image(systemName: "magnifyingglass")
+                }
+                .accessibilityLabel("Find any flight")
+            }
+        }
+        .sheet(item: $inboundLookup) { lookup in
+            NavigationStack {
+                FlightSearchDetailView(query: lookup.query, date: lookup.date)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { inboundLookup = nil }
+                        }
+                    }
+            }
+        }
+    }
+
+    // MARK: - Tomorrow
+
+    private var tomorrowFlights: [Flight] {
+        selectedMode == .arrivals ? fetcher.tomorrowArrivals : fetcher.tomorrowDepartures
+    }
+
+    @ViewBuilder
+    private var tomorrowList: some View {
+        if tomorrowFlights.isEmpty {
+            VStack(spacing: 12) {
+                if fetcher.isLoadingTomorrow {
+                    ProgressView()
+                    Text("Loading tomorrow's schedule…")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                } else {
+                    Image(systemName: "calendar")
+                        .font(.title2)
+                        .foregroundColor(.secondary)
+                    Text(selectedMode == .arrivals ? "No American arrivals found for tomorrow yet." : "No American departures found for tomorrow yet.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button("Try Again") { fetcher.fetchTomorrow(force: true) }
+                        .buttonStyle(.bordered)
+                }
+            }
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            List {
+                Section(
+                    header: Text(tomorrowHeader)
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                ) {
+                    ForEach(tomorrowFlights) { flight in
+                        TomorrowFlightRow(flight: flight)
+                            .contentShape(Rectangle())
+                            .onTapGesture { inboundLookup = InboundLookup(flight: flight) }
+                            .listRowBackground(Color.clear)
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .refreshable { fetcher.fetchTomorrow(force: true) }
+        }
+    }
+
+    private var tomorrowHeader: String {
+        let tomorrow = Self.airportCalendar.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+        let day = tomorrow.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+        return "\(selectedMode == .arrivals ? "Arrivals" : "Departures") · \(day)"
     }
 
     // MARK: - Helpers
@@ -208,6 +289,8 @@ struct FlightListView: View {
             return "No flights for this airport day."
         case .earlierToday:
             return "No earlier flights for today."
+        case .tomorrow:
+            return "No flights found for tomorrow."
         }
     }
 
@@ -254,6 +337,9 @@ struct FlightListView: View {
             if !sections.earlierToday.isEmpty {
                 visibleEarlierTodaySection(models: sections.earlierToday)
             }
+
+        case .tomorrow:
+            EmptyView()
         }
     }
 
@@ -265,6 +351,8 @@ struct FlightListView: View {
             return !sections.isEmpty
         case .earlierToday:
             return !sections.recentCompleted.isEmpty || !sections.earlierToday.isEmpty
+        case .tomorrow:
+            return !tomorrowFlights.isEmpty
         }
     }
 
@@ -307,6 +395,22 @@ struct FlightListView: View {
         )
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
+        // "Where's my plane?": the earlier flights this plane is flying today.
+        .swipeActions(edge: .leading) {
+            Button {
+                inboundLookup = InboundLookup(flight: model.flight)
+            } label: {
+                Label("Where's my plane?", systemImage: "airplane.arrival")
+            }
+            .tint(.blue)
+        }
+        .contextMenu {
+            Button {
+                inboundLookup = InboundLookup(flight: model.flight)
+            } label: {
+                Label("Where's my plane?", systemImage: "airplane.arrival")
+            }
+        }
     }
 
     private func buildFlightList(
@@ -573,8 +677,80 @@ private enum FlightListFilter: String, CaseIterable, Identifiable {
     case upcoming = "Upcoming"
     case fullDay = "Full Day"
     case earlierToday = "Earlier Today"
+    case tomorrow = "Tomorrow"
 
     var id: String { rawValue }
+
+    /// Shorter names so four segments fit on a phone.
+    var label: String {
+        switch self {
+        case .upcoming: return "Upcoming"
+        case .fullDay: return "Full Day"
+        case .earlierToday: return "Earlier"
+        case .tomorrow: return "Tomorrow"
+        }
+    }
+}
+
+/// A BGR board flight to open in the flight detail screen.
+private struct InboundLookup: Identifiable {
+    let query: FlightNumberQuery
+    let date: Date
+
+    var id: String { "\(query.title)-\(date.timeIntervalSince1970)" }
+
+    init(flight: Flight) {
+        // American, Piedmont and Envoy all fly under American's (AA) numbers.
+        let airline = flight.airline.uppercased()
+        let code: String
+        if airline.contains("AMERICAN") || airline.contains("PIEDMONT") || airline.contains("ENVOY") {
+            code = "AA"
+        } else if airline.contains("DELTA") || airline.contains("ENDEAVOR") {
+            code = "DL"
+        } else if airline.contains("UNITED") {
+            code = "UA"
+        } else if airline.contains("BREEZE") {
+            code = "MX"
+        } else if airline.contains("ALLEGIANT") {
+            code = "G4"
+        } else {
+            code = String(airline.prefix(2))
+        }
+        let digits = String(flight.flightNumber.filter(\.isNumber).drop { $0 == "0" })
+        self.query = FlightNumberQuery(carrierCode: code, number: digits.isEmpty ? flight.flightNumber : digits)
+        self.date = flight.date
+    }
+}
+
+/// Simple row for tomorrow's schedule: no live tracking a day out.
+private struct TomorrowFlightRow: View {
+    let flight: Flight
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(flight.time)
+                .font(.headline.monospacedDigit())
+                .frame(width: 64, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("AA \(flight.flightNumber)")
+                    .font(.subheadline.weight(.semibold))
+                Text(flight.isArrival ? "From \(flight.city)" : "To \(flight.city)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            if !flight.bagOrGate.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(flight.isArrival ? "Bag \(flight.bagOrGate)" : "Gate \(flight.bagOrGate)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+        .padding(.vertical, 6)
+    }
 }
 
 private enum FlightDisplayStatus: Equatable {

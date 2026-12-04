@@ -101,6 +101,26 @@ struct HomeView: View {
                         }
                         .buttonStyle(.plain)
 
+                        // Search any flight in the world, not just BGR's.
+                        NavigationLink(destination: FlightSearchView()) {
+                            HStack(spacing: 10) {
+                                Image(systemName: "magnifyingglass")
+                                    .foregroundStyle(AppTheme.accent)
+                                Text("Find any flight by number, tail or route")
+                                    .font(.subheadline)
+                                    .foregroundStyle(AppTheme.secondaryText)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                                Spacer(minLength: 0)
+                            }
+                            .glassCard(padding: 14)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        // FAA delays, de-icing and runway in use at BGR and its hubs.
+                        AirportStatusCard()
+
                         // Quick Access: a 2 × 2 grid, so every card fits on screen.
                         VStack(alignment: .leading, spacing: 12) {
                             SectionHeader("Quick Access", systemImage: "square.grid.2x2.fill")
@@ -162,6 +182,7 @@ struct HomeView: View {
                     }
                 }
                 .refreshable {
+                    await AirportDelayService.shared.refresh(force: true)
                     await weather.refresh(force: true)
                     await MainActor.run { flightFetcher.fetchBGR() }
                 }
