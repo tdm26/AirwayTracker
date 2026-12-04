@@ -33,6 +33,11 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // Paid tier: does nothing while PaidTier.isEnabled is false.
         Task { @MainActor in Entitlements.shared.start() }
 
+        // Send tracked flights and favorites to the Apple Watch app.
+        MainActor.assumeIsolated {
+            WatchSyncManager.shared.start()
+        }
+
         return true
     }
 }

@@ -30,6 +30,16 @@ service cloud.firestore {
         allow read, write: if isUser(uid);
       }
 
+      // Starred flights. Only the owner.
+      match /favorites/{favoriteId} {
+        allow read, write: if isUser(uid);
+      }
+
+      // Personal logbook. Only the owner.
+      match /logbook/{entryId} {
+        allow read, write: if isUser(uid);
+      }
+
       // Tracked flights: owner reads/writes, followers can only read.
       match /trackedFlights/{flightId} {
         allow read: if isUser(uid) || isFollowerOf(uid);

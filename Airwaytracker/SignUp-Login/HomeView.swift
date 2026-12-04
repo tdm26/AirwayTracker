@@ -69,6 +69,8 @@ struct HomeView: View {
     @StateObject private var flightFetcher = FlightFetcher()
     @ObservedObject private var weather = WeatherService.shared
     @ObservedObject private var trackedStore = TrackedFlightsStore.shared
+    @ObservedObject private var favoritesStore = FavoritesStore.shared
+    @ObservedObject private var logbookStore = LogbookStore.shared
 
     @State private var planeRefreshID = UUID()
 
@@ -124,7 +126,10 @@ struct HomeView: View {
                         // FAA delays, de-icing and runway in use at BGR and its hubs.
                         AirportStatusCard()
 
-                        // Quick Access: a 2 × 2 grid, so every card fits on screen.
+                        // Starred flights and how they're doing today.
+                        favoritesTodaySection
+
+                        // Quick Access: a two-column grid, so every card fits on screen.
                         VStack(alignment: .leading, spacing: 12) {
                             SectionHeader("Quick Access", systemImage: "square.grid.2x2.fill")
 
@@ -144,6 +149,24 @@ struct HomeView: View {
                                         subtitle: sharedFlightsSubtitle,
                                         icon: "person.2.wave.2.fill",
                                         color: Color(red: 0.62, green: 0.48, blue: 1.0)
+                                    )
+                                }
+
+                                NavigationLink(destination: FavoritesView()) {
+                                    FeatureCardView(
+                                        title: "Favorites",
+                                        subtitle: favoritesSubtitle,
+                                        icon: "star.fill",
+                                        color: AppTheme.warning
+                                    )
+                                }
+
+                                NavigationLink(destination: LogbookView()) {
+                                    FeatureCardView(
+                                        title: "Logbook",
+                                        subtitle: logbookSubtitle,
+                                        icon: "book.pages.fill",
+                                        color: Color(red: 0.25, green: 0.72, blue: 0.80)
                                     )
                                 }
 
@@ -179,6 +202,8 @@ struct HomeView: View {
                         loadUserName()
                         flightFetcher.fetchBGR()
                         trackedStore.start()
+                        favoritesStore.start()
+                        logbookStore.start()
 
                         // 🔁 restart the airplane animation when returning to Home
                         planeRefreshID = UUID()
@@ -203,6 +228,9 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             // Keep weather live while Home is on screen.
             .onAppear { weather.startAutoRefresh() }
+            // Keep each favorite's "today" status in step with the board.
+            .onChange(of: flightFetcher.lastUpdated) { favoritesStore.ingest(flightFetcher) }
+            .onChange(of: favoritesStore.favorites) { favoritesStore.ingest(flightFetcher) }
             .onDisappear { weather.stopAutoRefresh() }
             .onChange(of: scenePhase) {
                 if scenePhase == .active {
@@ -333,6 +361,70 @@ struct HomeView: View {
         if mine > 0 { parts.append("\(mine) yours") }
         if friends > 0 { parts.append("\(friends) friends'") }
         return parts.joined(separator: " · ")
+    }
+
+    private var favoritesSubtitle: String {
+        let count = favoritesStore.favorites.count
+        guard count > 0 else { return "Star flights" }
+        let today = favoritesStore.todayStatus.count
+        return today > 0 ? "\(today) flying today" : "\(count) saved"
+    }
+
+    private var logbookSubtitle: String {
+        let count = logbookStore.entries.count
+        guard count > 0 else { return "Your flights" }
+        let month = logbookStore.stats.thisMonth
+        return month > 0 ? "\(month) this month" : "\(count) logged"
+    }
+
+    /// Up to three starred flights that are on today's board.
+    @ViewBuilder
+    private var favoritesTodaySection: some View {
+        let today = Array(
+            favoritesStore.favorites
+                .filter { favoritesStore.todayStatus[$0.id] != nil }
+                .prefix(3)
+        )
+        if !today.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader("Your Favorites Today", systemImage: "star.fill")
+
+                NavigationLink(destination: FavoritesView()) {
+                    VStack(spacing: 0) {
+                        ForEach(today) { favorite in
+                            let status = favoritesStore.todayStatus[favorite.id]
+                                ?? FavoriteBoardStatus(time: favorite.usualTime, status: "", gate: nil, date: Date(), isCancelled: false)
+                            HStack {
+                                Image(systemName: favorite.isArrival ? "airplane.arrival" : "airplane.departure")
+                                    .foregroundStyle(AppTheme.accent)
+                                    .frame(width: 22)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(favorite.displayFlightNumber)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(AppTheme.primaryText)
+                                    Text(favorite.city)
+                                        .font(.caption)
+                                        .foregroundStyle(AppTheme.secondaryText)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Text(status.time)
+                                    .font(.subheadline.weight(.bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(AppTheme.primaryText)
+                                StatusPill(
+                                    text: status.status,
+                                    color: status.isCancelled ? AppTheme.danger : AppTheme.accent
+                                )
+                            }
+                            .padding(.vertical, 8)
+                        }
+                    }
+                    .glassCard(padding: 12)
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     // MARK: - User Information

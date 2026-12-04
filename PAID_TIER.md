@@ -45,9 +45,8 @@ To make another screen paid, add a case to `PaidFeature` and put
 4. **Test locally**: Product > Scheme > Edit Scheme > Run > Options > StoreKit Configuration,
    pick `Products.storekit`. Purchases in the simulator are then free and instant.
    (Prices in that file are placeholders.)
-5. Make sure Settings shows the upgrade rows: `Airwaytracker/Settings/SettingsExtraSections.swift`
-   should render `PaidTierSettingsSection()` (it renders nothing while the tier is off, so it's
-   safe to add any time).
+5. Settings already shows the upgrade rows: `Airwaytracker/Settings/SettingsExtraSections.swift`
+   renders `PaidTierSettingsSection()`, which shows nothing while the tier is off.
 6. Set `static let isEnabled = true`, run, and check: the Layers menu shows
    "Rain radar (Airway Pro)" with a lock, replay opens the paywall, and
    Settings has an "Airway Pro" section with Upgrade and Restore Purchases.

@@ -33,6 +33,8 @@ enum AccountDeletion {
         _ = try await user.reauthenticate(with: credential)
 
         TrackedFlightsStore.shared.stop()
+        FavoritesStore.shared.stop()
+        LogbookStore.shared.stop()
         await deleteUserData(uid: user.uid)
         try await user.delete()
     }
@@ -50,7 +52,7 @@ enum AccountDeletion {
             }
         }
 
-        for name in ["trackedFlights", "flashcards", "following", "followers"] {
+        for name in ["trackedFlights", "favorites", "logbook", "flashcards", "following", "followers"] {
             do {
                 let snapshot = try await userRef.collection(name).getDocuments()
                 for doc in snapshot.documents {

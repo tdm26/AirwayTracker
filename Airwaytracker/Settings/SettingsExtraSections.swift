@@ -14,7 +14,8 @@ import SwiftUI
 
 struct SettingsExtraSections: View {
     var body: some View {
-        // Nothing yet. Return one or more `Section { ... }` here.
-        EmptyView()
+        // Airway Pro upgrade / restore rows. Shows nothing while
+        // PaidTier.isEnabled is false, so the free app is unchanged.
+        PaidTierSettingsSection()
     }
 }

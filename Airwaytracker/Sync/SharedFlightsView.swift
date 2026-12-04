@@ -271,6 +271,7 @@ struct TrackedFlightCard: View {
     let showsOwner: Bool
 
     @State private var showMap = false
+    @State private var showShare = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -342,13 +343,28 @@ struct TrackedFlightCard: View {
                 }
             }
 
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                Text(footerText(now: context.date))
-                    .font(.caption2)
-                    .foregroundStyle(AppTheme.tertiaryText)
+            HStack {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    Text(footerText(now: context.date))
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.tertiaryText)
+                }
+                Spacer()
+                Button {
+                    showShare = true
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.footnote)
+                }
+                .buttonStyle(.borderless)
+                .tint(AppTheme.accent)
+                .accessibilityLabel("Share flight")
             }
         }
         .glassCard()
+        .sheet(isPresented: $showShare) {
+            FlightShareSheet(info: FlightShareInfo(record: record))
+        }
     }
 
     private var statusColor: Color {
