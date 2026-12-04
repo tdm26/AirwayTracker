@@ -575,6 +575,7 @@ struct MapairplaneView: View {
         }
         .sheet(item: $replayTarget) { target in
             FlightReplayView(icao24: target.id, title: target.title, subtitle: target.subtitle)
+                .paidFeature(.flightHistoryReplay) // free while the paid tier is off
         }
         .task(id: "\(showRunwaysLayer)-\(selectedAirport.id)") {
             guard showRunwaysLayer else { return }

@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		FA1D7E000000000000000003 /* PaidTier.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1D7E000000000000000002 /* PaidTier.swift */; };
+		FA1D7E000000000000000005 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1D7E000000000000000004 /* PaywallView.swift */; };
 		96B7BEE811A53DA0027F5146 /* NextArrivalsWidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F19F2B8589652EBD3D7228 /* NextArrivalsWidgetData.swift */; };
 		72B41C64BAF386F7C6EFBB4F /* NextArrivalsWidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F19F2B8589652EBD3D7228 /* NextArrivalsWidgetData.swift */; };
 		A4E554218D0C760509653F42 /* NextArrivalsWidgetFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E470AD00CFD22E77C06571 /* NextArrivalsWidgetFeed.swift */; };
@@ -139,6 +141,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		FA1D7E000000000000000002 /* PaidTier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaidTier.swift; sourceTree = "<group>"; };
+		FA1D7E000000000000000004 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
+		FA1D7E000000000000000006 /* Products.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Products.storekit; sourceTree = "<group>"; };
 		C8F19F2B8589652EBD3D7228 /* NextArrivalsWidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextArrivalsWidgetData.swift; sourceTree = "<group>"; };
 		E0E470AD00CFD22E77C06571 /* NextArrivalsWidgetFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextArrivalsWidgetFeed.swift; sourceTree = "<group>"; };
 		D958A42E22ACB7C44B5A0B7D /* NextArrivalWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextArrivalWidget.swift; sourceTree = "<group>"; };
@@ -269,6 +274,16 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		FA1D7E000000000000000001 /* PaidTier */ = {
+			isa = PBXGroup;
+			children = (
+				FA1D7E000000000000000002 /* PaidTier.swift */,
+				FA1D7E000000000000000004 /* PaywallView.swift */,
+				FA1D7E000000000000000006 /* Products.storekit */,
+			);
+			path = PaidTier;
+			sourceTree = "<group>";
+		};
 		0B39E703362840F195359116 /* Map */ = {
 			isa = PBXGroup;
 			children = (
@@ -453,6 +468,7 @@
 				87B098F479D442F49BC1C494 /* Services */,
 				A51313EB588F4C1199F05318 /* Sync */,
 				F1A1E7000000000000000005 /* FlightAlerts */,
+				FA1D7E000000000000000001 /* PaidTier */,
 				1CC235DE0176E4326ABC8746 /* Theme */,
 				C73AA782416B6D513478417F /* Weather */,
 				F75F1E0DF98A46408B1FE1FB /* Views */,
@@ -672,6 +688,8 @@
 				D21CFCD266F0B4007F15EE71 /* TrackedFlightRecord.swift in Sources */,
 				F1A1E7000000000000000002 /* FlightAlertNotifier.swift in Sources */,
 				F1A1E7000000000000000004 /* PushAlertsSetup.swift in Sources */,
+				FA1D7E000000000000000003 /* PaidTier.swift in Sources */,
+				FA1D7E000000000000000005 /* PaywallView.swift in Sources */,
 				6BED34EFCD47B9776386A9B4 /* TrackedFlightsStore.swift in Sources */,
 				470350706E7878B04CDF9871 /* SharedFlightsView.swift in Sources */,
 				2981EB830BB0FD5D5FD31280 /* AppTheme.swift in Sources */,

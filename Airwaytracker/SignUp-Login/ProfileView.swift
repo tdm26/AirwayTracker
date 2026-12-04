@@ -258,6 +258,8 @@ struct ProfileSettingsView: View {
                         .foregroundColor(.gray)
                 }
             }
+            // Upgrade / restore rows. Shows nothing while the paid tier is off.
+            PaidTierSettingsSection()
             Section(header: Text("Developer")) {
                   NavigationLink("Live Activity Debug") {
                       LiveActivityDiagnosticsView()

@@ -19,6 +19,9 @@ struct MapLayersMenu: View {
     @AppStorage("mapLayers.dayNight") private var dayNight = false
     @AppStorage("mapLayers.runways") private var runways = false
     @AppStorage("mapLayers.airspace") private var airspace = false
+    // Paid tier: always unlocked while PaidTier.isEnabled is false.
+    @ObservedObject private var entitlements = Entitlements.shared
+    @State private var showPaywall = false
 
     private var activeCount: Int {
         [radar, dayNight, runways, airspace].filter { $0 }.count
@@ -26,8 +29,16 @@ struct MapLayersMenu: View {
 
     var body: some View {
         Menu {
-            Toggle(isOn: $radar) {
-                Label("Rain radar", systemImage: "cloud.rain")
+            if entitlements.isUnlocked(.rainRadar) {
+                Toggle(isOn: $radar) {
+                    Label("Rain radar", systemImage: "cloud.rain")
+                }
+            } else {
+                Button {
+                    showPaywall = true
+                } label: {
+                    Label("Rain radar (\(PaidTier.displayName))", systemImage: "lock.fill")
+                }
             }
             Toggle(isOn: $dayNight) {
                 Label("Day and night", systemImage: "sun.and.horizon")
@@ -49,6 +60,11 @@ struct MapLayersMenu: View {
                 )
         }
         .accessibilityLabel(activeCount > 0 ? "Map layers, \(activeCount) on" : "Map layers")
+        .sheet(isPresented: $showPaywall) { PaywallView(highlight: .rainRadar) }
+        .onAppear {
+            // If Pro lapsed, don't leave radar running from an earlier session.
+            if radar && !entitlements.isUnlocked(.rainRadar) { radar = false }
+        }
     }
 }
 
