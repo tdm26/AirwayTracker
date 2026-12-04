@@ -136,7 +136,7 @@ struct FullAircraftMapView: View {
             Spacer()
 
             if let speed = aircraft.speedKnots {
-                Text("\(Int(speed.rounded())) kt")
+                Text(Units.speed(knots: speed))
                     .font(.caption.bold())
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

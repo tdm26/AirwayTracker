@@ -2,9 +2,11 @@
 //  WeatherService.swift
 //  Airwaytracker
 //
-//  Live METAR for Bangor from aviationweather.gov. Refreshes every 5 minutes
-//  while the Home screen is showing, when the app comes back to the foreground,
-//  and on pull-to-refresh. Keeps the last good report if a refresh fails.
+//  Live METAR for the home airport (Bangor unless changed in Settings) from
+//  aviationweather.gov. Refreshes every 5 minutes while the Home screen is
+//  showing, when the app comes back to the foreground, and on pull-to-refresh.
+//  Keeps the last good report if a refresh fails, and saves it on the phone so
+//  the card isn't empty when the app opens without signal.
 //
 
 import Foundation
@@ -212,7 +214,10 @@ final class WeatherService: ObservableObject {
     @Published private(set) var lastFetched: Date?
     @Published private(set) var errorMessage: String?
 
-    let stationID = "KBGR"
+    /// ICAO id of the home airport, e.g. "KBGR".
+    var stationID: String { HomeAirport.current.weatherStationID }
+    /// When the shown report was downloaded, if it came from the saved copy.
+    @Published private(set) var savedCopyDate: Date?
     /// METARs are issued hourly (more often in bad weather); 5 minutes catches
     /// specials quickly without hammering the API.
     private let refreshInterval: TimeInterval = 5 * 60
@@ -225,7 +230,20 @@ final class WeatherService: ObservableObject {
         return URLSession(configuration: configuration)
     }()
 
-    private init() {}
+    private init() {
+        restoreSavedReport()
+    }
+
+    private func cacheName(for station: String) -> String { "weather.metar.\(station)" }
+
+    /// Shows the last saved report for the home airport right away.
+    private func restoreSavedReport() {
+        guard let saved = OfflineCache.load(cacheName(for: stationID)),
+              let json = try? JSONSerialization.jsonObject(with: saved.data) as? [String: Any],
+              let parsed = METARReport(json: json) else { return }
+        report = parsed
+        savedCopyDate = saved.savedAt
+    }
 
     /// True when the latest observation is more than ~75 minutes old.
     var isReportStale: Bool {
@@ -254,14 +272,23 @@ final class WeatherService: ObservableObject {
     /// Fetch now. Skips if we fetched under a minute ago, unless forced.
     func refresh(force: Bool = false) async {
         if isLoading { return }
-        if !force, let lastFetched, Date().timeIntervalSince(lastFetched) < 60 { return }
+        let station = stationID
+        // The home airport changed: drop the old airport's report.
+        if let current = report?.station, current.uppercased() != station {
+            report = nil
+            lastFetched = nil
+            savedCopyDate = nil
+            restoreSavedReport()
+        } else if !force, let lastFetched, Date().timeIntervalSince(lastFetched) < 60 {
+            return
+        }
 
         isLoading = true
         defer { isLoading = false }
 
         var components = URLComponents(string: "https://aviationweather.gov/api/data/metar")!
         components.queryItems = [
-            URLQueryItem(name: "ids", value: stationID),
+            URLQueryItem(name: "ids", value: station),
             URLQueryItem(name: "format", value: "json")
         ]
 
@@ -287,15 +314,24 @@ final class WeatherService: ObservableObject {
 
             report = parsed
             lastFetched = Date()
+            savedCopyDate = nil
             errorMessage = nil
+            if let saved = try? JSONSerialization.data(withJSONObject: first) {
+                OfflineCache.save(saved, as: cacheName(for: station))
+            }
         } catch is CancellationError {
             // View went away mid-fetch; nothing to report.
         } catch let error as URLError where error.code == .cancelled {
             // Same as above, from URLSession.
         } catch {
-            errorMessage = report == nil
-                ? "Couldn't load weather. Pull down to try again."
-                : "Couldn't refresh. Showing the last report."
+            if report == nil {
+                errorMessage = "Couldn't load weather. Pull down to try again."
+            } else if let saved = savedCopyDate {
+                errorMessage = "Couldn't refresh. Showing the report saved \(saved.relativeAgeText())."
+            } else {
+                errorMessage = "Couldn't refresh. Showing the last report."
+            }
+            CrashReporting.log("METAR fetch failed for \(station): \(error.localizedDescription)")
             print("METAR fetch failed:", error.localizedDescription)
         }
     }

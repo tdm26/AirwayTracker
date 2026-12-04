@@ -162,10 +162,7 @@ extension Aircraft {
     /// "FL350" at flight levels, "4,500 ft" below, nil on the ground.
     var altitudeLabel: String? {
         guard let altitude = altitudeFeet, altitude >= 50 else { return nil }
-        if altitude >= 18_000 {
-            return "FL\(Int((altitude / 100).rounded()))"
-        }
-        let rounded = Int((altitude / 100).rounded()) * 100
-        return "\(rounded.formatted(.number)) ft"
+        // Units from Settings (feet show flight levels up high).
+        return Units.altitude(feet: altitude, flightLevels: true, roundTo100: true)
     }
 }

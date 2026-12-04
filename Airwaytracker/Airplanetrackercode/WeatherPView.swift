@@ -15,10 +15,15 @@ struct WeatherPView: View {
 
     // Read the user's preference from Settings
     @AppStorage("useAviationWeather") private var useAviationWeather = false
+    // Re-draw when units or the home airport change in Settings.
+    @AppStorage(SettingsKeys.temperatureUnit) private var temperatureUnit = TemperatureUnit.fahrenheit
+    @AppStorage(SettingsKeys.speedUnit) private var speedUnit = SpeedUnit.knots
+    @AppStorage(SettingsKeys.distanceUnit) private var distanceUnit = DistanceUnit.nauticalMiles
+    @AppStorage(SettingsKeys.homeAirportCode) private var homeAirportCode = HomeAirport.bangor.code
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Weather at BGR", systemImage: "cloud.sun.fill") {
+            SectionHeader(title: "Weather at \(homeAirportCode)", systemImage: "cloud.sun.fill") {
                 Button {
                     Task { await service.refresh(force: true) }
                 } label: {
@@ -66,7 +71,7 @@ struct WeatherPView: View {
                     InlineNotice(text: error)
                 } else if service.isReportStale {
                     InlineNotice(
-                        text: "Bangor hasn't issued a new report in over an hour. Conditions may have changed.",
+                        text: "\(homeAirportCode) hasn't issued a new report in over an hour. Conditions may have changed.",
                         systemImage: "clock.badge.exclamationmark"
                     )
                 }
@@ -85,7 +90,7 @@ struct WeatherPView: View {
                 .frame(width: 52)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(report.temperatureF.map { "\(Int($0.rounded()))°" } ?? "—")
+                Text(report.temperatureC.map { Units.temperature(celsius: $0) } ?? "—")
                     .font(.system(size: 40, weight: .semibold, design: .rounded))
                     .foregroundStyle(AppTheme.primaryText)
                     .contentTransition(.numericText())
@@ -109,7 +114,7 @@ struct WeatherPView: View {
         return LazyVGrid(columns: columns, spacing: 12) {
             WeatherCard(
                 title: "Feels Like",
-                value: report.feelsLikeF.map { "\(Int($0.rounded()))°" } ?? "—",
+                value: report.feelsLikeF.map { Units.temperature(fahrenheit: $0) } ?? "—",
                 subtitle: feelsLikeNote(report)
             )
             WeatherCard(
@@ -119,13 +124,13 @@ struct WeatherPView: View {
             )
             WeatherCard(
                 title: "Visibility",
-                value: report.visibility.map { "\($0) mi" } ?? "—",
+                value: report.visibility.map { Units.visibility(statuteMiles: $0) } ?? "—",
                 subtitle: visibilityNote(report)
             )
             WeatherCard(
                 title: "Humidity",
                 value: report.relativeHumidity.map { "\(Int($0.rounded()))%" } ?? "—",
-                subtitle: report.dewpointF.map { "Dew point \(Int($0.rounded()))°" } ?? ""
+                subtitle: report.dewpointC.map { "Dew point \(Units.temperature(celsius: $0))" } ?? ""
             )
         }
     }
@@ -172,7 +177,11 @@ struct WeatherPView: View {
 
     private func windValue(_ report: METARReport) -> String {
         if report.isCalm { return "Calm" }
-        let speed = report.windSpeedKnots.map { "\($0) kt" } ?? "—"
+        // Aviation view always uses knots, like the METAR itself.
+        func format(_ knots: Int) -> String {
+            useAviationWeather ? "\(knots) kt" : Units.speed(knots: Double(knots))
+        }
+        let speed = report.windSpeedKnots.map(format) ?? "—"
         let direction: String
         if report.windIsVariable {
             direction = "Variable"
@@ -182,7 +191,9 @@ struct WeatherPView: View {
             direction = ""
         }
         var text = direction.isEmpty ? speed : "\(direction) \(speed)"
-        if let gust = report.windGustKnots { text += ", gusts \(gust)" }
+        if let gust = report.windGustKnots {
+            text += useAviationWeather ? ", gusts \(gust)" : ", gusts \(format(gust))"
+        }
         return text
     }
 

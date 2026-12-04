@@ -328,7 +328,7 @@ struct FlightReplayView: View {
         guard let point else { return "--" }
         if point.onGround { return "Ground" }
         guard let feet = point.altitudeFeet else { return "--" }
-        return "\(Int((feet / 100).rounded()) * 100) ft"
+        return Units.altitude(feet: feet, roundTo100: true)
     }
 }
 
