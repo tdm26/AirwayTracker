@@ -19,11 +19,14 @@ struct AircraftVisualCalibration: Codable, Hashable {
     let noseDirectionAtZeroDegrees: Double
     let extraYawCorrectionDegrees: Double
 
+    /// The SF Symbol "airplane" is drawn with its nose pointing right (east),
+    /// so 90 here. (It used to say 45, which turned every 2D plane 45° the
+    /// wrong way.)
     static let default2D = AircraftVisualCalibration(
         aircraftType: "DEFAULT",
-        assetName: "default_aircraft_icon",
+        assetName: "default_aircraft_icon_v2",
         assetKind: .sfSymbol2D,
-        noseDirectionAtZeroDegrees: 45,
+        noseDirectionAtZeroDegrees: 90,
         extraYawCorrectionDegrees: 0
     )
 

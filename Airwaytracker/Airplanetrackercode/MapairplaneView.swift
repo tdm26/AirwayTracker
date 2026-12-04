@@ -361,20 +361,75 @@ struct MapairplaneView: View {
     /// Altitude-colored pieces of the selected plane's flown path.
     private var selectedTrailSegments: [FlightTrailSegment] {
         guard let selectedAircraft, let selectedAircraftID else { return [] }
+        var coordinates = dataFetcher.trails[selectedAircraftID] ?? []
+        var altitudes = dataFetcher.trailAltitudes[selectedAircraftID] ?? []
+        if altitudes.count != coordinates.count {
+            altitudes = Array(repeating: nil, count: coordinates.count)
+        }
+        if let historyEnd = selectedHistoryEnd {
+            coordinates.insert(historyEnd.coordinate, at: 0)
+            altitudes.insert(historyEnd.altitudeMeters, at: 0)
+        }
         return FlightTrail.segments(
-            coordinates: dataFetcher.trails[selectedAircraftID] ?? [],
-            altitudesMeters: dataFetcher.trailAltitudes[selectedAircraftID] ?? [],
+            coordinates: coordinates,
+            altitudesMeters: altitudes,
             currentPosition: selectedAircraft.coordinate,
             currentAltitudeMeters: selectedAircraft.altitude
         )
+    }
+
+    /// Live trail plus the plane's current spot, starting where the earlier
+    /// history ends so the two read as one line.
+    private var selectedLiveTrailCoordinates: [CLLocationCoordinate2D] {
+        var coordinates = selectedTrail
+        if let historyEnd = selectedHistoryEnd {
+            coordinates.insert(historyEnd.coordinate, at: 0)
+        }
+        if let selectedAircraft {
+            coordinates.append(selectedAircraft.coordinate)
+        }
+        return coordinates
+    }
+
+    /// Last point of the fetched history, if we have one.
+    private var selectedHistoryEnd: (coordinate: CLLocationCoordinate2D, altitudeMeters: Double?)? {
+        guard let history = historyService.history(for: selectedAircraftID),
+              history.points.count > 1,
+              let coordinate = history.coordinates.last else { return nil }
+        return (coordinate, history.altitudesMeters.last ?? nil)
+    }
+
+    /// First point of the path we actually have (history, else live trail).
+    private var selectedPathStart: CLLocationCoordinate2D? {
+        if let history = historyService.history(for: selectedAircraftID),
+           history.points.count > 1,
+           let first = history.coordinates.first {
+            return first
+        }
+        return selectedTrail.first
+    }
+
+    /// Airport the selected plane took off from: its route's origin, or the
+    /// selected airport when it's clearly outbound from there.
+    private func selectedDepartureAirportCoordinate(for aircraft: Aircraft) -> CLLocationCoordinate2D? {
+        if let route = selectedRoute { return route.origin.coordinate }
+        if directionRole(for: aircraft) == .outboundFromSelectedAirport { return selectedAirport.coordinate }
+        return nil
+    }
+
+    /// Airport the selected plane is heading to: its route's destination, or
+    /// the selected airport when it's clearly inbound there.
+    private func selectedDestinationCoordinate(for aircraft: Aircraft) -> CLLocationCoordinate2D? {
+        if let route = selectedRoute { return route.destination.coordinate }
+        if directionRole(for: aircraft) == .inboundToSelectedAirport { return selectedAirport.coordinate }
+        return nil
     }
 
     /// Origin and destination of the selected plane, when known and the
     /// plane is actually between them.
     private var selectedRoute: FlightRoute? {
         guard let aircraft = selectedAircraft,
-              let route = routeService.route(for: aircraft.callsign),
-              route.isPlausible(for: aircraft.coordinate) else { return nil }
+              let route = routeService.route(for: aircraft.callsign, near: aircraft.coordinate) else { return nil }
         return route
     }
 
@@ -512,7 +567,7 @@ struct MapairplaneView: View {
             }
         }
         .task(id: selectedAircraft?.callsign) {
-            await routeService.load(callsign: selectedAircraft?.callsign)
+            await routeService.load(callsign: selectedAircraft?.callsign, position: selectedAircraft?.coordinate)
         }
         .task(id: selectedAircraftID) {
             // Where the plane was before the app opened, drawn under the live trail.
@@ -672,30 +727,38 @@ struct MapairplaneView: View {
                 }
             }
 
-            if showTrails, let route = selectedRoute, let aircraft = selectedAircraft {
-                // Where it came from: origin airport to where we first saw it.
-                MapPolyline(
-                    coordinates: [route.origin.coordinate, selectedTrail.first ?? aircraft.coordinate],
-                    contourStyle: .geodesic
-                )
-                .stroke(
-                    Color.gray.opacity(0.75),
-                    style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 6])
-                )
+            if showTrails, let aircraft = selectedAircraft {
+                // Behind the plane: a faint dotted line from the airport it left
+                // to the start of the path we actually have, so the flown path
+                // never floats in mid-air.
+                if let start = selectedDepartureAirportCoordinate(for: aircraft) {
+                    MapPolyline(
+                        coordinates: [start, selectedPathStart ?? aircraft.coordinate],
+                        contourStyle: .geodesic
+                    )
+                    .stroke(
+                        Color.gray.opacity(0.75),
+                        style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 6])
+                    )
+                }
 
-                // Where it's going: straight on to the destination airport.
-                MapPolyline(
-                    coordinates: [aircraft.coordinate, route.destination.coordinate],
-                    contourStyle: .geodesic
-                )
-                .stroke(
-                    Color.black.opacity(0.6),
-                    style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [8, 6])
-                )
+                // Ahead of the plane: where it's going.
+                if let destination = selectedDestinationCoordinate(for: aircraft) {
+                    MapPolyline(
+                        coordinates: [aircraft.coordinate, destination],
+                        contourStyle: .geodesic
+                    )
+                    .stroke(
+                        Color.orange.opacity(0.9),
+                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [8, 6])
+                    )
+                }
 
-                ForEach(routeAirportsToPin(route)) { pin in
-                    Annotation(pin.airport.name, coordinate: pin.airport.coordinate) {
-                        routeAirportPin(pin)
+                if let route = selectedRoute {
+                    ForEach(routeAirportsToPin(route)) { pin in
+                        Annotation(pin.airport.name, coordinate: pin.airport.coordinate) {
+                            routeAirportPin(pin)
+                        }
                     }
                 }
             }
@@ -716,9 +779,11 @@ struct MapairplaneView: View {
                 }
             }
 
-            if showTrails, selectedTrail.count > 1 {
-                // Smoke: a soft white band under the flown path.
-                MapPolyline(coordinates: selectedTrail + (selectedAircraft.map { [$0.coordinate] } ?? []))
+            if showTrails, selectedTrail.count > 1 || selectedHistoryEnd != nil {
+                // The path flown while the app watched, joined onto the earlier
+                // history: every turn and circle stays behind the plane like
+                // footprints in snow. A soft white band sits under it.
+                MapPolyline(coordinates: selectedLiveTrailCoordinates)
                     .stroke(
                         Color.white.opacity(0.55),
                         style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round)
@@ -731,22 +796,6 @@ struct MapairplaneView: View {
                             style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)
                         )
                 }
-            }
-
-            if showTrails, let predictor = selectedPredictorCoordinates(), predictor.count == 2 {
-                MapPolyline(coordinates: predictor)
-                    .stroke(
-                        .cyan.opacity(0.85),
-                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
-                    )
-            }
-
-            if showTrails, selectedRoute == nil, let guide = selectedGuideCoordinates(), guide.count == 2 {
-                MapPolyline(coordinates: guide)
-                    .stroke(
-                        .orange.opacity(0.9),
-                        style: StrokeStyle(lineWidth: 2.5, dash: [8, 5])
-                    )
             }
 
             // Faint lines from BGR to every airport it has flights to, like
@@ -1465,38 +1514,6 @@ struct MapairplaneView: View {
         moveCamera(to: aircraft.coordinate, span: span)
     }
 
-    private func selectedGuideCoordinates() -> [CLLocationCoordinate2D]? {
-        guard let aircraft = selectedAircraft else { return nil }
-
-        switch directionRole(for: aircraft) {
-        case .inboundToSelectedAirport:
-            return [aircraft.coordinate, selectedAirport.coordinate]
-        case .outboundFromSelectedAirport:
-            return [selectedAirport.coordinate, aircraft.coordinate]
-        case .localNearSelectedAirport, .unknown:
-            return nil
-        }
-    }
-
-    private func selectedPredictorCoordinates() -> [CLLocationCoordinate2D]? {
-        guard let aircraft = selectedAircraft,
-              let heading = aircraft.displayHeading else { return nil }
-
-        let speedKnots = max(aircraft.speedKnots ?? 0, 0)
-        guard speedKnots >= 3 else { return nil }
-
-        let projectionSeconds = speedKnots <= 45 ? 30.0 : 45.0
-        let projectedMeters = speedKnots * 0.514444 * projectionSeconds
-        let clampedMeters = min(max(projectedMeters, 120), 8_000)
-        let end = coordinate(
-            from: aircraft.coordinate,
-            bearingDegrees: heading,
-            distanceMeters: clampedMeters
-        )
-
-        return [aircraft.coordinate, end]
-    }
-
     private func routeStatus(for aircraft: Aircraft) -> String {
         let currentDistanceNM = (aircraft.distanceNauticalMiles
                                  ?? distance(from: aircraft.coordinate, to: selectedAirport.coordinate) / 1852)
@@ -1890,8 +1907,8 @@ private struct TrackerSettingsView: View {
 }
 
 private struct PlaneIconDirectionTestView: View {
-    @AppStorage("aircraftCalibration.default_aircraft_icon.noseDirectionAtZeroDegrees")
-    private var defaultIconNoseDirection = 45.0
+    @AppStorage("aircraftCalibration.default_aircraft_icon_v2.noseDirectionAtZeroDegrees")
+    private var defaultIconNoseDirection = 90.0
     @State private var selectedHeading = 0.0
 
     private let testHeadings: [Double] = [0, 45, 90, 135, 180, 225, 270, 315]
@@ -1960,7 +1977,7 @@ private struct PlaneIconDirectionTestView: View {
     private func saveDefaultNoseDirection(_ direction: Double) {
         defaultIconNoseDirection = direction
         AircraftVisualCalibrationStore.saveOverride(
-            assetName: "default_aircraft_icon",
+            assetName: "default_aircraft_icon_v2",
             noseDirectionAtZeroDegrees: direction
         )
     }

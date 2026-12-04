@@ -1172,3 +1172,48 @@ extension FlightFetcher {
         }
     }
 }
+
+// ------------------------------------------------------
+// MARK: - Board lookup for the map
+// ------------------------------------------------------
+extension FlightFetcher {
+    /// A BGR board row for one flight number: where it's going (departure)
+    /// or coming from (arrival), as the board's city text.
+    struct BoardRouteMatch: Hashable {
+        let city: String
+        let airline: String
+        let isArrival: Bool
+    }
+
+    /// Today's and yesterday's BGR board rows (saved on the phone) whose
+    /// flight number matches, e.g. "5898" for callsign PDT5898 / AA 5898.
+    /// Lets the map find a plane's destination even when the online route
+    /// database doesn't know the flight.
+    static func boardMatches(flightNumber: String) -> [BoardRouteMatch] {
+        let wanted = Self.flightDigits(flightNumber)
+        guard !wanted.isEmpty,
+              let data = UserDefaults.standard.data(forKey: Self.scheduleCacheDefaultsKey),
+              let persisted = try? JSONDecoder().decode([PersistedScheduleCache].self, from: data) else {
+            return []
+        }
+
+        var seen = Set<BoardRouteMatch>()
+        var matches: [BoardRouteMatch] = []
+        for cache in persisted {
+            for record in cache.flightsByStableId.values where Self.flightDigits(record.flightNumber) == wanted {
+                let match = BoardRouteMatch(city: record.city, airline: record.airline, isArrival: record.isArrival)
+                if seen.insert(match).inserted {
+                    matches.append(match)
+                }
+            }
+        }
+        return matches
+    }
+
+    /// "AA 05898" → "5898".
+    private static func flightDigits(_ text: String) -> String {
+        let digits = String(text.filter(\.isNumber))
+        let trimmed = digits.drop { $0 == "0" }
+        return String(trimmed)
+    }
+}

@@ -224,7 +224,7 @@ enum AircraftHeadingResolver {
             resolved.displayHeadingDegrees = smoothHeading(
                 oldHeading: previousResolvedHeading,
                 newHeading: heading,
-                maxChangeDegrees: result.source == .movementBearing ? 45 : 12
+                maxChangeDegrees: result.source == .movementBearing ? 45 : 90
             )
         } else {
             resolved.displayHeadingDegrees = previousHeading
@@ -785,8 +785,10 @@ final class AircraftDataFetcher: ObservableObject {
         AircraftProviderKind.openSky.rawValue: 2
     ]
     private let staleAircraftTTL: TimeInterval = 150
-    private let distantTrailPointLimit = 80
-    private let nearAirportTrailPointLimit = 200
+    // Enough points to keep the whole path flown while the app watches, so
+    // turns and circles stay on the map like footprints in snow.
+    private let distantTrailPointLimit = 1_500
+    private let nearAirportTrailPointLimit = 1_500
     private let retryCount = 1
     private let refreshInterval: TimeInterval
 
@@ -1164,7 +1166,8 @@ final class AircraftDataFetcher: ObservableObject {
             return 80
         }
 
-        return 1_200
+        // Close enough spacing that a turn draws as a curve, not a corner.
+        return 300
     }
 
     private func trailPointLimit(distanceToQueryCenter: CLLocationDistance) -> Int {

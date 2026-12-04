@@ -64,7 +64,46 @@ final class FlightRouteService: ObservableObject {
         return routes[key]
     }
 
-    func load(callsign: String?) async {
+    /// Best route for a plane at `position`: BGR's own departures/arrivals
+    /// board first (it's today's real schedule), then the online lookup.
+    /// Only a route the plane is actually flying along is returned.
+    func route(for callsign: String?, near position: CLLocationCoordinate2D) -> FlightRoute? {
+        let candidates = boardRoutes(for: callsign) + [route(for: callsign)].compactMap { $0 }
+        return candidates.first { $0.isPlausible(for: position) }
+    }
+
+    // MARK: - BGR board
+
+    private var boardRouteCache: [String: (routes: [FlightRoute], at: Date)] = [:]
+
+    /// Routes built from the BGR board rows with this callsign's flight number.
+    private func boardRoutes(for callsign: String?) -> [FlightRoute] {
+        guard let key = normalizedCallsign(callsign), key.count >= 4 else { return [] }
+        if let cached = boardRouteCache[key], Date().timeIntervalSince(cached.at) < 60 {
+            return cached.routes
+        }
+
+        let number = String(key.drop { $0.isLetter })
+        let routes = FlightFetcher.boardMatches(flightNumber: number).compactMap { match -> FlightRoute? in
+            guard let other = BGRRouteNetwork.airport(matchingBoardCity: match.city, airline: match.airline) else {
+                return nil
+            }
+            let far = FlightRouteAirport(code: other.code, name: other.name, city: other.city, coordinate: other.coordinate)
+            let bangor = FlightRouteAirport(
+                code: "BGR",
+                name: "Bangor International",
+                city: "Bangor",
+                coordinate: RadarAirport.bangor.coordinate
+            )
+            return match.isArrival
+                ? FlightRoute(origin: far, destination: bangor)
+                : FlightRoute(origin: bangor, destination: far)
+        }
+        boardRouteCache[key] = (routes, Date())
+        return routes
+    }
+
+    func load(callsign: String?, position: CLLocationCoordinate2D? = nil) async {
         guard let key = normalizedCallsign(callsign), key.count >= 3 else { return }
         if routes[key] != nil || inFlight.contains(key) { return }
         if let missedAt = misses[key], Date().timeIntervalSince(missedAt) < missRetryInterval { return }
@@ -80,7 +119,7 @@ final class FlightRouteService: ObservableObject {
             request.timeoutInterval = 10
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-                misses[key] = Date()
+                await loadFromADSBLol(key: key, position: position)
                 return
             }
 
@@ -88,16 +127,69 @@ final class FlightRouteService: ObservableObject {
             guard let flightroute = decoded.flightroute,
                   let origin = flightroute.origin.airport,
                   let destination = flightroute.destination.airport else {
-                misses[key] = Date()
+                await loadFromADSBLol(key: key, position: position)
                 return
             }
 
             routes[key] = FlightRoute(origin: origin, destination: destination)
             print("[Route] \(key) \(origin.code) → \(destination.code)")
         } catch {
-            misses[key] = Date()
-            print("[Route] lookup failed for \(key): \(error.localizedDescription)")
+            print("[Route] adsbdb lookup failed for \(key): \(error.localizedDescription)")
+            await loadFromADSBLol(key: key, position: position)
         }
+    }
+
+    /// Second opinion from adsb.lol's route database (also free, no key).
+    private func loadFromADSBLol(key: String, position: CLLocationCoordinate2D?) async {
+        guard let url = URL(string: "https://api.adsb.lol/api/0/routeset") else { return }
+        var plane: [String: Any] = ["callsign": key]
+        if let position {
+            plane["lat"] = position.latitude
+            plane["lng"] = position.longitude
+        }
+
+        do {
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 10
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["planes": [plane]])
+            let (data, response) = try await URLSession.shared.data(for: request)
+
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+                  let row = rows.first,
+                  let airports = row["_airports"] as? [[String: Any]],
+                  airports.count >= 2,
+                  let origin = Self.routeAirport(from: airports[0]),
+                  let destination = Self.routeAirport(from: airports[airports.count - 1]) else {
+                misses[key] = Date()
+                print("[Route] \(key) not found in adsb.lol either")
+                return
+            }
+
+            routes[key] = FlightRoute(origin: origin, destination: destination)
+            print("[Route] \(key) \(origin.code) → \(destination.code) (adsb.lol)")
+        } catch {
+            misses[key] = Date()
+            print("[Route] adsb.lol lookup failed for \(key): \(error.localizedDescription)")
+        }
+    }
+
+    private static func routeAirport(from json: [String: Any]) -> FlightRouteAirport? {
+        guard let latitude = (json["lat"] as? NSNumber)?.doubleValue,
+              let longitude = (json["lon"] as? NSNumber)?.doubleValue ?? (json["lng"] as? NSNumber)?.doubleValue else {
+            return nil
+        }
+        let iata = json["iata"] as? String
+        let icao = json["icao"] as? String
+        let code = (iata?.isEmpty == false ? iata : nil) ?? icao ?? "?"
+        return FlightRouteAirport(
+            code: code,
+            name: json["name"] as? String ?? code,
+            city: json["location"] as? String ?? "",
+            coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        )
     }
 }
 
