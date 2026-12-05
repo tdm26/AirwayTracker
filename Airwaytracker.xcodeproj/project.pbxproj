@@ -131,6 +131,8 @@
 		F5EA0C000000000000000017 /* FlightSearchDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EA0C000000000000000016 /* FlightSearchDetailView.swift */; };
 		F5EA0C000000000000000019 /* AirportDelayService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EA0C000000000000000018 /* AirportDelayService.swift */; };
 		F5EA0C00000000000000001B /* AirportStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EA0C00000000000000001A /* AirportStatusView.swift */; };
+		F5EA0C0000000000000000C4 /* BangorWeatherDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EA0C0000000000000000C3 /* BangorWeatherDetailView.swift */; };
+		F5EA0C0000000000000000C2 /* BangorWeatherDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EA0C0000000000000000C1 /* BangorWeatherDecoder.swift */; };
 		FA7E0C1D2B3A4F5000000002 /* FavoriteFlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F5000000001 /* FavoriteFlight.swift */; };
 		FA7E0C1D2B3A4F5000000004 /* FavoritesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F5000000003 /* FavoritesStore.swift */; };
 		FA7E0C1D2B3A4F5000000006 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F5000000005 /* FavoritesView.swift */; };
@@ -301,6 +303,8 @@
 		F5EA0C000000000000000016 /* FlightSearchDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightSearchDetailView.swift; sourceTree = "<group>"; };
 		F5EA0C000000000000000018 /* AirportDelayService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirportDelayService.swift; sourceTree = "<group>"; };
 		F5EA0C00000000000000001A /* AirportStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirportStatusView.swift; sourceTree = "<group>"; };
+		F5EA0C0000000000000000C3 /* BangorWeatherDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BangorWeatherDetailView.swift; sourceTree = "<group>"; };
+		F5EA0C0000000000000000C1 /* BangorWeatherDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BangorWeatherDecoder.swift; sourceTree = "<group>"; };
 		FA7E0C1D2B3A4F5000000001 /* FavoriteFlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteFlight.swift; sourceTree = "<group>"; };
 		FA7E0C1D2B3A4F5000000003 /* FavoritesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesStore.swift; sourceTree = "<group>"; };
 		FA7E0C1D2B3A4F5000000005 /* FavoritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesView.swift; sourceTree = "<group>"; };
@@ -724,6 +728,8 @@
 				F5EA0C000000000000000016 /* FlightSearchDetailView.swift */,
 				F5EA0C000000000000000018 /* AirportDelayService.swift */,
 				F5EA0C00000000000000001A /* AirportStatusView.swift */,
+				F5EA0C0000000000000000C3 /* BangorWeatherDetailView.swift */,
+				F5EA0C0000000000000000C1 /* BangorWeatherDecoder.swift */,
 			);
 			path = FlightSearch;
 			sourceTree = "<group>";
@@ -998,6 +1004,8 @@
 				F5EA0C000000000000000017 /* FlightSearchDetailView.swift in Sources */,
 				F5EA0C000000000000000019 /* AirportDelayService.swift in Sources */,
 				F5EA0C00000000000000001B /* AirportStatusView.swift in Sources */,
+				F5EA0C0000000000000000C4 /* BangorWeatherDetailView.swift in Sources */,
+				F5EA0C0000000000000000C2 /* BangorWeatherDecoder.swift in Sources */,
 				3D5A1B0C2F4E4A1B9C0D0009 /* FlightTrail.swift in Sources */,
 				5A1C0D7E2F8B4C3DA1E9F001 /* AircraftPhotoView.swift in Sources */,
 				E7700A1B2C3D4E5F60718201 /* EmergencySquawk.swift in Sources */,
