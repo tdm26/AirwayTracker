@@ -46,12 +46,12 @@ struct AircraftDetailView: View {
 
     private var altitudeLabel: String {
         guard let altitude = aircraft.altitude else { return "Unknown" }
-        return "\(Int((altitude / 0.3048).rounded())) ft"
+        return Units.altitude(feet: altitude / 0.3048)
     }
 
     private var speedLabel: String {
         guard let speed = aircraft.speedKnots else { return "Unknown" }
-        return "\(Int(speed.rounded())) kt"
+        return Units.speed(knots: speed)
     }
 
     private var headingLabel: String {
@@ -69,7 +69,7 @@ struct AircraftDetailView: View {
     private var distanceLabel: String {
         let nm = aircraft.distanceNauticalMiles
         ?? (distanceMeters(from: aircraft.coordinate, to: airport.coordinate) / 1852)
-        return String(format: "%.1f nm", nm)
+        return Units.distance(nauticalMiles: nm)
     }
 
     private var lastSeenLabel: String {
@@ -109,30 +109,43 @@ struct AircraftDetailView: View {
 
     private var cardMaxHeight: CGFloat {
         let screenHeight = UIScreen.main.bounds.height
+        // Room for the red emergency notice at the top of the card.
+        let emergencyExtra: CGFloat = aircraft.emergencySquawk == nil ? 0 : 76
         return isExpanded
-            ? min(460, screenHeight * 0.55)
-            : min(190, screenHeight * 0.24)
+            ? min(460 + emergencyExtra, screenHeight * 0.62)
+            : min(190 + emergencyExtra, screenHeight * 0.34)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
 
-            Text(operatorLabel)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            if let squawk = aircraft.emergencySquawk {
+                EmergencyDetailNotice(squawk: squawk)
+            }
 
-            Text(aircraftSummaryLabel.isEmpty ? aircraftName : aircraftSummaryLabel)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(operatorLabel)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
 
-            Text(routeStatus)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.blue)
-                .lineLimit(2)
+                    Text(aircraftSummaryLabel.isEmpty ? aircraftName : aircraftSummaryLabel)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+
+                    Text(routeStatus)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.blue)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                AircraftPhotoView(icao24: aircraft.icao24)
+            }
 
             compactMetrics
 
@@ -173,6 +186,12 @@ struct AircraftDetailView: View {
             isExpanded = false
             logCardMode("compact")
         }
+        .task(id: aircraft.icao24) {
+            await AircraftPhotoService.shared.load(
+                icao24: aircraft.icao24,
+                registration: aircraft.registration
+            )
+        }
     }
 
     private var header: some View {
@@ -193,6 +212,7 @@ struct AircraftDetailView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Close")
         }
     }
 
@@ -279,7 +299,8 @@ struct AircraftDetailView: View {
             detailRow("Type", aircraft.typeCode ?? "Unknown")
             detailRow("Vertical", verticalRateLabel)
             detailRow("Category", aircraft.category ?? "Unknown")
-            detailRow("Emergency", aircraft.emergency ?? "None")
+            detailRow("Squawk", aircraft.squawk ?? "Unknown")
+            detailRow("Emergency", aircraft.emergencySquawk.map { "\($0.title) (\($0.code))" } ?? "None")
             detailRow("Feed", aircraft.source)
             detailRow("Seen", lastSeenLabel)
             detailRow("Last Pos", lastPositionAgeLabel)
@@ -288,7 +309,7 @@ struct AircraftDetailView: View {
 
     private func detailRow(_ title: String, _ value: String) -> some View {
         HStack(alignment: .top) {
-            Text(title)
+            Text(localizing: title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .frame(width: 74, alignment: .leading)

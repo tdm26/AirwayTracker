@@ -10,10 +10,15 @@ import Firebase
 import FirebaseFirestore
 import FirebaseAuth
 
-func uploadTrainingFlashcards() {
+/// Uploads the built-in training deck. Returns `false` if nobody is signed in.
+///
+/// Each card gets a document ID derived from its term, so running this again
+/// updates the same cards instead of adding a duplicate copy of the whole deck.
+@discardableResult
+func uploadTrainingFlashcards() -> Bool {
     guard let user = Auth.auth().currentUser else {
         print("User not logged in.")
-        return
+        return false
     }
 
     let db = Firestore.firestore()
@@ -105,7 +110,8 @@ func uploadTrainingFlashcards() {
         db.collection("users")
             .document(user.uid)
             .collection("flashcards")
-            .addDocument(data: data) { error in
+            .document(trainingCardDocumentID(for: term))
+            .setData(data) { error in
                 if let error = error {
                     print("Error uploading \(term): \(error.localizedDescription)")
                 } else {
@@ -113,5 +119,14 @@ func uploadTrainingFlashcards() {
                 }
             }
     }
+    return true
+}
+
+/// Firestore document IDs can't contain "/" (e.g. "A/C"), so build a safe, stable ID.
+private func trainingCardDocumentID(for term: String) -> String {
+    let slug = term
+        .lowercased()
+        .map { $0.isLetter || $0.isNumber ? $0 : "-" }
+    return "training-" + String(slug)
 }
 

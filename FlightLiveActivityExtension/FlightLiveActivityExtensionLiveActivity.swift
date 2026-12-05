@@ -98,21 +98,231 @@ private struct WidgetProgressBar: View {
     }
 }
 
+/// Live Activities are rendered as snapshots: a TimelineView does not keep
+/// re-rendering on the Lock Screen, so a bar computed from `now` freezes until
+/// the app pushes an update (which stops once the app is in the background).
+/// When we know the flight window, let the system animate the bar instead.
+private struct LiveProgressBar: View {
+    let state: FlightAttributes.ContentState
+
+    var body: some View {
+        if !isTerminalStatus(state.status),
+           let start = state.startTime,
+           let end = state.endTime,
+           end > start {
+            ProgressView(timerInterval: start...end, countsDown: false) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+            .progressViewStyle(.linear)
+            .tint(.cyan)
+        } else {
+            WidgetProgressBar(progress: isTerminalStatus(state.status) ? 1.0 : state.progress)
+        }
+    }
+}
+
+
+// MARK: - Ramp arrival views (stage, countdown, direction, gate)
+
+private let bangorTimeFormatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+    formatter.dateFormat = "h:mma"
+    return formatter
+}()
+
+private func bangorTime(_ date: Date) -> String {
+    bangorTimeFormatter.string(from: date)
+        .replacingOccurrences(of: "AM", with: "A")
+        .replacingOccurrences(of: "PM", with: "P")
+}
+
+private func rampColor(_ stage: ArrivalStage) -> Color {
+    switch stage {
+    case .scheduled, .enroute: return .blue
+    case .approaching:         return .orange
+    case .finalApproach:       return .red
+    case .landed, .taxiing, .atGate: return .green
+    case .cancelled:           return .red
+    }
+}
+
+private func gateText(_ state: FlightAttributes.ContentState, _ attributes: FlightAttributes) -> String? {
+    guard let raw = (state.liveGate ?? attributes.gate)?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !raw.isEmpty, raw != "-" else { return nil }
+    return raw.uppercased().hasPrefix("GATE") ? raw : "Gate \(raw)"
+}
+
+/// Stage name for the widget. The app's status text has minutes baked in
+/// ("Lands in 9m"), which would freeze on the Lock Screen, so we show the stage
+/// here and let the ticking timer carry the minutes.
+private func stageLine(_ state: FlightAttributes.ContentState, _ attributes: FlightAttributes) -> String {
+    guard let stage = state.stage else { return state.status }
+    switch stage {
+    case .taxiing:
+        return "Taxiing to \(gateText(state, attributes) ?? "gate")"
+    case .approaching:
+        return "Approaching BGR"
+    default:
+        return stage.title
+    }
+}
+
+/// What the big countdown counts to right now: touchdown while airborne, the gate after.
+private func countdownTarget(_ state: FlightAttributes.ContentState) -> (label: String, date: Date)? {
+    guard let stage = state.stage else { return nil }
+    let now = Date()
+    if stage.isAirborne, let landing = state.landingTime, landing > now {
+        return ("Lands in", landing)
+    }
+    if (stage == .landed || stage == .taxiing), let gate = state.gateTime, gate > now {
+        return ("At gate in", gate)
+    }
+    return nil
+}
+
+private struct RampStepBar: View {
+    let stage: ArrivalStage
+
+    private var current: Int {
+        switch stage {
+        case .approaching:   return 0
+        case .finalApproach: return 1
+        case .landed:        return 2
+        case .taxiing:       return 3
+        case .atGate:        return 4
+        default:             return -1
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<5, id: \.self) { index in
+                Capsule()
+                    .fill(index <= current ? rampColor(stage) : Color.secondary.opacity(0.25))
+                    .frame(height: 5)
+            }
+        }
+    }
+}
+
+private struct RampCountdown: View {
+    let state: FlightAttributes.ContentState
+    let attributes: FlightAttributes
+    var font: Font = .title3.bold()
+
+    var body: some View {
+        if let target = countdownTarget(state) {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(target.label)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                Text(timerInterval: Date()...target.date, countsDown: true)
+                    .font(font)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+            }
+        } else if state.stage == .atGate {
+            Text(gateText(state, attributes).map { "At \($0)" } ?? "At gate")
+                .font(font)
+                .foregroundColor(.green)
+        } else if state.stage == .finalApproach {
+            Text("Landing")
+                .font(font)
+                .foregroundColor(.red)
+        }
+    }
+}
+
+private struct RampDetailsLine: View {
+    let state: FlightAttributes.ContentState
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let from = state.approachFrom {
+                InfoChip(text: "From \(from)")
+            }
+            if let runway = state.runway {
+                InfoChip(text: state.runwayConfirmed == true ? "RWY \(runway)" : "RWY \(runway)?")
+            }
+            Spacer(minLength: 0)
+            if let landing = state.landingTime {
+                Text("\(state.stage?.isAirborne == true ? "Lands" : "Landed") \(bangorTime(landing))")
+                    .font(.caption2.bold())
+                    .monospacedDigit()
+            }
+            if let gate = state.gateTime, state.stage != .atGate {
+                Text("Gate ~\(bangorTime(gate))")
+                    .font(.caption2.bold())
+                    .monospacedDigit()
+            }
+        }
+        .lineLimit(1)
+    }
+}
+
+private struct RampLockScreenView: View {
+    let state: FlightAttributes.ContentState
+    let attributes: FlightAttributes
+
+    var body: some View {
+        let stage = state.stage ?? .scheduled
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(attributes.flightNumber)
+                    .font(.headline.bold())
+                if let type = attributes.aircraftType, !type.isEmpty {
+                    InfoChip(text: type)
+                }
+                if let gate = gateText(state, attributes) {
+                    InfoChip(text: gate)
+                }
+                Spacer()
+                Text("\(attributes.origin) → \(attributes.destination)")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+
+            HStack(alignment: .center) {
+                Label(stageLine(state, attributes), systemImage: stage.symbol)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(rampColor(stage))
+                    .lineLimit(1)
+                Spacer()
+                RampCountdown(state: state, attributes: attributes)
+            }
+
+            RampDetailsLine(state: state)
+
+            RampStepBar(stage: stage)
+
+            if let source = state.timeSource {
+                Text("Times from \(source)")
+                    .font(.system(size: 9))
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding()
+    }
+}
+
 struct FlightLiveActivityExtensionLiveActivity: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FlightAttributes.self) { context in
-
+          if context.attributes.phase == .arrival, context.state.stage != nil {
+            RampLockScreenView(state: context.state, attributes: context.attributes)
+                .environment(\.colorScheme, .light)
+                .activityBackgroundTint(Color.white.opacity(0.92))
+                .activitySystemActionForegroundColor(.primary)
+          } else {
             // ✅ 1-second refresh so countdown looks smooth and never "sticks"
             TimelineView(.periodic(from: Date(), by: 1)) { timeline in
                 let now = timeline.date
-
-                let p = timeProgress(now: now, start: context.state.startTime, end: context.state.endTime)
-
-                let displayProgress: Double = {
-                    if isTerminalStatus(context.state.status) { return 1.0 }
-                    return p ?? context.state.progress
-                }()
 
                 // ✅ Always show a real ticking countdown when eta exists and is in the future
                 let showTimerLine: Bool = {
@@ -171,15 +381,74 @@ struct FlightLiveActivityExtensionLiveActivity: Widget {
                         }
                     }
 
-                    WidgetProgressBar(progress: displayProgress)
+                    LiveProgressBar(state: context.state)
                 }
                 .padding()
+                // The background tint is a fixed near-white, so pin the content to the
+                // light palette; otherwise .primary/.secondary text turns white in Dark Mode
+                // and disappears.
+                .environment(\.colorScheme, .light)
                 .activityBackgroundTint(Color.white.opacity(0.92))
                 .activitySystemActionForegroundColor(.primary)
             }
+          }
 
         } dynamicIsland: { context in
-            DynamicIsland {
+          if context.attributes.phase == .arrival, let stage = context.state.stage {
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(context.attributes.flightNumber)
+                            .font(.headline.bold())
+                        if let from = context.state.approachFrom {
+                            Text("From \(from)")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        } else if let gate = gateText(context.state, context.attributes) {
+                            Text(gate)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    RampCountdown(state: context.state, attributes: context.attributes, font: .headline)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(stageLine(context.state, context.attributes), systemImage: stage.symbol)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(rampColor(stage))
+                            .lineLimit(1)
+                        RampDetailsLine(state: context.state)
+                        RampStepBar(stage: stage)
+                    }
+                }
+            } compactLeading: {
+                Image(systemName: stage.symbol)
+                    .foregroundColor(rampColor(stage))
+            } compactTrailing: {
+                if let target = countdownTarget(context.state) {
+                    Text(timerInterval: Date()...target.date, countsDown: true)
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .frame(maxWidth: 52)
+                } else if let gate = context.state.liveGate ?? context.attributes.gate, !gate.isEmpty {
+                    Text(gate)
+                        .font(.caption2.bold())
+                        .lineLimit(1)
+                        .frame(maxWidth: 52)
+                } else {
+                    Text(stage == .atGate ? "In" : "—")
+                        .font(.caption2)
+                }
+            } minimal: {
+                Image(systemName: stage.symbol)
+                    .foregroundColor(rampColor(stage))
+            }
+            .keylineTint(rampColor(stage))
+          } else {
+            return DynamicIsland {
 
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -211,12 +480,6 @@ struct FlightLiveActivityExtensionLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     TimelineView(.periodic(from: Date(), by: 1)) { timeline in
                         let now = timeline.date
-                        let p = timeProgress(now: now, start: context.state.startTime, end: context.state.endTime)
-
-                        let displayProgress: Double = {
-                            if isTerminalStatus(context.state.status) { return 1.0 }
-                            return p ?? context.state.progress
-                        }()
 
                         let showTimerLine: Bool = {
                             guard !isTerminalStatus(context.state.status) else { return false }
@@ -255,7 +518,7 @@ struct FlightLiveActivityExtensionLiveActivity: Widget {
                                 }
                             }
 
-                            WidgetProgressBar(progress: displayProgress)
+                            LiveProgressBar(state: context.state)
                         }
                     }
                 }
@@ -263,13 +526,25 @@ struct FlightLiveActivityExtensionLiveActivity: Widget {
             } compactLeading: {
                 Text("✈️")
             } compactTrailing: {
-                Text("\(Int(context.state.progress * 100))%")
-                    .font(.caption2)
-                    .monospacedDigit()
+                // Show a live countdown when we have an ETA; a static percentage
+                // never moved once the app was in the background.
+                if !isTerminalStatus(context.state.status),
+                   let eta = context.state.eta,
+                   eta > Date() {
+                    Text(timerInterval: Date()...eta, countsDown: true)
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .frame(maxWidth: 52)
+                } else {
+                    Text(isTerminalStatus(context.state.status) ? "Done" : "\(Int(context.state.progress * 100))%")
+                        .font(.caption2)
+                        .monospacedDigit()
+                }
             } minimal: {
                 Text("✈️")
             }
             .keylineTint(.white)
+          }
         }
     }
 }

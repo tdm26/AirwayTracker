@@ -116,7 +116,10 @@ struct FlightLiveActivityExtension: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: Provider()) { entry in
+            // Lock Screen widgets on iOS 17+ show "Please adopt containerBackground"
+            // instead of the widget unless a container background is set.
             FlightLiveActivityExtensionEntryView(entry: entry)
+                .containerBackground(.clear, for: .widget)
         }
         .configurationDisplayName("Flight Tracker")
         .description("Track a flight from your Lock Screen.")

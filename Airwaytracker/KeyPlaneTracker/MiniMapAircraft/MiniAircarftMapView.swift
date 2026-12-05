@@ -44,7 +44,8 @@ struct MiniAircraftMapView: View {
         }
         .allowsHitTesting(false)
         .cornerRadius(12)
-        .frame(height: 120)
+        // Height comes from the caller. A fixed 120pt here left a blank strip
+        // inside the 160pt slot the flight card gives the map.
     }
 }
 
@@ -74,12 +75,19 @@ private struct LegacyMiniMap: View {
 struct FullAircraftMapView: View {
     let aircraft: Aircraft
     @Environment(\.dismiss) private var dismiss
+    // Held in state (not .constant) so the user can pan and zoom the full map.
+    @State private var position: MapCameraPosition
+
+    init(aircraft: Aircraft) {
+        self.aircraft = aircraft
+        _position = State(initialValue: .region(fullMapRegion(for: aircraft)))
+    }
 
     var body: some View {
         NavigationStack {
             Group {
                 if #available(iOS 17.0, *) {
-                    Map(position: .constant(.region(fullMapRegion(for: aircraft)))) {
+                    Map(position: $position) {
                         Annotation("BGR", coordinate: .bgr) {
                             Image(systemName: "mappin.circle.fill")
                                 .foregroundStyle(.red)
@@ -128,7 +136,7 @@ struct FullAircraftMapView: View {
             Spacer()
 
             if let speed = aircraft.speedKnots {
-                Text("\(Int(speed.rounded())) kt")
+                Text(Units.speed(knots: speed))
                     .font(.caption.bold())
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -260,7 +268,8 @@ private func fullMapRegion(for aircraft: Aircraft) -> MKCoordinateRegion {
 private func miniMapFocusMode(for aircraft: Aircraft) -> MiniMapFocusMode {
     let distanceNM = distanceMeters(from: aircraft.coordinate, to: .bgr) / 1_852
     let speedKnots = aircraft.speedKnots ?? 0
-    let altitudeFeet = aircraft.altitude ?? .greatestFiniteMagnitude
+    // Aircraft.altitude is in meters; convert before comparing against feet.
+    let altitudeFeet = aircraft.altitude.map { $0 / 0.3048 } ?? .greatestFiniteMagnitude
 
     if distanceNM <= 1.5 && speedKnots < 35 {
         return .gate

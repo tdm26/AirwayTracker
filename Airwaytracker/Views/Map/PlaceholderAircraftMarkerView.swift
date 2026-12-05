@@ -13,7 +13,7 @@ struct PlaceholderAircraftMarkerView: View {
     var body: some View {
         let visualRotation = AircraftVisualCalibrationStore.displayRotationDegrees(
             headingDegrees: headingDegrees,
-            calibration: .default2D,
+            calibration: AircraftVisualCalibrationStore.calibration(for: AircraftVisualCalibration.default2D.assetName),
             mapCameraHeadingDegrees: mapHeadingDegrees
         )
 

@@ -4,297 +4,277 @@
 //
 //  Created by CodeU on 6/19/25.
 //
+//  Live Bangor weather card. Reads from WeatherService, which refreshes on its
+//  own; this view only displays it and shows how old the report is.
+//
+
 import SwiftUI
-import CoreLocation
 
 struct WeatherPView: View {
-
-    @Binding var isLoading: Bool
-
-    var temperature: String?
-    var feelsLike: String?      // <-- must exist
-    var skyCondition: String?
-    var wind: String?
-    var visibility: String?
-    var pressure: String?
-    var lastUpdated: Date? = nil
+    @ObservedObject var service: WeatherService
 
     // Read the user's preference from Settings
     @AppStorage("useAviationWeather") private var useAviationWeather = false
+    // Re-draw when units or the home airport change in Settings.
+    @AppStorage(SettingsKeys.temperatureUnit) private var temperatureUnit = TemperatureUnit.fahrenheit
+    @AppStorage(SettingsKeys.speedUnit) private var speedUnit = SpeedUnit.knots
+    @AppStorage(SettingsKeys.distanceUnit) private var distanceUnit = DistanceUnit.nauticalMiles
+    @AppStorage(SettingsKeys.homeAirportCode) private var homeAirportCode = HomeAirport.bangor.code
 
     var body: some View {
-
-        VStack(alignment: .leading, spacing: 10) {
-
-            // HEADER
-            HStack {
-                Text("Weather @ BGR")
-                    .font(.headline)
-                    .foregroundColor(.white)
-
-                Spacer()
-
-                if let updated = lastUpdated {
-                    Text(updated.formatted(date: .omitted, time: .shortened))
-                        .font(.caption)
-                        .foregroundColor(.white.opacity(0.7))
-                }
-            }
-            .padding(.horizontal)
-
-            Group {
-                if isLoading {
-                    loadingView
-                } else if useAviationWeather {
-                    aviationView        // ✈️ Original version
-                } else {
-                    consumerView        // 🌤 Friendlier version
-                }
-            }
-            .padding()
-            .background(Color.black.opacity(0.35))
-            .cornerRadius(14)
-            .padding(.horizontal)
-        }
-    }
-
-    // MARK: - ✈️ AVIATION VIEW (your old UI)
-    @ViewBuilder
-    private var aviationView: some View {
-        if let temp = temperature,
-           let cond = skyCondition {
-
-            HStack(alignment: .top, spacing: 14) {
-
-                Image(systemName: symbol(for: cond))
-                    .font(.system(size: 34))
-                    .foregroundColor(.yellow)
-
-                VStack(alignment: .leading, spacing: 6) {
-
-                    Text("Bangor Intl — BGR")
-                        .font(.subheadline)
-                        .foregroundColor(.white.opacity(0.9))
-
-                    Text("\(temp) • \(cond)")
-                        .font(.title3.weight(.medium))
-                        .foregroundColor(.white)
-
-                    Divider().background(Color.white.opacity(0.4))
-
-                    infoRow(label: "Wind", value: wind ?? "—")
-                    infoRow(label: "Visibility", value: visibility ?? "—")
-
-                    if let pressure = pressure {
-                        infoRow(label: "Pressure", value: pressure)
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Weather at \(homeAirportCode)", systemImage: "cloud.sun.fill") {
+                Button {
+                    Task { await service.refresh(force: true) }
+                } label: {
+                    if service.isLoading {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(AppTheme.secondaryText)
                     }
                 }
-
-                Spacer()
+                .disabled(service.isLoading)
+                .accessibilityLabel("Refresh weather")
             }
-
-        } else {
-            noDataView
-        }
-    }
-
-    // MARK: - 🌤 CONSUMER VIEW
-    @ViewBuilder
-    private var consumerView: some View {
-        if let temp = temperature {
 
             VStack(alignment: .leading, spacing: 14) {
+                if let report = service.report {
+                    header(report)
 
-                // ─── Header line (same as before)
-                HStack(alignment: .top, spacing: 14) {
-
-                    Image(systemName: symbol(for: skyCondition))
-                        .font(.system(size: 34))
-                        .foregroundColor(.yellow)
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Bangor Intl — BGR")
-                            .font(.subheadline)
-                            .foregroundColor(.white.opacity(0.9))
-
-                        Text(readableSummary)
-                            .font(.title3.weight(.medium))
-                            .foregroundColor(.white)
+                    if useAviationWeather {
+                        aviationDetails(report)
+                    } else {
+                        consumerDetails(report)
                     }
 
-                    Spacer()
+                    footer(report)
+                } else if service.isLoading {
+                    HStack(spacing: 10) {
+                        ProgressView().tint(.white)
+                        Text("Fetching latest conditions…")
+                            .foregroundStyle(AppTheme.secondaryText)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(AppTheme.warning)
+                        Text("No weather data available.")
+                            .foregroundStyle(AppTheme.secondaryText)
+                            .font(.callout)
+                    }
                 }
 
-                Divider().background(Color.white.opacity(0.4))
-
-                // ─── Apple-style cards
-                VStack(spacing: 12) {
-
-                    HStack(spacing: 12) {
-                        WeatherCard(
-                            title: "Feels Like",
-                            value: (feelsLike ?? computedFeelsLike ?? temperature ?? "—"),
-                            subtitle: "Actual: \(temperature ?? "—")"
-                        )
-
-
-                        WeatherCard(
-                            title: "Visibility",
-                            value: readableVisibility,
-                            subtitle: "Perfectly clear view."
-                        )
-                    }
-
-                    HStack(spacing: 12) {
-                        WeatherCard(
-                            title: "Wind",
-                            value: readableWind,
-                            subtitle: "Light breeze right now."
-                        )
-
-                        WeatherCard(
-                            title: "Pressure",
-                            value: readablePressure,
-                            subtitle: "Normal atmospheric pressure."
-                        )
-                    }
+                if let error = service.errorMessage {
+                    InlineNotice(text: error)
+                } else if service.isReportStale {
+                    InlineNotice(
+                        text: "\(homeAirportCode) hasn't issued a new report in over an hour. Conditions may have changed.",
+                        systemImage: "clock.badge.exclamationmark"
+                    )
                 }
             }
+            .glassCard()
+        }
+    }
 
+    // MARK: - Pieces
+
+    private func header(_ report: METARReport) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: report.symbolName)
+                .symbolRenderingMode(.multicolor)
+                .font(.system(size: 40))
+                .frame(width: 52)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(report.temperatureC.map { Units.temperature(celsius: $0) } ?? "—")
+                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
+                    .foregroundStyle(AppTheme.primaryText)
+                    .contentTransition(.numericText())
+                Text(report.summary)
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.secondaryText)
+            }
+
+            Spacer()
+
+            if let category = report.flightCategory {
+                StatusPill(text: category, color: color(forCategory: category))
+                    .accessibilityLabel("Flight category \(category)")
+            }
+        }
+        .animation(.easeInOut, value: report.temperatureF)
+    }
+
+    private func consumerDetails(_ report: METARReport) -> some View {
+        let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+        return LazyVGrid(columns: columns, spacing: 12) {
+            WeatherCard(
+                title: "Feels Like",
+                value: report.feelsLikeF.map { Units.temperature(fahrenheit: $0) } ?? "—",
+                subtitle: feelsLikeNote(report)
+            )
+            WeatherCard(
+                title: "Wind",
+                value: windValue(report),
+                subtitle: windNote(report)
+            )
+            WeatherCard(
+                title: "Visibility",
+                value: report.visibility.map { Units.visibility(statuteMiles: $0) } ?? "—",
+                subtitle: visibilityNote(report)
+            )
+            WeatherCard(
+                title: "Humidity",
+                value: report.relativeHumidity.map { "\(Int($0.rounded()))%" } ?? "—",
+                subtitle: report.dewpointC.map { "Dew point \(Units.temperature(celsius: $0))" } ?? ""
+            )
+        }
+    }
+
+    private func aviationDetails(_ report: METARReport) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let raw = report.rawText {
+                Text(raw)
+                    .font(.system(.footnote, design: .monospaced))
+                    .foregroundStyle(AppTheme.primaryText)
+                    .textSelection(.enabled)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+
+            infoRow("Wind", windValue(report))
+            infoRow("Visibility", report.visibility.map { "\($0) SM" } ?? "—")
+            infoRow("Ceiling", report.ceilingFeet.map { "\($0.formatted()) ft" } ?? "None")
+            infoRow("Clouds", cloudsText(report))
+            infoRow("Temp / Dew", tempDewText(report))
+            infoRow("Altimeter", altimeterText(report))
+        }
+    }
+
+    private func footer(_ report: METARReport) -> some View {
+        // Re-render every 30 s so "x min ago" stays right without a refetch.
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            HStack(spacing: 6) {
+                Image(systemName: "dot.radiowaves.up.forward")
+                if let observed = report.observedAt {
+                    Text("Observed \(observed.relativeAgeText(now: context.date))")
+                }
+                if let fetched = service.lastFetched {
+                    Text("· Checked \(fetched.relativeAgeText(now: context.date))")
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(AppTheme.tertiaryText)
+        }
+    }
+
+    // MARK: - Text helpers
+
+    private func windValue(_ report: METARReport) -> String {
+        if report.isCalm { return "Calm" }
+        // Aviation view always uses knots, like the METAR itself.
+        func format(_ knots: Int) -> String {
+            useAviationWeather ? "\(knots) kt" : Units.speed(knots: Double(knots))
+        }
+        let speed = report.windSpeedKnots.map(format) ?? "—"
+        let direction: String
+        if report.windIsVariable {
+            direction = "Variable"
+        } else if let degrees = report.windDirection {
+            direction = useAviationWeather ? String(format: "%03d°", degrees) : compassPoint(degrees)
         } else {
-            noDataView
+            direction = ""
+        }
+        var text = direction.isEmpty ? speed : "\(direction) \(speed)"
+        if let gust = report.windGustKnots {
+            text += useAviationWeather ? ", gusts \(gust)" : ", gusts \(format(gust))"
+        }
+        return text
+    }
+
+    private func windNote(_ report: METARReport) -> String {
+        let speed = max(report.windSpeedKnots ?? 0, report.windGustKnots ?? 0)
+        switch speed {
+        case 0: return "Still air."
+        case 1..<8: return "Light breeze."
+        case 8..<16: return "Breezy."
+        case 16..<25: return "Windy."
+        default: return "Strong winds."
         }
     }
 
-
-    // MARK: - Helpers (user-friendly text)
-
-    private var readableSummary: String {
-        "\(readableSky)"
+    private func feelsLikeNote(_ report: METARReport) -> String {
+        guard let actual = report.temperatureF, let feels = report.feelsLikeF else { return "" }
+        let diff = Int((feels - actual).rounded())
+        if diff <= -3 { return "Wind makes it feel colder." }
+        if diff >= 3 { return "Humidity makes it feel warmer." }
+        return "Similar to the actual temperature."
     }
 
-    private var readableSky: String {
-        let cond = skyCondition?.lowercased() ?? ""
-
-        if cond.contains("ovc") || cond.contains("overcast") { return "Overcast" }
-        if cond.contains("few") { return "Mostly clear" }
-        if cond.contains("bkn") || cond.contains("scattered") { return "Partly cloudy" }
-        if cond.contains("rain") { return "Rain" }
-        if cond.contains("snow") { return "Snow" }
-
-        return skyCondition ?? "—"
-    }
-
-    private var readableWind: String {
-        wind?.replacingOccurrences(of: "kt", with: "knots") ?? "Calm"
-    }
-
-    private var readableVisibility: String {
-        visibility ?? "Good"
-    }
-
-    private var readablePressure: String {
-        pressure?.replacingOccurrences(of: "hPa", with: "mb") ?? "—"
-    }
-
-    // MARK: - Shared components
-
-    private var loadingView: some View {
-        HStack(spacing: 10) {
-            ProgressView()
-                .progressViewStyle(CircularProgressViewStyle(tint: .white))
-            Text("Fetching latest conditions…")
-                .foregroundColor(.white.opacity(0.85))
+    private func visibilityNote(_ report: METARReport) -> String {
+        let miles = Double(report.visibility?.trimmingCharacters(in: CharacterSet(charactersIn: "+ ")) ?? "") ?? 10
+        switch miles {
+        case ..<1: return "Very poor visibility."
+        case ..<3: return "Reduced visibility."
+        case ..<6: return "Somewhat hazy."
+        default: return "Clear view."
         }
     }
 
-    private var noDataView: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundColor(.yellow)
-            Text("No weather data available.")
-                .foregroundColor(.white.opacity(0.8))
-                .font(.callout)
-        }
-    }
-    
-    
-    
-    private var computedFeelsLike: String? {
-
-        let numericTemp = temperature?
-            .components(separatedBy: CharacterSet(charactersIn: "-0123456789.").inverted)
-            .joined()
-
-        guard
-            let tempF = Double(numericTemp ?? ""),
-            let windStr = wind
-        else {
-            return nil
-        }
-
-        // Extract ONLY the wind speed
-        let windValue: Double = {
-            let numbers = windStr
-                .components(separatedBy: CharacterSet.decimalDigits.inverted)
-                .compactMap { Double($0) }
-
-            return numbers.last ?? 0
-        }()
-
-        // Apply wind-chill formula only when valid
-        if tempF <= 50 && windValue >= 3 {
-            let feels =
-                35.74
-                + (0.6215 * tempF)
-                - 35.75 * pow(windValue, 0.16)
-                + 0.4275 * tempF * pow(windValue, 0.16)
-
-            return String(format: "%.0f°", feels)
-        }
-
-        return nil
+    private func cloudsText(_ report: METARReport) -> String {
+        guard !report.clouds.isEmpty else { return "Clear" }
+        return report.clouds
+            .map { layer in
+                layer.baseFeet.map { "\(layer.cover) \($0.formatted())" } ?? layer.cover
+            }
+            .joined(separator: ", ")
     }
 
+    private func tempDewText(_ report: METARReport) -> String {
+        let t = report.temperatureC.map { String(format: "%.0f°C", $0) } ?? "—"
+        let d = report.dewpointC.map { String(format: "%.0f°C", $0) } ?? "—"
+        return "\(t) / \(d)"
+    }
 
+    private func altimeterText(_ report: METARReport) -> String {
+        guard let inHg = report.altimeterInHg, let hPa = report.altimeterHPa else { return "—" }
+        return String(format: "%.2f inHg (%.0f hPa)", inHg, hPa)
+    }
 
-    
-    
-    
-    
+    private func compassPoint(_ degrees: Int) -> String {
+        let points = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        let index = Int((Double(degrees % 360) / 45).rounded()) % points.count
+        return "From \(points[index])"
+    }
 
-    func symbol(for condition: String?) -> String {
-        guard let cond = condition?.lowercased() else { return "cloud" }
-
-        switch cond {
-        case "clear", "clear sky":
-            return "sun.max.fill"
-        case "few clouds":
-            return "cloud.sun.fill"
-        case "scattered clouds":
-            return "cloud.sun"
-        case "broken clouds", "overcast":
-            return "cloud.fill"
-        case _ where cond.contains("rain"):
-            return "cloud.rain.fill"
-        case _ where cond.contains("snow"):
-            return "cloud.snow.fill"
-        default:
-            return "cloud"
+    private func color(forCategory category: String) -> Color {
+        switch category {
+        case "VFR": return AppTheme.positive
+        case "MVFR": return AppTheme.accent
+        case "IFR": return AppTheme.danger
+        case "LIFR": return Color(red: 0.85, green: 0.45, blue: 1.0)
+        default: return AppTheme.secondaryText
         }
     }
 
-    @ViewBuilder
-    func infoRow(label: String, value: String) -> some View {
-        HStack {
-            Text(label + ":")
-                .foregroundColor(.white.opacity(0.8))
+    private func infoRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(localizing: label)
+                .foregroundStyle(AppTheme.secondaryText)
+            Spacer()
             Text(value)
-                .foregroundColor(.white)
+                .foregroundStyle(AppTheme.primaryText)
+                .multilineTextAlignment(.trailing)
         }
         .font(.callout)
     }
 }
+
 struct WeatherCard: View {
     let title: String
     let value: String
@@ -302,21 +282,25 @@ struct WeatherCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased())
-                .font(.caption)
-                .foregroundColor(.white.opacity(0.7))
+            Text(localizing: title)
+                .textCase(.uppercase)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(AppTheme.tertiaryText)
 
             Text(value)
-                .font(.title3.bold())
-                .foregroundColor(.white)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(AppTheme.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
 
-            Text(subtitle)
+            Text(localizing: subtitle)
                 .font(.caption)
-                .foregroundColor(.white.opacity(0.9))
+                .foregroundStyle(AppTheme.secondaryText)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.12))
-        .cornerRadius(14)
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

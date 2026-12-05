@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// Firestore security rules for Airwaytracker.
+// Deploy from the Firebase console (Firestore > Rules) or `firebase deploy --only firestore:rules`.
+// If you already have rules, merge these in rather than replacing other collections.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // True when the caller followed this user with their share code.
+    function isFollowerOf(uid) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(uid)/followers/$(request.auth.uid));
+    }
+
+    match /users/{uid} {
+      // Profile doc (holds shareCode). Only the owner.
+      allow read, write: if isUser(uid);
+
+      // Existing flashcards.
+      match /flashcards/{cardId} {
+        allow read, write: if isUser(uid);
+      }
+
+      // Starred flights. Only the owner.
+      match /favorites/{favoriteId} {
+        allow read, write: if isUser(uid);
+      }
+
+      // Personal logbook. Only the owner.
+      match /logbook/{entryId} {
+        allow read, write: if isUser(uid);
+      }
+
+      // Tracked flights: owner reads/writes, followers can only read.
+      match /trackedFlights/{flightId} {
+        allow read: if isUser(uid) || isFollowerOf(uid);
+        allow write: if isUser(uid);
+      }
+
+      // Who this user follows. Only the owner.
+      match /following/{ownerUid} {
+        allow read, write: if isUser(uid);
+      }
+
+      // Who follows this user.
+      match /followers/{followerUid} {
+        allow read: if isUser(uid) || isUser(followerUid);
+        // A follower can add themselves only with this user's current share code.
+        allow create: if isUser(followerUid)
+          && request.resource.data.code is string
+          && get(/databases/$(database)/documents/shareCodes/$(request.resource.data.code)).data.uid == uid;
+        // Owner can remove a follower; a follower can remove themselves.
+        allow delete: if isUser(uid) || isUser(followerUid);
+      }
+    }
+
+    // Share code -> owner uid. Looked up one at a time; can't be listed.
+    match /shareCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+  }
+}

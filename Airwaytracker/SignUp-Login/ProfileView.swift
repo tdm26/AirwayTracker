@@ -48,8 +48,25 @@ struct ProfileView: View {
                 ScrollView {
                     VStack(spacing: 0) {
 
-                        menuItem(icon: "rectangle.grid.2x2.fill", label: "Dashboard", isSelected: true)
+                        NavigationLink(
+                            destination: AppSettingsView()
+                                .onAppear { isNavigatingDeeper = true }
+                                .onDisappear { isNavigatingDeeper = false }
+                        ) {
+                            menuItem(icon: "gearshape.fill", label: "Settings")
+                        }
 
+                        NavigationLink(
+                            destination: PrivacyPolicyView()
+                                .onAppear { isNavigatingDeeper = true }
+                                .onDisappear { isNavigatingDeeper = false }
+                        ) {
+                            menuItem(icon: "hand.raised.fill", label: "Privacy Policy")
+                        }
+
+                        #if DEBUG
+                        // Placeholder screens. Hidden from App Store builds because
+                        // Apple rejects apps with unfinished "coming soon" pages.
                         NavigationLink(
                             destination: ActivitiesView()
                                 .onAppear { isNavigatingDeeper = true }
@@ -65,14 +82,7 @@ struct ProfileView: View {
                         ) {
                             menuItem(icon: "creditcard.fill", label: "Payments")
                         }
-
-                        NavigationLink(
-                            destination: ProfileSettingsView()
-                                .onAppear { isNavigatingDeeper = true }
-                                .onDisappear { isNavigatingDeeper = false }
-                        ) {
-                            menuItem(icon: "gearshape.fill", label: "Settings")
-                        }
+                        #endif
                     }
                     .padding(.horizontal)
                 }
@@ -107,7 +117,7 @@ struct ProfileView: View {
                 // Version
                 HStack {
                     Spacer()
-                    Text("version 1.3")
+                    Text("Version \(AppSettingsView.versionText)")
                         .font(.footnote)
                         .foregroundColor(.gray)
                         .padding(.bottom, 8)
@@ -136,7 +146,7 @@ struct ProfileView: View {
             Image(systemName: icon)
                 .foregroundColor(isSelected ? .blue : .primary)
 
-            Text(label)
+            Text(localizing: label)
                 .foregroundColor(isSelected ? .blue : .primary)
                 .fontWeight(isSelected ? .semibold : .regular)
 
@@ -150,10 +160,8 @@ struct ProfileView: View {
                     .background(Circle().fill(Color.red))
             }
 
-            if label != "Dashboard" {
-                Image(systemName: "chevron.right")
-                    .foregroundColor(.gray)
-            }
+            Image(systemName: "chevron.right")
+                .foregroundColor(.gray)
         }
         .padding()
         .background(isSelected ? Color.blue.opacity(0.1) : Color.clear)
@@ -195,157 +203,5 @@ struct PaymentsPlaceholderView: View {
         }
         .navigationTitle("Payments")
         .background(Color(.systemGroupedBackground))
-    }
-}
-import FirebaseAuth
-import SwiftUI
-
-struct ProfileSettingsView: View {
-
-    @AppStorage("darkMode") private var darkMode = false
-    @AppStorage("useAviationWeather") private var useAviationWeather = false
-
-    @State private var notificationsEnabled = true
-    @State private var selectedLanguage = "English"
-
-    @State private var showLogoutConfirmation = false
-    @State private var confirmDeletePrompt = false
-    @State private var showPasswordPrompt = false
-    @State private var password = ""
-    @State private var deletionStatus: String?
-
-    let languages = ["English", "Spanish", "French", "German"]
-
-    var body: some View {
-        Form {
-
-            Section(header: Text("Preferences")) {
-
-                Toggle("Dark Mode", isOn: $darkMode)
-
-                Toggle("Email Notifications", isOn: $notificationsEnabled)
-
-                Picker("Language", selection: $selectedLanguage) {
-                    ForEach(languages, id: \.self) { lang in
-                        Text(lang)
-                    }
-                }
-
-                Toggle("Show aviation-style weather (METAR)", isOn: $useAviationWeather)
-            }
-
-            Section(header: Text("Account")) {
-
-                Button("Reset Password") {
-                    if let email = Auth.auth().currentUser?.email {
-                        Auth.auth().sendPasswordReset(withEmail: email) { error in
-                            if let error = error {
-                                deletionStatus = "Error: \(error.localizedDescription)"
-                            } else {
-                                deletionStatus = "Password reset email sent to \(email)"
-                            }
-                        }
-                    }
-                }
-
-                Button("Delete Account", role: .destructive) {
-                    confirmDeletePrompt = true
-                }
-
-                if let status = deletionStatus {
-                    Text(status)
-                        .font(.footnote)
-                        .foregroundColor(.gray)
-                }
-            }
-            Section(header: Text("Developer")) {
-                  NavigationLink("Live Activity Debug") {
-                      LiveActivityDiagnosticsView()
-                  }
-              }
-            Section {
-                Button("Log Out", role: .destructive) {
-                    showLogoutConfirmation = true
-                }
-            }
-        }
-        .navigationTitle("Settings")
-
-        .confirmationDialog(
-            "Are you sure you want to log out?",
-            isPresented: $showLogoutConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Log Out", role: .destructive) {
-                try? Auth.auth().signOut()
-            }
-            Button("Cancel", role: .cancel) { }
-        }
-
-        .confirmationDialog(
-            "Are you sure you want to delete your account?",
-            isPresented: $confirmDeletePrompt,
-            titleVisibility: .visible
-        ) {
-            Button("Yes, Delete Account", role: .destructive) {
-                showPasswordPrompt = true
-            }
-            Button("Cancel", role: .cancel) { }
-        }
-
-        .sheet(isPresented: $showPasswordPrompt) {
-            VStack(spacing: 16) {
-                Text("Enter your password to delete account")
-                    .font(.headline)
-
-                SecureField("Password", text: $password)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-                    .padding(.horizontal)
-
-                HStack(spacing: 20) {
-                    Button("Cancel") {
-                        showPasswordPrompt = false
-                        password = ""
-                    }
-
-                    Button("Delete Account", role: .destructive) {
-                        tryDeleteAccount()
-                        showPasswordPrompt = false
-                    }
-                }
-
-                if let status = deletionStatus {
-                    Text(status)
-                        .font(.caption)
-                        .foregroundColor(.gray)
-                }
-            }
-            .padding()
-        }
-    }
-
-    private func tryDeleteAccount() {
-        guard let user = Auth.auth().currentUser,
-              let credentialEmail = user.email else { return }
-
-        let credential = EmailAuthProvider.credential(
-            withEmail: credentialEmail,
-            password: password
-        )
-
-        user.reauthenticate(with: credential) { _, error in
-            if let error = error {
-                deletionStatus = "Error: \(error.localizedDescription)"
-                return
-            }
-
-            user.delete { error in
-                if let error = error {
-                    deletionStatus = "Error: \(error.localizedDescription)"
-                } else {
-                    deletionStatus = "Account deleted"
-                }
-            }
-        }
     }
 }

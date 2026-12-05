@@ -211,15 +211,19 @@ struct BagTagView: View {
             .frame(maxWidth: .infinity)
         }
         .coordinateSpace(name: "BagTagSpace")
+        // The bag tag is drawn like a printed paper tag (black ink on white), so this
+        // screen always uses light colors. In Dark Mode the black labels were on black.
+        .background(Color(white: 0.97).ignoresSafeArea())
+        .environment(\.colorScheme, .light)
         
         if let field = showDescriptionFor {
             VStack(spacing: 12) {
-                Text(title(for: field))
+                Text(localizing: title(for: field))
                     .font(.headline)
                     .foregroundColor(.blue)
                     .frame(width: 340, alignment: .leading)
                 
-                Text(message(for: field))
+                Text(localizing: message(for: field))
                     .font(.body)
                     .frame(width: 340, alignment: .leading)
                 
@@ -236,6 +240,7 @@ struct BagTagView: View {
                     .stroke(Color.gray.opacity(0.5), lineWidth: 2)
             )
             .shadow(color: Color.black.opacity(0.2), radius: 4, x: 0, y: 2)  // subtle drop-shadow
+            .environment(\.colorScheme, .light)                 // white card: keep text dark
             .transition(.scale.combined(with: .opacity))
         }
     }
@@ -263,12 +268,14 @@ struct BagTagView: View {
             Text("PNR : \(pnrCode)")
                        .font(.subheadline)
                        .bold()
-                       .foregroundColor(.secondary)
+                       .foregroundColor(.gray)
                        .frame(maxWidth: .infinity, alignment: .leading)
 
+                   // The tag is always printed on white, so use fixed ink colours:
+                   // .primary turned the passenger name white-on-white in Dark Mode.
                    tappableText(passengerName, font: .subheadline, field: .passengerName, interactive: interactive)
                        .frame(maxWidth: .infinity, alignment: .leading)
-                       .foregroundColor(.primary)
+                       .foregroundColor(.black)
 
 
             Spacer().frame(height: 10)
@@ -370,11 +377,19 @@ struct BagTagView: View {
                     .monospacedDigit()
                     .foregroundColor(.black)
 
-                HStack(spacing: 1) {
-                    ForEach(0..<60, id: \.self) { i in
-                        Rectangle()
-                            .fill((useRealisticBarcode ? [true, false].randomElement()! : i % 2 == 0) ? .black : .clear)
-                            .frame(width: 2, height: 30)
+                // Bars used to be re-randomised on every redraw, so the barcode
+                // flickered while typing in the settings. A realistic barcode now
+                // encodes the actual barcode number (Code 128).
+                if useRealisticBarcode {
+                    BarcodeView(data: barcodeNumber)
+                        .frame(height: 30)
+                } else {
+                    HStack(spacing: 1) {
+                        ForEach(0..<60, id: \.self) { i in
+                            Rectangle()
+                                .fill(i % 2 == 0 ? Color.black : Color.clear)
+                                .frame(width: 2, height: 30)
+                        }
                     }
                 }
             }
@@ -388,9 +403,9 @@ struct BagTagView: View {
                     .foregroundColor(.black)
 
                 VStack(spacing: 1) {
-                    ForEach(0..<40, id: \.self) { _ in
+                    ForEach(0..<40, id: \.self) { i in
                         Rectangle()
-                            .fill(barcodeFill(for: nil, realistic: useRealisticBarcode))
+                            .fill(barcodeFill(for: i, seed: "7001855606", realistic: useRealisticBarcode))
                             .frame(height: 2)
                             .frame(maxWidth: 230)
                     }
@@ -419,27 +434,19 @@ struct BagTagView: View {
         )
     }
 
-    // Barcode helper functions for realistic/random pattern:
-    func barcodeFill(for index: Int?, realistic: Bool) -> Color {
-        if realistic {
-            if let i = index {
-                // mimic your existing pattern logic:
-                return i.isMultiple(of: 7) ? Color.white : Color.black
-            } else {
-                return Bool.random() ? Color.black : Color.white
-            }
-        } else {
-            // fully random for random pattern toggle:
-            return Bool.random() ? Color.black : Color.white
+    // Barcode helper for the decorative bar patterns. Bars are derived from a
+    // seed string so the pattern is stable between redraws (Bool.random() made
+    // the bars flicker on every state change).
+    func barcodeFill(for index: Int, seed: String, realistic: Bool) -> Color {
+        if !realistic {
+            return index.isMultiple(of: 2) ? Color.black : Color.white
         }
-    }
-
-    func barcodeWidth(for index: Int, realistic: Bool) -> CGFloat {
-        if realistic {
-            return Bool.random() ? 1 : 2
-        } else {
-            return Bool.random() ? 1 : 2
+        var hash: UInt64 = 1469598103934665603 // FNV-1a
+        for byte in "\(seed)#\(index)".utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 1099511628211
         }
+        return hash & 1 == 0 ? Color.black : Color.white
     }
 
     @ViewBuilder
@@ -461,9 +468,9 @@ struct BagTagView: View {
                 
                 // Barcode fills remaining space
                 HStack(spacing: 1) {
-                    ForEach(0..<40, id: \.self) { _ in
+                    ForEach(0..<40, id: \.self) { i in
                         Rectangle()
-                            .fill(barcodeFill(for: nil, realistic: useRealisticBarcode))
+                            .fill(barcodeFill(for: i, seed: baggageSerial, realistic: useRealisticBarcode))
                             .frame(width: 2, height: 36)
                     }
                 }

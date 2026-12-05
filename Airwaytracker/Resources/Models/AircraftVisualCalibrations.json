@@ -2,14 +2,35 @@
   "aircraftVisualCalibrations": [
     {
       "aircraftType": "DEFAULT",
-      "assetName": "default_aircraft_icon",
+      "assetName": "default_aircraft_icon_v2",
       "assetKind": "sfSymbol2D",
-      "noseDirectionAtZeroDegrees": 45,
+      "noseDirectionAtZeroDegrees": 90,
       "extraYawCorrectionDegrees": 0
     },
     {
       "aircraftType": "E175",
       "assetName": "american_e175",
+      "assetKind": "custom3D",
+      "noseDirectionAtZeroDegrees": 90,
+      "extraYawCorrectionDegrees": 0
+    },
+    {
+      "aircraftType": "E145",
+      "assetName": "american_e145",
+      "assetKind": "custom3D",
+      "noseDirectionAtZeroDegrees": 90,
+      "extraYawCorrectionDegrees": 0
+    },
+    {
+      "aircraftType": "CRJ700",
+      "assetName": "american_crj700",
+      "assetKind": "custom3D",
+      "noseDirectionAtZeroDegrees": 90,
+      "extraYawCorrectionDegrees": 0
+    },
+    {
+      "aircraftType": "CRJ900",
+      "assetName": "american_crj900",
       "assetKind": "custom3D",
       "noseDirectionAtZeroDegrees": 90,
       "extraYawCorrectionDegrees": 0
