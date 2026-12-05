@@ -162,6 +162,8 @@
 		A7B5E0D1C2F300000000A00C /* TurnaroundStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A00B /* TurnaroundStore.swift */; };
 		A7B5E0D1C2F300000000A00E /* TurnaroundView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A00D /* TurnaroundView.swift */; };
 		A7B5E0D1C2F300000000A010 /* MyShiftView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A00F /* MyShiftView.swift */; };
+		B1A7E5C0000000000000A002 /* RampArrivalAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A7E5C0000000000000A001 /* RampArrivalAlerts.swift */; };
+		B1A7E5C0000000000000A004 /* ShiftSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A7E5C0000000000000A003 /* ShiftSummary.swift */; };
 		A7B5E0D1C2F300000000A012 /* RampIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A011 /* RampIntents.swift */; };
 		FDB001CB7F9EE9BFA2B27BBB /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C4BFEBD7D38B1D179486F88E /* Localizable.xcstrings */; };
 		8F9F35DE979362A4C05F7EE2 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4F6AE68BAF8B31A28D0BDA0E /* InfoPlist.xcstrings */; };
@@ -347,6 +349,8 @@
 		A7B5E0D1C2F300000000A00B /* TurnaroundStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnaroundStore.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A00D /* TurnaroundView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnaroundView.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A00F /* MyShiftView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyShiftView.swift; sourceTree = "<group>"; };
+		B1A7E5C0000000000000A001 /* RampArrivalAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampArrivalAlerts.swift; sourceTree = "<group>"; };
+		B1A7E5C0000000000000A003 /* ShiftSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShiftSummary.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A011 /* RampIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampIntents.swift; sourceTree = "<group>"; };
 		C4BFEBD7D38B1D179486F88E /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		4F6AE68BAF8B31A28D0BDA0E /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
@@ -839,6 +843,8 @@
 				A7B5E0D1C2F300000000A00B /* TurnaroundStore.swift */,
 				A7B5E0D1C2F300000000A00D /* TurnaroundView.swift */,
 				A7B5E0D1C2F300000000A00F /* MyShiftView.swift */,
+				B1A7E5C0000000000000A001 /* RampArrivalAlerts.swift */,
+				B1A7E5C0000000000000A003 /* ShiftSummary.swift */,
 				A7B5E0D1C2F300000000A011 /* RampIntents.swift */,
 			);
 			path = RampTools;
@@ -1022,6 +1028,8 @@
 				A7B5E0D1C2F300000000A00C /* TurnaroundStore.swift in Sources */,
 				A7B5E0D1C2F300000000A00E /* TurnaroundView.swift in Sources */,
 				A7B5E0D1C2F300000000A010 /* MyShiftView.swift in Sources */,
+				B1A7E5C0000000000000A002 /* RampArrivalAlerts.swift in Sources */,
+				B1A7E5C0000000000000A004 /* ShiftSummary.swift in Sources */,
 				A7B5E0D1C2F300000000A012 /* RampIntents.swift in Sources */,
 				863581C3E646D01729EC9BED /* AppSettings.swift in Sources */,
 				36682795B01D3F6AD10327E3 /* AccountDeletion.swift in Sources */,
