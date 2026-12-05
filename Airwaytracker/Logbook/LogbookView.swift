@@ -40,7 +40,6 @@ struct LogbookView: View {
         }
         .navigationTitle("Logbook")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
             ToolbarItemGroup(placement: .navigationBarTrailing) {
                 if !store.entries.isEmpty {
@@ -145,7 +144,7 @@ struct LogbookView: View {
             }
             .chartYAxis {
                 AxisMarks(position: .leading) { _ in
-                    AxisGridLine().foregroundStyle(Color.white.opacity(0.08))
+                    AxisGridLine().foregroundStyle(AppTheme.divider)
                     AxisValueLabel().foregroundStyle(AppTheme.secondaryText)
                 }
             }

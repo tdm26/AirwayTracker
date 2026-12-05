@@ -21,17 +21,23 @@ struct FlightProgressBar: View {
 
                     // Track
                     Capsule()
-                        .fill(Color.blue.opacity(0.15))
+                        .fill(AppTheme.accent.opacity(0.15))
 
-                    // Filled trail
+                    // Filled trail, brighter toward the plane.
                     Capsule()
-                        .fill(Color.blue.opacity(0.40))
+                        .fill(
+                            LinearGradient(
+                                colors: [AppTheme.accent.opacity(0.25), AppTheme.accent.opacity(0.75)],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
                         .frame(width: planeX)
 
                     // Plane icon moving right
                     Image(systemName: "airplane")
-                        .font(.caption2)
-                        .foregroundColor(.blue)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(AppTheme.accent)
                         .offset(
                             x: min(max(planeX - 6, 0), width - 12),
                             y: -2
@@ -59,9 +65,9 @@ struct FlightProgressBar: View {
 
     private func labelColor(for label: String) -> Color {
         switch label {
-        case "LANDED": return .green
-        case "CANCELLED": return .red
-        default: return .blue.opacity(0.8)
+        case "LANDED": return AppTheme.positive
+        case "CANCELLED": return AppTheme.danger
+        default: return AppTheme.accent
         }
     }
 }

@@ -113,6 +113,8 @@
 		6BED34EFCD47B9776386A9B4 /* TrackedFlightsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1137D0E0499671EED19A4F /* TrackedFlightsStore.swift */; };
 		470350706E7878B04CDF9871 /* SharedFlightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6DBE10911BA4F1CC827BB9 /* SharedFlightsView.swift */; };
 		2981EB830BB0FD5D5FD31280 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F878C369E62AC4EDBBDC435 /* AppTheme.swift */; };
+		4B201B6FEFD1943BE56E50FF /* AirlineBranding.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEDBED87F6156FD5184DFD8D /* AirlineBranding.swift */; };
+		1BD696C36BC1C94A3C742282 /* DesignComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05B9D0BE66B95C5AC07279FC /* DesignComponents.swift */; };
 		B94175A34914A9F9297F0932 /* WeatherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 533D5D9FF1D1CAC6218C217C /* WeatherService.swift */; };
 		863581C3E646D01729EC9BED /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A305F52B1F9BC9F2E3624409 /* AppSettings.swift */; };
 		36682795B01D3F6AD10327E3 /* AccountDeletion.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8BA9B03678D80B565E1830 /* AccountDeletion.swift */; };
@@ -299,6 +301,8 @@
 		8A1137D0E0499671EED19A4F /* TrackedFlightsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackedFlightsStore.swift; sourceTree = "<group>"; };
 		AA6DBE10911BA4F1CC827BB9 /* SharedFlightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedFlightsView.swift; sourceTree = "<group>"; };
 		2F878C369E62AC4EDBBDC435 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
+		CEDBED87F6156FD5184DFD8D /* AirlineBranding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirlineBranding.swift; sourceTree = "<group>"; };
+		05B9D0BE66B95C5AC07279FC /* DesignComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignComponents.swift; sourceTree = "<group>"; };
 		533D5D9FF1D1CAC6218C217C /* WeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherService.swift; sourceTree = "<group>"; };
 		A305F52B1F9BC9F2E3624409 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		DF8BA9B03678D80B565E1830 /* AccountDeletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletion.swift; sourceTree = "<group>"; };
@@ -707,6 +711,8 @@
 			isa = PBXGroup;
 			children = (
 				2F878C369E62AC4EDBBDC435 /* AppTheme.swift */,
+				CEDBED87F6156FD5184DFD8D /* AirlineBranding.swift */,
+				05B9D0BE66B95C5AC07279FC /* DesignComponents.swift */,
 			);
 			path = Theme;
 			sourceTree = "<group>";
@@ -1047,6 +1053,8 @@
 				6BED34EFCD47B9776386A9B4 /* TrackedFlightsStore.swift in Sources */,
 				470350706E7878B04CDF9871 /* SharedFlightsView.swift in Sources */,
 				2981EB830BB0FD5D5FD31280 /* AppTheme.swift in Sources */,
+				4B201B6FEFD1943BE56E50FF /* AirlineBranding.swift in Sources */,
+				1BD696C36BC1C94A3C742282 /* DesignComponents.swift in Sources */,
 				B94175A34914A9F9297F0932 /* WeatherService.swift in Sources */,
 				A3157130710047058C0A5BBE /* AircraftRenderAsset.swift in Sources */,
 				3D5A1B0C2F4E4A1B9C0D0001 /* AircraftSpriteRenderer.swift in Sources */,

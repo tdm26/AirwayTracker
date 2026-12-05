@@ -71,7 +71,7 @@ struct FlightSearchView: View {
 
                     if isSearching {
                         HStack(spacing: 10) {
-                            ProgressView().tint(.white)
+                            ProgressView().tint(AppTheme.accent)
                             Text("Searching…")
                                 .foregroundStyle(AppTheme.secondaryText)
                         }
@@ -94,7 +94,6 @@ struct FlightSearchView: View {
         }
         .navigationTitle("Find a Flight")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
     }
 
     // MARK: Search card
@@ -108,9 +107,6 @@ struct FlightSearchView: View {
                 ForEach(FlightSearchKind.allCases) { Text(localizing: $0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
-            // This card is always on the dark night-sky background. In Light Mode the
-            // segmented control turned white and looked out of place, so keep it dark.
-            .environment(\.colorScheme, .dark)
 
             switch kind {
             case .flightNumber:
@@ -144,7 +140,6 @@ struct FlightSearchView: View {
                     ForEach(FlightSearchDay.allCases) { Text(localizing: $0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .environment(\.colorScheme, .dark)
             }
 
             Button {
@@ -170,7 +165,7 @@ struct FlightSearchView: View {
             .onSubmit { Task { await search() } }
             .padding(12)
             .foregroundStyle(AppTheme.primaryText)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(AppTheme.subtleFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private var canSearch: Bool {

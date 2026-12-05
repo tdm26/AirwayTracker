@@ -44,85 +44,55 @@ struct FlightListView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color.blue.opacity(0.10), Color(.systemBackground)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            AppBackground()
 
-            VStack(spacing: 8) {
-                Text("Bangor Int’l Airport • BGR")
-                    .font(.headline)
-                    .padding(.top)
+            let sections = currentFlightSections
 
-                if let updated = fetcher.lastUpdated {
-                    Text("Last updated: \(updated.formatted(date: .omitted, time: .shortened))")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                }
+            VStack(spacing: AppTheme.Spacing.s) {
+                boardHeader
+                    .padding(.horizontal, AppTheme.screenPadding)
+                    .padding(.top, AppTheme.Spacing.s)
 
                 OfflineBanner(message: "You're offline. Showing the last saved flight board.")
 
-                if let lastFetchError = fetcher.lastFetchError {
-                    Text(lastFetchError)
-                        .font(.caption2)
-                        .foregroundColor(.orange)
-                        .padding(.horizontal)
+                if let lastFetchError = fetcher.lastFetchError, hasVisibleRows(in: sections) {
+                    // Old flights are still on screen, so a small note is enough.
+                    InlineNotice(text: lastFetchError)
+                        .padding(.horizontal, AppTheme.screenPadding)
                 }
-
-                Picker("", selection: selectedModeBinding) {
-                    Text("Arrivals").tag(FlightListMode.arrivals)
-                    Text("Departures").tag(FlightListMode.departures)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-
-                Picker("", selection: selectedFilterBinding) {
-                    ForEach(FlightListFilter.allCases) { filter in
-                        Text(filter.label).tag(filter)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-
-                let sections = currentFlightSections
 
                 if selectedFilter == .tomorrow {
                     tomorrowList
                 } else if sections.isEmpty && isInitialLoad {
-                    VStack(spacing: 10) {
-                        ProgressView()
-                        Text("Loading American flights…")
-                            .foregroundColor(.secondary)
-                            .font(.caption)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    LoadingStateView(message: "Loading American flights…")
                 } else if !hasVisibleRows(in: sections) {
                     // Previously an empty board (or a failed first fetch) showed the
                     // loading spinner forever. Show a real empty state with a retry.
-                    VStack(spacing: 12) {
-                        Image(systemName: fetcher.lastFetchError == nil ? "airplane" : "wifi.exclamationmark")
-                            .font(.title2)
-                            .foregroundColor(.secondary)
-                        Text(fetcher.lastFetchError == nil ? emptyStateText : "Couldn't load the BGR flight board.")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                        Button("Try Again") {
-                            fetcher.fetchBGR()
-                        }
-                        .buttonStyle(.bordered)
+                    if fetcher.lastFetchError != nil {
+                        ErrorStateView(
+                            title: "Couldn't load the flight board",
+                            message: "The BGR board didn't answer. Pull down or try again in a moment.",
+                            isOffline: !NetworkMonitor.shared.isOnline,
+                            retry: { fetcher.fetchBGR() }
+                        )
+                    } else {
+                        EmptyStateView(
+                            systemImage: selectedMode == .arrivals ? "airplane.arrival" : "airplane.departure",
+                            title: emptyStateText,
+                            message: emptyStateHelp,
+                            actionTitle: "Refresh",
+                            action: { fetcher.fetchBGR() }
+                        )
                     }
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List {
                         visibleFlightSections(sections)
                     }
                     .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
                     .refreshable {
                         fetcher.fetchBGR()
+                        Haptics.success()
                     }
                 }
             }
@@ -173,6 +143,62 @@ struct FlightListView: View {
         }
     }
 
+    // MARK: - Header
+
+    /// Airport name, when the board was refreshed, and the two pickers, in one card.
+    private var boardHeader: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.m) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("BGR")
+                        .font(AppTheme.Typography.title)
+                        .foregroundStyle(AppTheme.primaryText)
+                    Text("Bangor International Airport")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.secondaryText)
+                }
+                Spacer()
+                if let updated = fetcher.lastUpdated {
+                    HStack(spacing: 6) {
+                        LiveDot(color: fetcher.lastFetchError == nil ? AppTheme.positive : AppTheme.warning)
+                        Text("Updated \(updated.formatted(date: .omitted, time: .shortened))")
+                            .font(.caption2.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(AppTheme.secondaryText)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+
+            Picker("Arrivals or departures", selection: selectedModeBinding) {
+                Text("Arrivals").tag(FlightListMode.arrivals)
+                Text("Departures").tag(FlightListMode.departures)
+            }
+            .pickerStyle(.segmented)
+
+            Picker("Show", selection: selectedFilterBinding) {
+                ForEach(FlightListFilter.allCases) { filter in
+                    Text(filter.label).tag(filter)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+        .glassCard(padding: 14)
+        .sensoryFeedback(.selection, trigger: selectedListModeRaw)
+        .sensoryFeedback(.selection, trigger: selectedFlightListFilterRaw)
+    }
+
+    private var emptyStateHelp: String {
+        switch selectedFilter {
+        case .upcoming:
+            return "Nothing else is due today. Check Full Day or Tomorrow to see more."
+        case .fullDay, .earlierToday:
+            return "The airport hasn't listed any American flights for today."
+        case .tomorrow:
+            return "Tomorrow's schedule usually shows up in the evening."
+        }
+    }
+
     // MARK: - Tomorrow
 
     private var tomorrowFlights: [Flight] {
@@ -182,42 +208,33 @@ struct FlightListView: View {
     @ViewBuilder
     private var tomorrowList: some View {
         if tomorrowFlights.isEmpty {
-            VStack(spacing: 12) {
-                if fetcher.isLoadingTomorrow {
-                    ProgressView()
-                    Text("Loading tomorrow's schedule…")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                } else {
-                    Image(systemName: "calendar")
-                        .font(.title2)
-                        .foregroundColor(.secondary)
-                    Text(selectedMode == .arrivals ? "No American arrivals found for tomorrow yet." : "No American departures found for tomorrow yet.")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                    Button("Try Again") { fetcher.fetchTomorrow(force: true) }
-                        .buttonStyle(.bordered)
-                }
+            if fetcher.isLoadingTomorrow {
+                LoadingStateView(message: "Loading tomorrow's schedule…")
+            } else {
+                EmptyStateView(
+                    systemImage: "calendar.badge.clock",
+                    title: selectedMode == .arrivals ? "No arrivals listed for tomorrow yet" : "No departures listed for tomorrow yet",
+                    message: emptyStateHelp,
+                    actionTitle: "Try Again",
+                    action: { fetcher.fetchTomorrow(force: true) }
+                )
             }
-            .padding()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List {
                 Section(
-                    header: Text(tomorrowHeader)
-                        .font(.headline)
-                        .foregroundColor(.primary)
+                    header: ListSectionHeader(title: tomorrowHeader, systemImage: "calendar", count: tomorrowFlights.count)
                 ) {
                     ForEach(tomorrowFlights) { flight in
                         TomorrowFlightRow(flight: flight)
                             .contentShape(Rectangle())
                             .onTapGesture { inboundLookup = InboundLookup(flight: flight) }
                             .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
                     }
                 }
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .refreshable { fetcher.fetchTomorrow(force: true) }
         }
     }
@@ -361,9 +378,7 @@ struct FlightListView: View {
     @ViewBuilder
     private func flightSection(_ title: String, models: [FlightDisplayModel]) -> some View {
         Section(
-            header: Text(localizing: title)
-                .font(.headline)
-                .foregroundColor(.primary)
+            header: ListSectionHeader(title: title, systemImage: sectionIcon(for: title), count: models.count)
         ) {
             ForEach(models) { model in
                 flightRow(model)
@@ -374,14 +389,18 @@ struct FlightListView: View {
     @ViewBuilder
     private func visibleEarlierTodaySection(models: [FlightDisplayModel]) -> some View {
         Section(
-            header: Text("Earlier Today")
-                .font(.headline)
-                .foregroundColor(.primary)
+            header: ListSectionHeader(title: "Earlier Today", systemImage: "clock.arrow.circlepath", count: models.count)
         ) {
             ForEach(models) { model in
                 flightRow(model)
             }
         }
+    }
+
+    private func sectionIcon(for title: String) -> String {
+        if title == activeTitle { return "dot.radiowaves.left.and.right" }
+        if title == nextTitle { return "clock" }
+        return selectedMode == .arrivals ? "airplane.arrival" : "airplane.departure"
     }
 
     private func flightRow(_ model: FlightDisplayModel) -> some View {
@@ -404,7 +423,7 @@ struct FlightListView: View {
             } label: {
                 Label("Where's my plane?", systemImage: "airplane.arrival")
             }
-            .tint(.blue)
+            .tint(AppTheme.accent)
         }
         .contextMenu {
             Button {
@@ -731,29 +750,32 @@ private struct TomorrowFlightRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(flight.time)
-                .font(.headline.monospacedDigit())
+                .font(AppTheme.Typography.time)
+                .foregroundStyle(AppTheme.primaryText)
                 // minWidth (not a fixed width) so larger text sizes don't cut the time off.
                 .frame(minWidth: 64, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("AA \(flight.flightNumber)")
-                    .font(.subheadline.weight(.semibold))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    AirlineBadge(flight.airline)
+                    Text(flight.flightNumber)
+                        .font(AppTheme.Typography.flightNumber)
+                        .foregroundStyle(AppTheme.primaryText)
+                }
                 Text(flight.isArrival ? "From \(flight.city)" : "To \(flight.city)")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(AppTheme.secondaryText)
                     .lineLimit(1)
             }
             Spacer()
             if !flight.bagOrGate.trimmingCharacters(in: .whitespaces).isEmpty {
-                Text(flight.isArrival ? "Bag \(flight.bagOrGate)" : "Gate \(flight.bagOrGate)")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                InfoChip(text: flight.isArrival ? "Bag \(flight.bagOrGate)" : "Gate \(flight.bagOrGate)")
             }
             Image(systemName: "chevron.right")
-                .font(.caption)
-                .foregroundColor(.secondary)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(AppTheme.tertiaryText)
                 .accessibilityHidden(true)
         }
-        .padding(.vertical, 6)
+        .glassCard(padding: 12)
         // VoiceOver reads the row as one line: "10:42, AA 4420, From Philadelphia, Gate 3".
         .accessibilityElement(children: .combine)
     }

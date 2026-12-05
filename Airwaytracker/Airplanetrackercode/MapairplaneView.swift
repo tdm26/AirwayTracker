@@ -938,7 +938,8 @@ struct MapairplaneView: View {
                             PlaceholderAircraftMarkerView(
                                 headingDegrees: aircraft.displayHeading ?? 0,
                                 mapHeadingDegrees: 0,
-                                isSelected: false
+                                isSelected: false,
+                                airline: aircraft.callsign
                             )
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased())

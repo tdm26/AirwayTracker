@@ -25,7 +25,7 @@ struct AirportStatusCard: View {
                     if let bangor = service.bangor {
                         StatusPill(text: bangor.headline.uppercased(), color: color(for: bangor))
                     } else if service.isLoading {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(AppTheme.accent)
                     }
                     Image(systemName: "chevron.right")
                         .font(.caption)
@@ -90,7 +90,7 @@ struct AirportStatusView: View {
 
                     if service.statuses.isEmpty && service.isLoading {
                         ProgressView("Loading airport status…")
-                            .tint(.white)
+                            .tint(AppTheme.accent)
                             .foregroundStyle(AppTheme.secondaryText)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 40)
@@ -119,7 +119,6 @@ struct AirportStatusView: View {
         }
         .navigationTitle("Airport Status")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .task { await service.refresh() }
     }
 }

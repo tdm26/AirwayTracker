@@ -13,62 +13,89 @@ struct FlashcardReviewSummaryView: View {
     @Binding var currentCardIndex: Int  // Keep this binding
 
     var body: some View {
-        VStack(spacing: 20) {
-            Text("Review Summary")
-                .font(.largeTitle)
-                .padding(.top)
+        VStack(spacing: AppTheme.Spacing.l) {
+            // Score at a glance.
+            HStack(spacing: AppTheme.Spacing.m) {
+                scoreTile(count: reviewedFlashcards.count, label: "All Set", systemImage: "checkmark.circle.fill", color: AppTheme.positive)
+                scoreTile(count: needsReviewFlashcards.count, label: "Needs Review", systemImage: "arrow.counterclockwise.circle.fill", color: AppTheme.warning)
+            }
+            .padding(.horizontal, AppTheme.screenPadding)
+            .padding(.top, AppTheme.Spacing.s)
 
-            List {
-                if !reviewedFlashcards.isEmpty {
-                    Section(header: Text("All Set")) {
-                        ForEach(reviewedFlashcards) { card in
-                            VStack(alignment: .leading) {
-                                Text(card.question)
-                                    .font(.headline)
-                                Text(card.answer)
-                                    .font(.subheadline)
-                                    .foregroundColor(.gray)
+            if reviewedFlashcards.isEmpty && needsReviewFlashcards.isEmpty {
+                EmptyStateView(
+                    systemImage: "rectangle.on.rectangle.angled",
+                    title: "Nothing reviewed yet",
+                    message: "Swipe through some cards and your results will show up here."
+                )
+            } else {
+                List {
+                    if !reviewedFlashcards.isEmpty {
+                        Section(header: ListSectionHeader(title: "All Set", systemImage: "checkmark.circle.fill", count: reviewedFlashcards.count)) {
+                            ForEach(reviewedFlashcards) { card in
+                                cardRow(card)
                             }
-                            .padding(.vertical, 4)
+                        }
+                    }
+
+                    if !needsReviewFlashcards.isEmpty {
+                        Section(header: ListSectionHeader(title: "Needs Review", systemImage: "arrow.counterclockwise.circle.fill", count: needsReviewFlashcards.count)) {
+                            ForEach(needsReviewFlashcards) { card in
+                                cardRow(card)
+                            }
                         }
                     }
                 }
-
-                if !needsReviewFlashcards.isEmpty {
-                    Section(header: Text("Needs Review")) {
-                        ForEach(needsReviewFlashcards) { card in
-                            VStack(alignment: .leading) {
-                                Text(card.question)
-                                    .font(.headline)
-                                Text(card.answer)
-                                    .font(.subheadline)
-                                    .foregroundColor(.gray)
-                            }
-                            .padding(.vertical, 4)
-                        }
-                    }
-                }
+                .scrollContentBackground(.hidden)
             }
 
-            Button(action: {
+            Button(role: .destructive) {
                 // Reset the review summary only if desired by the user
+                Haptics.warning()
                 reviewedFlashcards.removeAll()
                 needsReviewFlashcards.removeAll()
                 // Don't reset currentCardIndex unless explicitly requested (optional)
-            }) {
-                Text("Reset Summary")
-                    .bold()
+            } label: {
+                Label("Reset Summary", systemImage: "arrow.counterclockwise")
                     .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(Color.red)
-                    .foregroundColor(.white)
-                    .cornerRadius(12)
-                    .padding(.horizontal)
             }
-
-            Spacer()
+            .buttonStyle(SecondaryButtonStyle(color: AppTheme.danger))
+            .padding(.horizontal, AppTheme.screenPadding)
+            .padding(.bottom, AppTheme.Spacing.l)
         }
-        .navigationTitle("Summary")
+        .background(AppBackground())
+        .navigationTitle("Review Summary")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func cardRow(_ card: FlashcardsView.Flashcard) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(card.question)
+                .font(.headline)
+                .foregroundStyle(AppTheme.primaryText)
+            Text(card.answer)
+                .font(.subheadline)
+                .foregroundStyle(AppTheme.secondaryText)
+        }
+        .padding(.vertical, 4)
+        .listRowBackground(AppTheme.cardFill)
+    }
+
+    private func scoreTile(count: Int, label: String, systemImage: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: systemImage)
+                .font(.title3)
+                .foregroundStyle(color)
+            Text("\(count)")
+                .font(AppTheme.Typography.display)
+                .foregroundStyle(AppTheme.primaryText)
+                .contentTransition(.numericText())
+            Text(localizing: label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(AppTheme.secondaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(padding: 14)
+        .accessibilityElement(children: .combine)
     }
 }

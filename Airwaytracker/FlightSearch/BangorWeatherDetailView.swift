@@ -47,7 +47,6 @@ struct BangorWeatherDetailView: View {
         }
         .navigationTitle("BGR Weather & ATC")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .task {
             await airports.refresh()
             await taf.refresh()
@@ -88,7 +87,7 @@ struct BangorWeatherDetailView: View {
                     }
                 } else if airports.isLoading {
                     ProgressView("Loading weather…")
-                        .tint(.white)
+                        .tint(AppTheme.accent)
                         .foregroundStyle(AppTheme.secondaryText)
                 } else {
                     InlineNotice(text: airports.errorText ?? "No current report for BGR. Pull down to try again.")
@@ -180,7 +179,7 @@ struct BangorWeatherDetailView: View {
                     }
                 } else if taf.isLoading {
                     ProgressView("Loading forecast…")
-                        .tint(.white)
+                        .tint(AppTheme.accent)
                         .foregroundStyle(AppTheme.secondaryText)
                 }
                 if let error = taf.errorText {

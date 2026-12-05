@@ -304,7 +304,12 @@ struct FlightRow: View {
         let ramp = flight.isArrival ? rampSnapshot(now: now, liveArrival: liveArrival) : nil
         let rightPillText = ramp?.headline ?? resolvedRightPillText(now: now, liveArrival: liveArrival)
         let statusColor = ramp.map { rampColor(for: $0.stage) }
-            ?? (rightPillText == "LANDED" ? Color.green : baseStatusColor)
+            ?? (rightPillText == "LANDED" ? AppTheme.positive : baseStatusColor)
+        let rampOnGround: Bool = {
+            guard let stage = ramp?.stage else { return false }
+            return !stage.isAirborne && stage != .cancelled
+        }()
+        let landedWhileTracking: Bool = isTracking && (state == .arrived || rampOnGround)
 
         VStack(spacing: 0) {
 
@@ -318,49 +323,26 @@ struct FlightRow: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
 
-                                Text(vm.shortAirline)
-                                    .fixedSize()
-                                    .font(.caption2.bold())
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 3)
-                                    .background(Color.blue.opacity(0.2))
-                                    .clipShape(Capsule())
+                                // Airline code in the airline's own color.
+                                AirlineBadge(flight.airline, text: vm.shortAirline)
 
                                 Text(flight.flightNumber)
                                     .fixedSize()
-                                    .font(.headline.bold())
+                                    .font(AppTheme.Typography.flightNumber)
+                                    .foregroundStyle(AppTheme.primaryText)
 
                                 if let type = displayAircraftType {
-                                    Text(type)
-                                        .fixedSize()
-                                        .font(.caption.bold())
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 3)
-                                        .background(Color.gray.opacity(0.15))
-                                        .clipShape(Capsule())
+                                    InfoChip(text: type, systemImage: "airplane", color: AppTheme.primaryText)
                                         .onTapGesture { showAircraftInfo = true }
                                 }
 
                                 HStack(spacing: 6) {
                                     Group {
                                         if let tail = displayTailNumber, !tail.isEmpty {
-                                            Text(tail)
-                                                .fixedSize()
-                                                .font(.caption2.bold())
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 3)
-                                                .background(Color.gray.opacity(0.15))
-                                                .clipShape(Capsule())
+                                            InfoChip(text: tail, color: AppTheme.primaryText)
                                                 .onTapGesture { showAircraftInfo = true }
                                         } else {
-                                            Text("—")
-                                                .fixedSize()
-                                                .font(.caption2.bold())
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 3)
-                                                .background(Color.gray.opacity(0.10))
-                                                .foregroundColor(.secondary)
-                                                .clipShape(Capsule())
+                                            InfoChip(text: "—", color: AppTheme.tertiaryText)
                                         }
                                     }
 
@@ -381,15 +363,19 @@ struct FlightRow: View {
                                                   ? "dot.radiowaves.left.and.right"
                                                   : (trackedElsewhere ? "icloud.fill" : "location.fill"))
                                                 .font(.caption2)
+                                                .symbolEffect(.variableColor.iterative, isActive: isTracking)
 
                                             Text(isTracking ? "Tracking" : (trackedElsewhere ? "On other device" : "Track"))
                                                 .font(.caption2.bold())
+                                                .contentTransition(.interpolate)
                                         }
-                                        .padding(.horizontal, 6)
+                                        .padding(.horizontal, 7)
                                         .padding(.vertical, 3)
-                                        .background(isTracking ? Color.green.opacity(0.2) : Color.blue.opacity(0.2))
-                                        .foregroundColor(isTracking ? .green : .blue)
-                                        .clipShape(Capsule())
+                                        .background(
+                                            Capsule().fill(isTracking ? AppTheme.positive.opacity(0.18) : AppTheme.accent.opacity(0.14))
+                                        )
+                                        .foregroundStyle(isTracking ? AppTheme.positive : AppTheme.accent)
+                                        .animation(AppTheme.Motion.spring, value: isTracking)
                                     }
                                     // Inside a List row a default-style Button claims taps on the
                                     // whole row, so tapping anywhere on the card toggled tracking.
@@ -408,7 +394,7 @@ struct FlightRow: View {
 
                     Text(flight.city)
                         .font(.subheadline)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(AppTheme.secondaryText)
 
                     HStack(spacing: 12) {
                         if flight.isArrival {
@@ -420,7 +406,7 @@ struct FlightRow: View {
                             // leave the slot empty instead.
                             Text(gateKnown ? "Gate \(gate)" : (state == .arrived ? "" : "Gate –"))
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(AppTheme.secondaryText)
                                 .frame(minWidth: 60, alignment: .leading)
 
                             FlightProgressBar(
@@ -434,7 +420,7 @@ struct FlightRow: View {
 
                             Text("Gate \(display)")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(AppTheme.secondaryText)
                                 .frame(minWidth: 60, alignment: .leading)
                         }
                     }
@@ -445,8 +431,8 @@ struct FlightRow: View {
                 // RIGHT
                 VStack(alignment: .trailing, spacing: 6) {
                     Text(flight.time)
-                        .font(.title3.bold())
-                        .monospacedDigit()
+                        .font(AppTheme.Typography.time)
+                        .foregroundStyle(AppTheme.primaryText)
 
                     Text(localizing: rightPillText)
                         .font(.caption2.bold())
@@ -455,11 +441,13 @@ struct FlightRow: View {
                         .background(statusColor.opacity(0.15))
                         .foregroundColor(statusColor)
                         .clipShape(Capsule())
+                        .contentTransition(.interpolate)
+                        .animation(AppTheme.Motion.spring, value: rightPillText)
 
                     if ramp == nil, let secondary = liveArrival?.secondaryStatusText {
                         Text(secondary)
                             .font(.caption2)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(AppTheme.secondaryText)
                     }
                 }
             }
@@ -507,7 +495,7 @@ struct FlightRow: View {
                         Text("Aircraft position unavailable")
                             .font(.caption)
                     }
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(AppTheme.secondaryText)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                 }
@@ -563,7 +551,7 @@ struct FlightRow: View {
                     infoRow("Route", flight.city)
                 }
                 .font(.footnote)
-                .foregroundColor(.secondary)
+                .foregroundStyle(AppTheme.secondaryText)
                 .padding(.horizontal)
                 .padding(.bottom, 12)
 
@@ -573,21 +561,40 @@ struct FlightRow: View {
         }
         .frame(minHeight: 96)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
-                .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 4)
+            RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
+                .fill(AppTheme.cardFill)
+                .shadow(color: AppTheme.cardShadow, radius: 10, x: 0, y: 4)
         )
+        .overlay(
+            // Tracked flights get a colored outline so they stand out on the board.
+            RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
+                .stroke(isTracking ? AppTheme.positive.opacity(0.7) : AppTheme.cardStroke,
+                        lineWidth: isTracking ? 1.5 : 1)
+        )
+        .overlay(alignment: .leading) {
+            // Airline color stripe down the left edge.
+            Capsule()
+                .fill(AirlineBrand.lookup(flight.airline).color.gradient)
+                .frame(width: 4)
+                .padding(.vertical, 14)
+                .padding(.leading, 3)
+                .accessibilityHidden(true)
+        }
         .padding(.vertical, 4)
+        // A small success tap when a tracked flight touches down while you watch.
+        .sensoryFeedback(trigger: landedWhileTracking) { old, new in
+            !old && new ? .success : nil
+        }
 
         // GRAB HANDLE
         .overlay(alignment: .bottom) {
             Capsule()
-                .fill(Color.secondary.opacity(0.35))
+                .fill(AppTheme.tertiaryText.opacity(0.6))
                 .frame(width: 90, height: 5)
                 .padding(.bottom, 9)
                 .onTapGesture {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                    Haptics.tap()
+                    withAnimation(AppTheme.Motion.spring) {
                         onToggleExpanded()
                     }
                 }
@@ -835,9 +842,9 @@ struct FlightRow: View {
             Label(title, systemImage: systemImage)
                 .font(.footnote.weight(.semibold))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 7)
-                .background(Color.blue.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .foregroundColor(.blue)
+                .padding(.vertical, 8)
+                .background(AppTheme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: AppTheme.Radius.chip + 2, style: .continuous))
+                .foregroundStyle(AppTheme.accent)
         }
         .buttonStyle(.borderless)
     }
@@ -934,11 +941,11 @@ struct FlightRow: View {
     private func statusColor(for liveArrival: LiveArrivalMetrics) -> Color {
         switch liveArrival.phase {
         case .stale:
-            return .orange
+            return AppTheme.warning
         case .landed:
-            return .green
+            return AppTheme.positive
         case .landing, .finalApproach, .approach, .enroute:
-            return .blue
+            return AppTheme.accent
         }
     }
 
@@ -1113,9 +1120,8 @@ struct FlightRow: View {
         liveArrival: LiveArrivalMetrics?,
         ramp: RampArrivalSnapshot?
     ) {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-
         if FlightLiveActivityManager.isTracking(id: vm.trackID) {
+            Haptics.tap()
             FlightLiveActivityManager.stop()
             trackedStore.untrack(id: vm.trackID)
             isTracking = false
@@ -1159,6 +1165,7 @@ struct FlightRow: View {
             ramp: ramp
         )
 
+        Haptics.success()
         isTracking = started
         if !started {
             // Live Activities are off: still track, with plain notifications
@@ -1626,12 +1633,12 @@ struct FlightRow: View {
 
     private func rampColor(for stage: ArrivalStage) -> Color {
         switch stage {
-        case .scheduled, .enroute: return .blue
-        case .approaching:         return .orange
-        case .finalApproach:       return .red
-        case .landed, .taxiing:    return .green
-        case .atGate:              return .green
-        case .cancelled:           return .red
+        case .scheduled, .enroute: return AppTheme.accent
+        case .approaching:         return AppTheme.warning
+        case .finalApproach:       return AppTheme.danger
+        case .landed, .taxiing:    return AppTheme.positive
+        case .atGate:              return AppTheme.positive
+        case .cancelled:           return AppTheme.danger
         }
     }
 
@@ -2166,7 +2173,7 @@ private struct RampArrivalStrip: View {
                 Spacer(minLength: 0)
                 Text(snapshot.source.rawValue)
                     .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(AppTheme.secondaryText)
                     .lineLimit(1)
             }
 
@@ -2195,7 +2202,7 @@ private struct RampArrivalStrip: View {
             .font(.caption2.bold())
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(Color.gray.opacity(0.15))
+            .background(AppTheme.subtleFill)
             .clipShape(Capsule())
             .lineLimit(1)
     }
@@ -2206,14 +2213,14 @@ private struct RampArrivalStrip: View {
         return HStack(spacing: 3) {
             Text(localizing: title)
                 .font(.caption2)
-                .foregroundColor(.secondary)
+                .foregroundStyle(AppTheme.secondaryText)
             Text(clock)
                 .font(.caption.bold())
                 .monospacedDigit()
             if showCountdown, let countdown {
                 Text("(\(countdown))")
                     .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(AppTheme.secondaryText)
                     .monospacedDigit()
             }
         }
