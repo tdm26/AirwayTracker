@@ -10,7 +10,7 @@
 import SwiftUI
 
 struct TurnaroundView: View {
-    @StateObject private var fetcher = FlightFetcher()
+    @ObservedObject private var fetcher = FlightFetcher.shared
     @ObservedObject private var store = TurnaroundStore.shared
     @Environment(\.scenePhase) private var scenePhase
 
@@ -60,7 +60,7 @@ struct TurnaroundView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             store.reload()
-            fetcher.fetchBGR()
+            fetcher.fetchBGRIfStale()
         }
         .onChange(of: scenePhase) {
             if scenePhase == .active { store.reload() }

@@ -220,7 +220,9 @@ private enum AirlineFilter: String, CaseIterable, Identifiable {
 }
 
 struct MapairplaneView: View {
-    @StateObject private var dataFetcher = AircraftDataFetcher()
+    // Pauses while the map is off screen or the app is closed, and glides
+    // planes between position updates.
+    @StateObject private var dataFetcher = AircraftDataFetcher(pausesWithoutConsumers: true, animatesMotion: true)
     @StateObject private var airportSearch = AirportSearchService()
     @ObservedObject private var routeService = FlightRouteService.shared
     @ObservedObject private var historyService = FlightHistoryService.shared
@@ -254,6 +256,8 @@ struct MapairplaneView: View {
     @State private var dayNightDate = Date()
     /// Runway numbers only show when zoomed in close enough to read them.
     @State private var isZoomedInForRunwayLabels = false
+    /// Grid size for grouping planes when zoomed out (0 = show every plane).
+    @State private var clusterCellDegrees: Double = 0
     /// Pins for every airport with nonstop service to/from BGR.
     @AppStorage("tracker.showRouteNetwork") private var showRouteNetwork = true
 
@@ -315,6 +319,18 @@ struct MapairplaneView: View {
               // lands out of the filter while you're following it.
               (aircraft.icao24 == selectedAircraftID || filters.matches(aircraft, airport: selectedAirport.coordinate))))
         }
+    }
+
+    /// Planes drawn on their own, plus count bubbles for planes bunched up on
+    /// a zoomed-out map. The selected plane and emergencies are never grouped.
+    private var groupedAircrafts: (planes: [Aircraft], clusters: [AircraftCluster]) {
+        let selectedID = selectedAircraftID
+        return AircraftClusterer.group(
+            filteredAircrafts,
+            cellDegrees: clusterCellDegrees,
+            referenceLatitude: selectedAirport.coordinate.latitude,
+            keepSeparate: { $0.icao24 == selectedID || $0.emergencySquawk != nil }
+        )
     }
 
     /// Nearby planes squawking 7500/7600/7700 whose banner hasn't been closed,
@@ -615,11 +631,16 @@ struct MapairplaneView: View {
     private func observingChanges<Content: View>(_ content: Content) -> some View {
         content
             .onAppear {
+                dataFetcher.beginUpdates()
                 restoreTrackerPreferencesIfNeeded()
                 syncAirport(force: true)
                 logBannerVisibility(showLiveAircraftBanner)
                 logMapPreferenceSummary()
                 logAirlineFilterAudit()
+            }
+            .onDisappear {
+                // Stop downloading positions while another screen covers the map.
+                dataFetcher.endUpdates()
             }
             .onChange(of: showTrails) { _, newValue in
                 print("[Preferences] saved showTrails=\(newValue)")
@@ -686,7 +707,8 @@ struct MapairplaneView: View {
     }
 
     private var mapLayer: some View {
-        Map(position: $cameraPosition) {
+        let grouped = groupedAircrafts
+        return Map(position: $cameraPosition) {
             if showDayNightLayer {
                 ForEach(Array(DayNightShade.nightPolygons(at: dayNightDate).enumerated()), id: \.offset) { _, polygon in
                     MapPolygon(coordinates: polygon)
@@ -824,7 +846,21 @@ struct MapairplaneView: View {
                 }
             }
 
-            ForEach(filteredAircrafts) { aircraft in
+            ForEach(grouped.clusters) { cluster in
+                Annotation("", coordinate: cluster.coordinate, anchor: .center) {
+                    Button {
+                        zoom(into: cluster)
+                    } label: {
+                        AircraftClusterBadge(count: cluster.count)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(cluster.count) planes")
+                    .accessibilityHint("Zooms in to show each plane")
+                }
+                .annotationTitles(.hidden)
+            }
+
+            ForEach(grouped.planes) { aircraft in
                 Annotation(aircraft.callsign ?? aircraft.icao24, coordinate: aircraft.coordinate) {
                     aircraftButton(for: aircraft)
                 }
@@ -844,7 +880,16 @@ struct MapairplaneView: View {
             if zoomedIn != isZoomedInForRunwayLabels {
                 isZoomedInForRunwayLabels = zoomedIn
             }
-            mapCameraHeadingDegrees = context.camera.heading
+            // Only redraw the planes when the map turns by a whole degree;
+            // setting this on every frame redrew the whole map while panning.
+            let heading = context.camera.heading
+            if abs(AircraftMotionSmoother.shortestAngleDelta(from: mapCameraHeadingDegrees, to: heading)) >= 1 {
+                mapCameraHeadingDegrees = heading
+            }
+            let cellDegrees = AircraftClusterer.cellDegrees(forVisibleLatitudeSpan: context.region.span.latitudeDelta)
+            if cellDegrees != clusterCellDegrees {
+                clusterCellDegrees = cellDegrees
+            }
             // 3D plane pictures change in 5° steps; only redraw on a new step.
             let roundedPitch = (context.camera.pitch / 5).rounded() * 5
             if roundedPitch != mapCameraPitchDegrees {
@@ -1356,6 +1401,13 @@ struct MapairplaneView: View {
                 cameraPosition = .region(MKCoordinateRegion(center: center, span: span))
             }
         }
+    }
+
+    /// Tapping a cluster zooms in on it until its planes split apart.
+    private func zoom(into cluster: AircraftCluster) {
+        let currentSpan = max(clusterCellDegrees * 12, 0.5)
+        let span = MKCoordinateSpan(latitudeDelta: currentSpan / 4, longitudeDelta: currentSpan / 4)
+        moveCamera(to: cluster.coordinate, span: span)
     }
 
     private func logAircraftTap(_ aircraft: Aircraft, selected: Bool) {

@@ -9,6 +9,10 @@ import FirebaseAuth
 
 struct RootView: View {
     @State private var isLoggedIn = false
+    /// False only for the first moment after launch, before the saved sign-in
+    /// has been read. Avoids flashing the login screen (and starting its
+    /// video) for people who are already signed in.
+    @State private var didReadSavedSignIn = false
     @State private var authListenerHandle: AuthStateDidChangeListenerHandle?
     // The Settings "Dark Mode" switch wasn't applied anywhere. On = always dark,
     // off = follow the system setting.
@@ -18,13 +22,23 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if isLoggedIn {
+            if !didReadSavedSignIn {
+                Color(.systemBackground).ignoresSafeArea()
+            } else if isLoggedIn {
                 HomeView(isLoggedIn: $isLoggedIn)
             } else {
                 LoginView(isLoggedIn: $isLoggedIn)
             }
         }
         .onAppear {
+            if !didReadSavedSignIn {
+                // Firebase keeps the last signed-in user on the phone, so open
+                // straight into the app with it. Before, Home waited for a
+                // network round trip (user.reload) and showed the login screen
+                // meanwhile; the listener below still double-checks online.
+                isLoggedIn = Auth.auth().currentUser?.isEmailVerified ?? false
+                didReadSavedSignIn = true
+            }
             // onAppear can fire more than once; don't stack auth listeners.
             guard authListenerHandle == nil else { return }
             authListenerHandle = Auth.auth().addStateDidChangeListener { _, user in
@@ -37,7 +51,9 @@ struct RootView: View {
                 user.reload { error in
                     if let error = error {
                         print("❌ Failed to reload user: \(error.localizedDescription)")
-                        isLoggedIn = false
+                        // Offline or a slow network shouldn't sign anyone out:
+                        // keep the saved state unless the account itself is gone.
+                        isLoggedIn = Self.signInWasRevoked(error) ? false : user.isEmailVerified
                     } else {
                         isLoggedIn = user.isEmailVerified
                         print("✅ Auth listener triggered. Email verified: \(user.isEmailVerified)")
@@ -74,5 +90,14 @@ struct RootView: View {
                 authListenerHandle = nil
             }
         }
+    }
+
+    /// Firebase Auth error codes meaning the saved sign-in is no longer valid:
+    /// user disabled (17005), user not found (17011), invalid user token
+    /// (17017), user token expired (17021).
+    private static func signInWasRevoked(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        return nsError.domain == "FIRAuthErrorDomain"
+            && [17005, 17011, 17017, 17021].contains(nsError.code)
     }
 }

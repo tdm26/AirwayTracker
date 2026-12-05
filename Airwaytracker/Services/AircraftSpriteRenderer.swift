@@ -106,6 +106,17 @@ final class AircraftSpriteRenderer: @unchecked Sendable {
         renderer?.scene = scene
         renderer?.pointOfView = cameraNode
         renderer?.autoenablesDefaultLighting = false
+
+        // The cached plane pictures can take tens of MB. Let them go when the
+        // app is closed or iOS runs low on memory; they're redrawn on demand.
+        // (NSCache is thread-safe, and the shared renderer lives for the app's
+        // whole life, so the observers never need removing.)
+        let cache = self.cache
+        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.didReceiveMemoryWarningNotification] {
+            _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
+                cache.removeAllObjects()
+            }
+        }
     }
 
     /// False when the device has no Metal renderer; markers fall back to 2D.

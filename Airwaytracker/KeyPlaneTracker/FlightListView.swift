@@ -10,7 +10,7 @@ import SwiftUI
 
 struct FlightListView: View {
 
-    @StateObject private var fetcher = FlightFetcher()
+    @ObservedObject private var fetcher = FlightFetcher.shared
     @AppStorage("tracker.selectedListMode") private var selectedListModeRaw = FlightListMode.arrivals.rawValue
     @AppStorage("tracker.selectedFlightListFilter") private var selectedFlightListFilterRaw = FlightListFilter.upcoming.rawValue
     @State private var expandedFlightID: String?
@@ -129,7 +129,8 @@ struct FlightListView: View {
         }
         .onAppear {
             currentTime = Date()
-            fetcher.fetchBGR()
+            // Home usually loaded the board moments ago; it shows at once.
+            fetcher.fetchBGRIfStale()
             if selectedFilter == .tomorrow { fetcher.fetchTomorrow() }
             print("[Preferences] restored selectedListMode=\(selectedMode.rawValue) selectedFlightListFilter=\(selectedFilter.rawValue)")
         }

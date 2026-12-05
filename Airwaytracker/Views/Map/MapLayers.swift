@@ -430,7 +430,12 @@ final class RadarTileStore: ObservableObject {
         images[tile.key]
     }
 
+    /// Tiles the map is showing right now, so trimming the memory cache
+    /// never drops a picture that's on screen (that made the radar flicker).
+    private var wantedKeys: Set<String> = []
+
     func load(_ tiles: [RadarTile]) {
+        wantedKeys = Set(tiles.map(\.key))
         guard let host, let path else { return }
         for tile in tiles where images[tile.key] == nil && !inFlight.contains(tile.key) {
             // {host}{path}/{size}/{z}/{x}/{y}/{color}/{smooth}_{snow}.png
@@ -444,7 +449,10 @@ final class RadarTileStore: ObservableObject {
                       let image = UIImage(data: result.0),
                       framePath == self.path else { return }
                 // Keep memory small: only the most recent few dozen tiles.
-                if images.count > 40 { images = [:] }
+                if images.count > 40 {
+                    let keep = wantedKeys
+                    images = images.filter { keep.contains($0.key) }
+                }
                 images[tile.key] = image
             }
         }
@@ -569,6 +577,8 @@ struct RadarOverlayView: View {
             // Pick up new radar pictures while the map stays open.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(300))
+                // Nothing to download while the app is closed.
+                guard AppActivity.shared.isActive else { continue }
                 await store.refreshFrameIfNeeded()
                 store.load(self.tiles)
             }
@@ -639,5 +649,92 @@ struct RadarLegendView: View {
         .padding(.vertical, 7)
         .background(.thinMaterial, in: Capsule())
         .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Plane clusters
+
+/// Several planes close together on a zoomed-out map, drawn as one bubble
+/// with a count. Tapping it zooms in so the planes split apart.
+struct AircraftCluster: Identifiable {
+    let id: String
+    let coordinate: CLLocationCoordinate2D
+    let count: Int
+}
+
+enum AircraftClusterer {
+    /// Splits planes into ones drawn on their own and clusters.
+    /// - cellDegrees: size of a grid square in degrees of latitude. 0 turns
+    ///   clustering off (zoomed in), so every plane is drawn.
+    /// - referenceLatitude: keeps grid squares roughly square on screen.
+    /// - keepSeparate: planes never hidden in a cluster (the one you picked,
+    ///   planes squawking an emergency).
+    static func group(
+        _ aircraft: [Aircraft],
+        cellDegrees: Double,
+        referenceLatitude: Double,
+        keepSeparate: (Aircraft) -> Bool
+    ) -> (planes: [Aircraft], clusters: [AircraftCluster]) {
+        guard cellDegrees > 0, aircraft.count > 1 else { return (aircraft, []) }
+
+        let lonCell = cellDegrees / max(0.2, cos(referenceLatitude * .pi / 180))
+        var planes: [Aircraft] = []
+        var cells: [String: [Aircraft]] = [:]
+        var cellOrder: [String] = []
+
+        for plane in aircraft {
+            if keepSeparate(plane) {
+                planes.append(plane)
+                continue
+            }
+            let row = Int((plane.coordinate.latitude / cellDegrees).rounded(.down))
+            let col = Int((plane.coordinate.longitude / lonCell).rounded(.down))
+            let key = "\(row)_\(col)"
+            if cells[key] == nil { cellOrder.append(key) }
+            cells[key, default: []].append(plane)
+        }
+
+        var clusters: [AircraftCluster] = []
+        for key in cellOrder {
+            guard let members = cells[key] else { continue }
+            if members.count == 1 {
+                planes.append(members[0])
+                continue
+            }
+            let lat = members.reduce(0.0) { $0 + $1.coordinate.latitude } / Double(members.count)
+            let lon = members.reduce(0.0) { $0 + $1.coordinate.longitude } / Double(members.count)
+            clusters.append(AircraftCluster(
+                id: "cluster-\(key)",
+                coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon),
+                count: members.count
+            ))
+        }
+        return (planes, clusters)
+    }
+
+    /// Grid size for the visible map height (degrees of latitude). Snapped to
+    /// powers of two so it only changes a few times while zooming, not on
+    /// every frame. Only zoomed out past the default airport view (about
+    /// 2.8° tall), so planes around the airport are never hidden.
+    static func cellDegrees(forVisibleLatitudeSpan span: Double) -> Double {
+        guard span.isFinite, span > 4 else { return 0 }
+        let snapped = pow(2, log2(span).rounded())
+        return snapped / 12
+    }
+}
+
+/// The bubble drawn for a cluster: the number of planes inside.
+struct AircraftClusterBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text("\(count)")
+            .font(.caption.weight(.bold).monospacedDigit())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .frame(minWidth: 32, minHeight: 32)
+            .background(Capsule().fill(AppTheme.accent))
+            .overlay(Capsule().stroke(Color.white, lineWidth: 2))
+            .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
     }
 }

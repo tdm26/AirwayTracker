@@ -9,6 +9,7 @@ import Foundation
 import MapKit
 import CoreLocation
 import SwiftUI
+import Combine
 
 enum HeadingSource: String {
     case trackerHeading
@@ -806,17 +807,25 @@ final class AircraftDataFetcher: ObservableObject {
     /// The shared feed stops polling when no flight card is on screen.
     private let pausesWithoutConsumers: Bool
     private var consumerCount = 0
+    /// The map glides each plane to its next once-a-second position instead
+    /// of jumping there. Off for the flight cards, which only read the numbers.
+    private let animatesMotion: Bool
+    private var activityObserver: AnyCancellable?
 
     init(center: CLLocationCoordinate2D = .bgr,
          radiusNM: Double = 140,
          refreshInterval: TimeInterval = 10,
-         pausesWithoutConsumers: Bool = false) {
+         pausesWithoutConsumers: Bool = false,
+         animatesMotion: Bool = false) {
         self.center = center
         self.radiusNM = radiusNM
         self.refreshInterval = refreshInterval
         self.pausesWithoutConsumers = pausesWithoutConsumers
+        self.animatesMotion = animatesMotion
 
-        Task { @MainActor in
+        Task { @MainActor [weak self] in
+            // A feed that waits for a screen starts in beginUpdates() instead.
+            guard let self, self.isWanted else { return }
             self.fetchNow()
         }
 
@@ -830,8 +839,50 @@ final class AircraftDataFetcher: ObservableObject {
         displayTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
             Task { @MainActor in
-                self.publishSmoothedAircrafts()
+                self.tickDisplay()
             }
+        }
+        // Small timing slack lets iOS group these wake-ups with others (battery).
+        timer?.tolerance = refreshInterval * 0.1
+        displayTimer?.tolerance = 0.1
+
+        // Catch up right away when the app is opened again.
+        activityObserver = AppActivity.shared.$isActive
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] active in
+                guard active else { return }
+                Task { @MainActor in self?.catchUpIfStale() }
+            }
+    }
+
+    /// True while something on screen is showing this feed and the app is open.
+    /// Nothing is downloaded or redrawn otherwise.
+    private var isWanted: Bool {
+        guard AppActivity.shared.isActive else { return false }
+        return !pausesWithoutConsumers || consumerCount > 0
+    }
+
+    private var isStale: Bool {
+        lastRefresh.map { Date().timeIntervalSince($0) > refreshInterval } ?? true
+    }
+
+    private func catchUpIfStale() {
+        guard isWanted, isStale, !isFetching else { return }
+        fetchNow()
+    }
+
+    /// Once a second: move each plane a step along its path between radar fixes.
+    private func tickDisplay() {
+        guard isWanted, !aircrafts.isEmpty || !lastKnown.isEmpty else { return }
+        if animatesMotion {
+            // A linear one-second animation, so the map slides the plane the
+            // whole way to its next step and it never stops between ticks.
+            withAnimation(.linear(duration: 1)) {
+                publishSmoothedAircrafts()
+            }
+        } else {
+            publishSmoothedAircrafts()
         }
     }
 
@@ -876,17 +927,15 @@ final class AircraftDataFetcher: ObservableObject {
     /// Timer tick: only start a fetch when the previous one has finished. Cancelling
     /// on every tick meant a slow feed (8 s timeout + retry) never got to finish.
     private func refreshIfIdle() {
-        guard !isFetching else { return }
-        if pausesWithoutConsumers && consumerCount == 0 { return }
+        guard !isFetching, isWanted else { return }
         fetchNow()
     }
 
     /// Call from `onAppear` of a view that shows live positions.
     func beginUpdates() {
         consumerCount += 1
-        let isStale = lastRefresh.map { Date().timeIntervalSince($0) > refreshInterval } ?? true
-        if consumerCount == 1, isStale, !isFetching {
-            fetchNow()
+        if consumerCount == 1 {
+            catchUpIfStale()
         }
     }
 
