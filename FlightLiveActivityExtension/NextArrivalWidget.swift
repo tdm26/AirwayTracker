@@ -179,6 +179,8 @@ private struct UpdatedLine: View {
 
 private struct SmallArrivalView: View {
     let entry: NextArrivalEntry
+    /// False in StandBy (phone on its side, charging): the widget is shown big on black.
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
 
     var body: some View {
         if let item = entry.items.first {
@@ -208,7 +210,7 @@ private struct SmallArrivalView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     CountdownText(target: target.date, now: entry.date)
-                        .font(.title2.bold())
+                        .font(showsBackground ? Font.title2.bold() : Font.system(size: 40, weight: .bold, design: .rounded))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                 } else {
@@ -348,6 +350,66 @@ private struct RectangularArrivalView: View {
     }
 }
 
+/// Lock Screen ring: empties over the last hour before touchdown (then the taxi in).
+private struct CircularArrivalView: View {
+    let entry: NextArrivalEntry
+
+    var body: some View {
+        if let item = entry.items.first, let target = item.countdownTarget(at: entry.date) {
+            let start = min(entry.date, target.date.addingTimeInterval(-60 * 60))
+            ProgressView(timerInterval: start...target.date, countsDown: true) {
+                Text(item.flightNumber)
+            } currentValueLabel: {
+                VStack(spacing: 0) {
+                    Image(systemName: item.stage(at: entry.date).symbol)
+                        .font(.system(size: 10))
+                    Text(String(item.flightNumber.filter(\.isNumber).suffix(4)))
+                        .font(.system(size: 11, weight: .bold))
+                        .minimumScaleFactor(0.6)
+                }
+            }
+            .progressViewStyle(.circular)
+            .widgetAccentable()
+        } else if let item = entry.items.first {
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    Image(systemName: item.stage(at: entry.date).symbol)
+                    Text(item.gateText.map { String($0.filter(\.isNumber)) } ?? "–")
+                        .font(.caption.bold())
+                }
+            }
+        } else {
+            ZStack {
+                AccessoryWidgetBackground()
+                Image(systemName: "airplane.arrival")
+                    .font(.title3)
+            }
+        }
+    }
+}
+
+/// One line above the Lock Screen clock.
+private struct InlineArrivalView: View {
+    let entry: NextArrivalEntry
+
+    var body: some View {
+        if let item = entry.items.first {
+            Label {
+                if let landing = item.landingTime, item.stage(at: entry.date).isAirborne {
+                    Text("\(item.flightNumber) lands \(bangorTime(landing))")
+                } else {
+                    Text("\(item.flightNumber) \(item.stageText(at: entry.date))")
+                }
+            } icon: {
+                Image(systemName: "airplane.arrival")
+            }
+        } else {
+            Text("No BGR arrivals")
+        }
+    }
+}
+
 struct NextArrivalWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: NextArrivalEntry
@@ -358,6 +420,10 @@ struct NextArrivalWidgetView: View {
             MediumArrivalsView(entry: entry)
         case .accessoryRectangular:
             RectangularArrivalView(entry: entry)
+        case .accessoryCircular:
+            CircularArrivalView(entry: entry)
+        case .accessoryInline:
+            InlineArrivalView(entry: entry)
         default:
             SmallArrivalView(entry: entry)
         }
@@ -374,7 +440,7 @@ struct NextArrivalWidget: Widget {
         }
         .configurationDisplayName("Next arrival")
         .description("The next flights landing at Bangor: countdown, where they are, and the gate.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
 

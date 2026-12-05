@@ -71,6 +71,7 @@ struct HomeView: View {
     @ObservedObject private var trackedStore = TrackedFlightsStore.shared
     @ObservedObject private var favoritesStore = FavoritesStore.shared
     @ObservedObject private var logbookStore = LogbookStore.shared
+    @ObservedObject private var turnaroundStore = TurnaroundStore.shared
 
     @State private var planeRefreshID = UUID()
 
@@ -134,6 +135,24 @@ struct HomeView: View {
                             SectionHeader("Quick Access", systemImage: "square.grid.2x2.fill")
 
                             LazyVGrid(columns: quickColumns, spacing: 12) {
+                                NavigationLink(destination: MyShiftView()) {
+                                    FeatureCardView(
+                                        title: "My Shift",
+                                        subtitle: "Only your arrivals",
+                                        icon: "person.badge.clock.fill",
+                                        color: Color(red: 0.95, green: 0.55, blue: 0.25)
+                                    )
+                                }
+
+                                NavigationLink(destination: TurnaroundView()) {
+                                    FeatureCardView(
+                                        title: "Turnarounds",
+                                        subtitle: turnaroundSubtitle,
+                                        icon: "timer",
+                                        color: Color(red: 0.20, green: 0.62, blue: 0.95)
+                                    )
+                                }
+
                                 NavigationLink(destination: MapairplaneView()) {
                                     FeatureCardView(
                                         title: "Track Aircraft",
@@ -204,6 +223,7 @@ struct HomeView: View {
                         trackedStore.start()
                         favoritesStore.start()
                         logbookStore.start()
+                        turnaroundStore.reload()
 
                         // 🔁 restart the airplane animation when returning to Home
                         planeRefreshID = UUID()
@@ -368,6 +388,11 @@ struct HomeView: View {
         guard count > 0 else { return "Star flights" }
         let today = favoritesStore.todayStatus.count
         return today > 0 ? "\(today) flying today" : "\(count) saved"
+    }
+
+    private var turnaroundSubtitle: String {
+        let running = turnaroundStore.active.count
+        return running > 0 ? "\(running) running" : "Gate timers"
     }
 
     private var logbookSubtitle: String {
