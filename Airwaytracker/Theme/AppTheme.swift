@@ -2,44 +2,145 @@
 //  AppTheme.swift
 //  Airwaytracker
 //
-//  Shared colors, spacing and card styles so every screen looks like the same app.
+//  The app's design system: colors, type, spacing, corner radii and card styles,
+//  so every screen looks like the same app.
+//
+//  Every color here follows Light and Dark Mode (and the "Always use Dark Mode"
+//  setting): a daylight sky in Light Mode and the night sky in Dark Mode.
+//
 //  Use AppBackground() behind a screen, .glassCard() for panels, SectionHeader for
-//  titles and StatusPill for short statuses.
+//  titles, StatusPill for short statuses and the styles in DesignComponents.swift
+//  for buttons, empty screens and errors.
 //
 
 import SwiftUI
+import UIKit
 
 enum AppTheme {
-    // Night-sky palette used by the main screens.
-    static let backgroundTop = Color(red: 0.02, green: 0.05, blue: 0.13)
-    static let backgroundBottom = Color(red: 0.04, green: 0.17, blue: 0.36)
+    // MARK: Colors
 
-    static let accent = Color(red: 0.38, green: 0.64, blue: 1.0)
-    static let positive = Color(red: 0.30, green: 0.82, blue: 0.55)
-    static let warning = Color(red: 1.0, green: 0.72, blue: 0.28)
-    static let danger = Color(red: 1.0, green: 0.42, blue: 0.42)
+    /// Background gradient. Daylight sky in Light Mode, night sky in Dark Mode.
+    static let backgroundTop = Color(light: .init(red: 0.95, green: 0.97, blue: 1.00, alpha: 1),
+                                     dark: .init(red: 0.02, green: 0.05, blue: 0.13, alpha: 1))
+    static let backgroundBottom = Color(light: .init(red: 0.85, green: 0.91, blue: 0.99, alpha: 1),
+                                        dark: .init(red: 0.04, green: 0.17, blue: 0.36, alpha: 1))
 
-    static let primaryText = Color.white
-    static let secondaryText = Color.white.opacity(0.68)
-    static let tertiaryText = Color.white.opacity(0.45)
+    /// Brand blue. Slightly deeper in Light Mode so it keeps its contrast on white.
+    static let accent = Color(light: .init(red: 0.05, green: 0.42, blue: 0.90, alpha: 1),
+                              dark: .init(red: 0.38, green: 0.64, blue: 1.00, alpha: 1))
+    static let positive = Color(light: .init(red: 0.06, green: 0.56, blue: 0.31, alpha: 1),
+                                dark: .init(red: 0.30, green: 0.82, blue: 0.55, alpha: 1))
+    static let warning = Color(light: .init(red: 0.78, green: 0.45, blue: 0.00, alpha: 1),
+                               dark: .init(red: 1.00, green: 0.72, blue: 0.28, alpha: 1))
+    static let danger = Color(light: .init(red: 0.82, green: 0.16, blue: 0.20, alpha: 1),
+                              dark: .init(red: 1.00, green: 0.42, blue: 0.42, alpha: 1))
+    /// Violet used for "tracking" and friends' flights.
+    static let highlight = Color(light: .init(red: 0.45, green: 0.30, blue: 0.90, alpha: 1),
+                                 dark: .init(red: 0.66, green: 0.55, blue: 1.00, alpha: 1))
 
-    static let cardFill = Color.white.opacity(0.08)
-    static let cardStroke = Color.white.opacity(0.12)
-    static let cardCornerRadius: CGFloat = 18
+    static let primaryText = Color(light: .init(red: 0.05, green: 0.09, blue: 0.18, alpha: 1),
+                                   dark: .white)
+    static let secondaryText = Color(light: .init(red: 0.05, green: 0.09, blue: 0.18, alpha: 0.66),
+                                     dark: .init(white: 1, alpha: 0.68))
+    static let tertiaryText = Color(light: .init(red: 0.05, green: 0.09, blue: 0.18, alpha: 0.42),
+                                    dark: .init(white: 1, alpha: 0.45))
+    /// Text and icons on top of a solid accent/colored fill.
+    static let onAccent = Color.white
 
-    static let screenPadding: CGFloat = 16
-    static let sectionSpacing: CGFloat = 24
+    static let cardFill = Color(light: .init(white: 1, alpha: 0.82),
+                                dark: .init(white: 1, alpha: 0.08))
+    static let cardStroke = Color(light: .init(red: 0.05, green: 0.15, blue: 0.35, alpha: 0.09),
+                                  dark: .init(white: 1, alpha: 0.12))
+    /// Soft drop shadow under cards in Light Mode; none at night.
+    static let cardShadow = Color(light: .init(red: 0.05, green: 0.15, blue: 0.35, alpha: 0.08),
+                                  dark: .clear)
+    /// Solid card for content that must stand out (a flash card, a sheet).
+    static let elevatedFill = Color(light: .white,
+                                    dark: .init(red: 0.09, green: 0.14, blue: 0.26, alpha: 1))
+    /// Fill for chips, text fields and rows inside a card.
+    static let subtleFill = Color(light: .init(red: 0.05, green: 0.15, blue: 0.35, alpha: 0.06),
+                                  dark: .init(white: 1, alpha: 0.08))
+    static let divider = Color(light: .init(red: 0.05, green: 0.15, blue: 0.35, alpha: 0.10),
+                               dark: .init(white: 1, alpha: 0.10))
+
+    // MARK: Shape and spacing
+
+    static let cardCornerRadius: CGFloat = Radius.card
+    static let screenPadding: CGFloat = Spacing.l
+    static let sectionSpacing: CGFloat = Spacing.xl
+
+    /// 4-point spacing scale. Use these instead of one-off numbers.
+    enum Spacing {
+        static let xxs: CGFloat = 2
+        static let xs: CGFloat = 4
+        static let s: CGFloat = 8
+        static let m: CGFloat = 12
+        static let l: CGFloat = 16
+        static let xl: CGFloat = 24
+        static let xxl: CGFloat = 32
+    }
+
+    enum Radius {
+        static let chip: CGFloat = 8
+        static let control: CGFloat = 12
+        static let card: CGFloat = 18
+        static let hero: CGFloat = 24
+    }
+
+    // MARK: Type
+
+    /// Text styles. All of them scale with the iPhone's Text Size setting.
+    enum Typography {
+        /// Big rounded numbers and screen headlines ("BGR", "3:54P").
+        static let display = Font.system(.largeTitle, design: .rounded, weight: .bold)
+        static let title = Font.system(.title2, design: .rounded, weight: .bold)
+        static let sectionTitle = Font.system(.title3, design: .rounded, weight: .semibold)
+        static let headline = Font.headline
+        static let body = Font.subheadline
+        static let caption = Font.caption
+        /// Small all-caps labels such as the date line on Home.
+        static let eyebrow = Font.caption.weight(.semibold)
+        /// Flight times and countdowns: digits don't jump around as they change.
+        static let time = Font.system(.title3, design: .rounded, weight: .bold).monospacedDigit()
+        static let flightNumber = Font.system(.headline, design: .rounded, weight: .bold)
+    }
+
+    // MARK: Motion
+
+    enum Motion {
+        /// Default spring for expanding cards and toggles.
+        static let spring = Animation.spring(response: 0.35, dampingFraction: 0.85)
+        static let quick = Animation.easeOut(duration: 0.18)
+    }
 }
 
-/// Full-screen gradient used behind the main screens.
+extension Color {
+    /// A color that switches with Light and Dark Mode.
+    init(light: UIColor, dark: UIColor) {
+        self.init(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark ? dark : light
+        })
+    }
+}
+
+/// Full-screen gradient used behind the main screens, with a faint glow at the top.
 struct AppBackground: View {
     var body: some View {
-        LinearGradient(
-            colors: [AppTheme.backgroundTop, AppTheme.backgroundBottom],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+        ZStack {
+            LinearGradient(
+                colors: [AppTheme.backgroundTop, AppTheme.backgroundBottom],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            RadialGradient(
+                colors: [AppTheme.accent.opacity(0.16), .clear],
+                center: .topTrailing,
+                startRadius: 10,
+                endRadius: 420
+            )
+        }
         .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 }
 
@@ -52,6 +153,7 @@ private struct GlassCardModifier: ViewModifier {
             .background(
                 RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
                     .fill(AppTheme.cardFill)
+                    .shadow(color: AppTheme.cardShadow, radius: 10, x: 0, y: 4)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
@@ -61,9 +163,16 @@ private struct GlassCardModifier: ViewModifier {
 }
 
 extension View {
-    /// Translucent rounded panel used for every card on the dark screens.
+    /// Translucent rounded panel used for every card.
     func glassCard(padding: CGFloat = 16) -> some View {
         modifier(GlassCardModifier(padding: padding))
+    }
+
+    /// The standard screen look: themed gradient behind the content, and a
+    /// navigation bar whose title and buttons match it in Light and Dark Mode.
+    func appScreenBackground() -> some View {
+        background(AppBackground())
+            .scrollContentBackground(.hidden)
     }
 }
 
@@ -81,7 +190,7 @@ struct SectionHeader<Trailing: View>: View {
                     .foregroundStyle(AppTheme.accent)
             }
             Text(localizing: title)
-                .font(.title3.weight(.semibold))
+                .font(AppTheme.Typography.sectionTitle)
                 .foregroundStyle(AppTheme.primaryText)
             Spacer()
             trailing()

@@ -35,6 +35,7 @@ struct HomeAirportPicker: View {
         .onChange(of: query) { _, newValue in
             search.updateSearch(for: newValue)
         }
+        .appScreenBackground()
         .navigationTitle("Home Airport")
         .navigationBarTitleDisplayMode(.inline)
     }

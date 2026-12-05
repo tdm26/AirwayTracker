@@ -15,11 +15,11 @@ struct BorderedSwitchToggleStyle: ToggleStyle {
             ZStack {
                 // Outer track with gray stroke
                 RoundedRectangle(cornerRadius: 16)
-                    .stroke(Color.gray, lineWidth: 2)
+                    .stroke(AppTheme.cardStroke, lineWidth: 1.5)
                     .frame(width: 51, height: 31)
                     .background(
                         RoundedRectangle(cornerRadius: 16)
-                            .fill(configuration.isOn ? Color.blue : Color.white)
+                            .fill(configuration.isOn ? AppTheme.accent : Color.white)
                     )
 
                 // Thumb (circle)
@@ -51,11 +51,11 @@ struct BorderedSwitchToggleStyle2: ToggleStyle {
             ZStack {
                 // Track
                 RoundedRectangle(cornerRadius: 16)
-                    .stroke(Color.gray, lineWidth: 2)
+                    .stroke(AppTheme.cardStroke, lineWidth: 1.5)
                     .frame(width: 51, height: 31)
                     .background(
                         RoundedRectangle(cornerRadius: 16)
-                            .fill(configuration.isOn ? Color.blue : Color.white)
+                            .fill(configuration.isOn ? AppTheme.accent : Color.white)
                     )
 
                 // Thumb

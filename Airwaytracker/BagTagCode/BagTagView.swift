@@ -54,6 +54,7 @@ struct BagTagView: View {
             VStack(spacing: 20) {
                 Toggle("Show Tag Settings", isOn: $showSettings)
                     .toggleStyle(BorderedSwitchToggleStyle())
+                    .glassCard(padding: 14)
                 
                 if showSettings {
                     VStack(spacing: 12) {
@@ -70,10 +71,10 @@ struct BagTagView: View {
                         }
                         .padding(10)
                         .background(Color.white)
-                        .cornerRadius(8)
+                        .cornerRadius(AppTheme.Radius.control)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(Color.black.opacity(0.8), lineWidth: 2)
+                            RoundedRectangle(cornerRadius: AppTheme.Radius.control, style: .continuous)
+                                .stroke(AppTheme.cardStroke, lineWidth: 1)
                         )
                         .foregroundColor(.black)
                         .font(.body)
@@ -87,10 +88,10 @@ struct BagTagView: View {
                                 .frame(width: 60)
                                 .padding(8)
                                 .background(Color.white)
-                                .cornerRadius(6)
+                                .cornerRadius(10)
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .stroke(Color.black.opacity(0.8), lineWidth: 2)
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(AppTheme.cardStroke, lineWidth: 1)
                                 )
                                 .foregroundColor(.black)
                                 .keyboardType(.numberPad)
@@ -104,10 +105,10 @@ struct BagTagView: View {
                                 .frame(width: 60)
                                 .padding(8)
                                 .background(Color.white)
-                                .cornerRadius(6)
+                                .cornerRadius(10)
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .stroke(Color.black.opacity(0.8), lineWidth: 2)
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(AppTheme.cardStroke, lineWidth: 1)
                                 )
                                 .foregroundColor(.black)
                                 .keyboardType(.numberPad)
@@ -124,11 +125,11 @@ struct BagTagView: View {
                         }
                         .pickerStyle(SegmentedPickerStyle())
                         .padding(6)
-                        .background(Color(white: 0.9)) // Light gray background
-                        .cornerRadius(8)
+                        .background(AppTheme.subtleFill)
+                        .cornerRadius(AppTheme.Radius.control)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(Color.gray, lineWidth: 1.5) // Darker border
+                            RoundedRectangle(cornerRadius: AppTheme.Radius.control, style: .continuous)
+                                .stroke(AppTheme.cardStroke, lineWidth: 1)
                         )
                         .padding(.horizontal)
                         
@@ -140,20 +141,20 @@ struct BagTagView: View {
                             .keyboardType(.numberPad)
                             .padding(10)
                             .background(Color.white)
-                            .cornerRadius(8)
+                            .cornerRadius(AppTheme.Radius.control)
                             .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(Color.black.opacity(0.8), lineWidth: 2)
+                                RoundedRectangle(cornerRadius: AppTheme.Radius.control, style: .continuous)
+                                    .stroke(AppTheme.cardStroke, lineWidth: 1)
                             )
                             .foregroundColor(.black)
                         
                         TextField("Baggage Tag Serial", text: $baggageSerial)
                             .padding(10)
                             .background(Color.white)
-                            .cornerRadius(8)
+                            .cornerRadius(AppTheme.Radius.control)
                             .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(Color.black.opacity(0.8), lineWidth: 2)
+                                RoundedRectangle(cornerRadius: AppTheme.Radius.control, style: .continuous)
+                                    .stroke(AppTheme.cardStroke, lineWidth: 1)
                             )
                             .foregroundColor(.black)
                         
@@ -167,44 +168,34 @@ struct BagTagView: View {
                                 .toggleStyle(BorderedSwitchToggleStyle2())
                         }
                     }
-                    .padding()
-                    .background(Color(white: 0.95))
-                    .cornerRadius(12)
-                    .padding(.horizontal)
+                    .glassCard()
+                    .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 
                 // Back Side (interactive)
                 VStack(spacing: 10) {
-                    Text("Back Side")
-                        .font(.headline)
-                        .foregroundColor(.blue)
-                        .frame(maxWidth: .infinity)
-                        .multilineTextAlignment(.center)
+                    SectionHeader("Back Side", systemImage: "tag")
                     
                     bagTagSide(interactive: true)
                         .padding(1)
-                        .background(Color(white: 0.95))
-                        .cornerRadius(12)
-                        .overlay(RoundedRectangle(cornerRadius: 12)
-                            .stroke(Color.gray.opacity(0.5), lineWidth: 3.5))
-                        .shadow(radius: 3)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
+                            .stroke(AppTheme.cardStroke, lineWidth: 1))
+                        .shadow(color: AppTheme.cardShadow, radius: 12, x: 0, y: 6)
                 }
                 
                 // Front Side (non-interactive)
                 VStack(spacing: 10) {
-                    Text("Front Side")
-                        .font(.headline)
-                        .foregroundColor(.blue)
-                        .frame(maxWidth: .infinity)
-                        .multilineTextAlignment(.center)
+                    SectionHeader("Front Side", systemImage: "tag.fill")
                     
                     bagTagSide(interactive: false)
                         .padding(1)
-                        .background(Color(white: 0.95))
-                        .cornerRadius(12)
-                        .overlay(RoundedRectangle(cornerRadius: 12)
-                            .stroke(Color.gray.opacity(0.5), lineWidth: 3.5))
-                        .shadow(radius: 3)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
+                            .stroke(AppTheme.cardStroke, lineWidth: 1))
+                        .shadow(color: AppTheme.cardShadow, radius: 12, x: 0, y: 6)
                 }
             }
             .padding()
@@ -213,8 +204,9 @@ struct BagTagView: View {
         .coordinateSpace(name: "BagTagSpace")
         // The bag tag is drawn like a printed paper tag (black ink on white), so this
         // screen always uses light colors. In Dark Mode the black labels were on black.
-        .background(Color(white: 0.97).ignoresSafeArea())
+        .background(AppBackground())
         .environment(\.colorScheme, .light)
+        .animation(AppTheme.Motion.spring, value: showSettings)
         
         if let field = showDescriptionFor {
             VStack(spacing: 12) {

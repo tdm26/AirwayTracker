@@ -28,7 +28,18 @@ final class NextArrivalsWidgetFeed {
 
     private var boardItems: [NextArrivalItem] = []
     private var liveItems: [String: (item: NextArrivalItem, at: Date)] = [:]
-    private var subscriptions: [ObjectIdentifier: AnyCancellable] = [:]
+    /// One per fetcher. The fetcher is held weakly so a closed screen's
+    /// fetcher can be dropped (these used to pile up forever, and a new fetcher
+    /// that reused a freed one's memory address was never followed).
+    private final class Subscription {
+        weak var fetcher: FlightFetcher?
+        let cancellable: AnyCancellable
+        init(fetcher: FlightFetcher, cancellable: AnyCancellable) {
+            self.fetcher = fetcher
+            self.cancellable = cancellable
+        }
+    }
+    private var subscriptions: [ObjectIdentifier: Subscription] = [:]
     private var lastReloadKey: String?
     private var pendingWrite: DispatchWorkItem?
 
@@ -38,16 +49,18 @@ final class NextArrivalsWidgetFeed {
 
     /// Follow a fetcher's arrivals and gates. Safe to call for every FlightFetcher.
     func attach(_ fetcher: FlightFetcher) {
+        subscriptions = subscriptions.filter { $0.value.fetcher != nil }
         let key = ObjectIdentifier(fetcher)
-        guard subscriptions[key] == nil else { return }
+        if let existing = subscriptions[key], existing.fetcher === fetcher { return }
 
-        subscriptions[key] = fetcher.$arrivals
+        let cancellable = fetcher.$arrivals
             .combineLatest(fetcher.$arrivalGateOverride)
             .debounce(for: .seconds(1), scheduler: DispatchQueue.main)
             .sink { [weak self, weak fetcher] arrivals, _ in
                 guard let self, let fetcher, !arrivals.isEmpty else { return }
                 self.boardChanged(arrivals, fetcher: fetcher)
             }
+        subscriptions[key] = Subscription(fetcher: fetcher, cancellable: cancellable)
     }
 
     /// A flight card worked out its stage. Only live-radar and FlightStats times

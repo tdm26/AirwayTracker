@@ -15,6 +15,7 @@
 import Foundation
 import Network
 import SwiftUI
+import UIKit
 
 // MARK: - Network status
 
@@ -44,6 +45,48 @@ final class NetworkMonitor: ObservableObject {
             }
         }
         monitor.start(queue: queue)
+    }
+}
+
+// MARK: - Foreground / background
+
+/// Whether the app is open on screen. The radar feed, rain radar and other
+/// timers check it so nothing downloads while the phone is locked or another
+/// app is in front, and they catch up as soon as the app is opened again.
+@MainActor
+final class AppActivity: ObservableObject {
+    static let shared = AppActivity()
+
+    @Published private(set) var isActive = true
+
+    private var observers: [NSObjectProtocol] = []
+
+    private init() {}
+
+    /// Call once at launch.
+    func start() {
+        guard observers.isEmpty else { return }
+        // A background launch (push notification) shouldn't start polling.
+        isActive = UIApplication.shared.applicationState != .background
+
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(
+            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { AppActivity.shared.setActive(true) }
+        })
+        // didEnterBackground, not willResignActive: pulling down Control
+        // Center resigns active but the app is still on screen.
+        observers.append(center.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { AppActivity.shared.setActive(false) }
+        })
+    }
+
+    private func setActive(_ active: Bool) {
+        guard isActive != active else { return }
+        isActive = active
     }
 }
 

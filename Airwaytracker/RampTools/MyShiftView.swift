@@ -8,14 +8,16 @@
 //
 
 import SwiftUI
+import UserNotifications
 
 struct MyShiftView: View {
-    @StateObject private var fetcher = FlightFetcher()
+    @ObservedObject private var fetcher = FlightFetcher.shared
     @ObservedObject private var store = TurnaroundStore.shared
     @ObservedObject private var trackedStore = TrackedFlightsStore.shared
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var showSettings = false
+    @State private var summary: ShiftSummary?
 
     private var shift: RampShift { store.shift ?? RampShift() }
 
@@ -61,6 +63,29 @@ struct MyShiftView: View {
                     }
                     .buttonStyle(.plain)
 
+                    if store.shift != nil {
+                        Button(action: openSummary) {
+                            HStack(spacing: 10) {
+                                Image(systemName: "square.and.arrow.up.on.square")
+                                    .foregroundStyle(AppTheme.accent)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Shift summary")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(AppTheme.primaryText)
+                                    Text("Arrivals, turns and times, ready to share")
+                                        .font(.caption)
+                                        .foregroundStyle(AppTheme.secondaryText)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .foregroundStyle(AppTheme.tertiaryText)
+                            }
+                            .glassCard(padding: 14)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
                     Spacer(minLength: 20)
                 }
                 .padding(.horizontal, AppTheme.screenPadding)
@@ -80,7 +105,13 @@ struct MyShiftView: View {
                 .accessibilityLabel("Shift settings")
             }
         }
-        .sheet(isPresented: $showSettings) {
+        .sheet(item: summaryBinding) { item in
+            ShiftSummarySheet(summary: item.summary)
+        }
+        .sheet(isPresented: $showSettings, onDismiss: {
+            // Shift hours, gates or alert settings may have changed.
+            RampArrivalAlerts.reschedule(from: fetcher, force: true)
+        }) {
             ShiftSettingsSheet(
                 shift: shift,
                 knownGates: RampBoard.knownGates(
@@ -93,7 +124,11 @@ struct MyShiftView: View {
         }
         .onAppear {
             store.reload()
-            fetcher.fetchBGR()
+            fetcher.fetchBGRIfStale()
+        }
+        // Each board refresh re-plans the "lands in 10 min" alerts with the newest times.
+        .onReceive(fetcher.$arrivals) { _ in
+            RampArrivalAlerts.reschedule(from: fetcher)
         }
         .onChange(of: scenePhase) {
             if scenePhase == .active {
@@ -181,6 +216,23 @@ struct MyShiftView: View {
         }
     }
 
+    private func openSummary() {
+        store.reload()
+        summary = ShiftSummary.make(
+            shift: shift,
+            arrivals: RampBoard.arrivals(from: fetcher),
+            records: store.records
+        )
+    }
+
+    /// ShiftSummary isn't Identifiable, so wrap it for `.sheet(item:)`.
+    private var summaryBinding: Binding<IdentifiedSummary?> {
+        Binding(
+            get: { summary.map { IdentifiedSummary(summary: $0) } },
+            set: { if $0 == nil { summary = nil } }
+        )
+    }
+
     private func startTurn(for arrival: RampArrival, now: Date) {
         guard let gate = arrival.gate else { return }
         let departure = RampBoard.nextDeparture(
@@ -190,6 +242,11 @@ struct MyShiftView: View {
         )
         store.start(gate: gate, arrival: arrival, departure: departure, at: now)
     }
+}
+
+private struct IdentifiedSummary: Identifiable {
+    let summary: ShiftSummary
+    var id: Date { summary.start }
 }
 
 // MARK: - Row
@@ -291,6 +348,11 @@ private struct ShiftSettingsSheet: View {
     let knownGates: [String]
     let onSave: (RampShift) -> Void
 
+    @AppStorage(RampArrivalAlerts.enabledKey) private var alertsEnabled = true
+    @AppStorage(RampArrivalAlerts.leadMinutesKey) private var leadMinutes = RampArrivalAlerts.defaultLeadMinutes
+    @AppStorage(RampArrivalAlerts.landingNowKey) private var landingNow = false
+    @AppStorage(RampArrivalAlerts.shiftEndKey) private var shiftEndReminder = true
+
     init(shift: RampShift, knownGates: [String], onSave: @escaping (RampShift) -> Void) {
         _shift = State(initialValue: shift)
         self.knownGates = knownGates
@@ -339,6 +401,26 @@ private struct ShiftSettingsSheet: View {
                 Section {
                     Toggle("Always show flights I'm tracking", isOn: $shift.includeTracked)
                 }
+
+                Section {
+                    Toggle("Heads-up before landing", isOn: $alertsEnabled)
+                    if alertsEnabled {
+                        Picker("Alert me", selection: $leadMinutes) {
+                            ForEach(RampArrivalAlerts.leadChoices, id: \.self) { minutes in
+                                Text("\(minutes) min before").tag(minutes)
+                            }
+                        }
+                        Toggle("Also when it lands", isOn: $landingNow)
+                        Toggle("Shift summary reminder", isOn: $shiftEndReminder)
+                    }
+                } header: {
+                    Text("Arrival alerts")
+                } footer: {
+                    Text("For arrivals on your shift and at your gates, for example \"AA 5891 lands in \(leadMinutes) min, Gate 3\". Times follow live radar when the app has it, and update each time the board refreshes.")
+                }
+                .onChange(of: alertsEnabled) {
+                    if alertsEnabled { requestNotificationPermission() }
+                }
             }
             // The shift is in Bangor time, whatever time zone the phone is set to.
             .environment(\.timeZone, RampShift.bangorTimeZone)
@@ -356,6 +438,11 @@ private struct ShiftSettingsSheet: View {
                 }
             }
         }
+    }
+
+    private func requestNotificationPermission() {
+        UNUserNotificationCenter.current()
+            .requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
     /// DatePicker works in Dates; the shift stores minutes after midnight, Bangor time.

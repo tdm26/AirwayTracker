@@ -66,7 +66,7 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var displayName: String = ""
-    @StateObject private var flightFetcher = FlightFetcher()
+    @ObservedObject private var flightFetcher = FlightFetcher.shared
     @ObservedObject private var weather = WeatherService.shared
     @ObservedObject private var trackedStore = TrackedFlightsStore.shared
     @ObservedObject private var favoritesStore = FavoritesStore.shared
@@ -75,190 +75,338 @@ struct HomeView: View {
 
     @State private var planeRefreshID = UUID()
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// What the right-hand pane shows on iPad.
+    @State private var splitSelection: HomeDestination = .board
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+
     private let quickColumns = [
         GridItem(.flexible(), spacing: 12),
         GridItem(.flexible(), spacing: 12)
     ]
 
     var body: some View {
-        NavigationView {
-            ZStack {
-                AppBackground()
+        if usesSplitLayout {
+            // iPad: the dashboard on the left, and what you picked on the right.
+            // The flight board and the live map sit side by side when there's room.
+            NavigationSplitView(columnVisibility: $columnVisibility) {
+                dashboard
+                    .navigationSplitViewColumnWidth(min: 340, ideal: 390, max: 460)
+            } detail: {
+                splitDetail
+            }
+            .navigationSplitViewStyle(.balanced)
+            .tint(AppTheme.accent)
+        } else {
+            NavigationView {
+                dashboard
+            }
+            .navigationViewStyle(.stack)
+            .tint(AppTheme.accent)
+        }
+    }
 
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+    // MARK: - Layout
 
-                        // Only shows while there's no connection.
-                        OfflineBanner(message: "You're offline. Showing the last saved flights and weather.")
+    /// Split view only on iPad at full or wide size. iPad Slide Over and narrow
+    /// Split View windows get the iPhone layout.
+    private var usesSplitLayout: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
+    }
 
-                        // Greeting + takeoff animation, together in one card so the
-                        // plane can never fly over the text again.
-                        heroCard
+    /// iPhone held sideways: lay the dashboard out in two columns.
+    private var isPhoneLandscape: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && verticalSizeClass == .compact
+    }
 
-                        // The flight board is what you open most, so it comes first.
-                        NavigationLink(destination: FlightListView()) {
-                            AirportCardView(
-                                code: "BGR",
-                                city: "Bangor International · Today",
-                                arrivals: flightFetcher.todayAAArrivals.count,
-                                departures: flightFetcher.todayAADepartures.count,
-                                nextArrival: nextArrivalText
-                            )
-                        }
-                        .buttonStyle(.plain)
+    private var dashboard: some View {
+        ZStack {
+            AppBackground()
 
-                        // Search any flight in the world, not just BGR's.
-                        NavigationLink(destination: FlightSearchView()) {
-                            HStack(spacing: 10) {
-                                Image(systemName: "magnifyingglass")
-                                    .foregroundStyle(AppTheme.accent)
-                                Text("Find any flight by number, tail or route")
-                                    .font(.subheadline)
-                                    .foregroundStyle(AppTheme.secondaryText)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                                Spacer(minLength: 0)
+            ScrollView(.vertical, showsIndicators: false) {
+                Group {
+                    if isPhoneLandscape {
+                        HStack(alignment: .top, spacing: AppTheme.Spacing.l) {
+                            VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+                                primaryColumn
                             }
-                            .glassCard(padding: 14)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-
-                        // FAA delays, de-icing and runway in use at BGR and its hubs.
-                        AirportStatusCard()
-
-                        // Starred flights and how they're doing today.
-                        favoritesTodaySection
-
-                        // Quick Access: a two-column grid, so every card fits on screen.
-                        VStack(alignment: .leading, spacing: 12) {
-                            SectionHeader("Quick Access", systemImage: "square.grid.2x2.fill")
-
-                            LazyVGrid(columns: quickColumns, spacing: 12) {
-                                NavigationLink(destination: MyShiftView()) {
-                                    FeatureCardView(
-                                        title: "My Shift",
-                                        subtitle: "Only your arrivals",
-                                        icon: "person.badge.clock.fill",
-                                        color: Color(red: 0.95, green: 0.55, blue: 0.25)
-                                    )
-                                }
-
-                                NavigationLink(destination: TurnaroundView()) {
-                                    FeatureCardView(
-                                        title: "Turnarounds",
-                                        subtitle: turnaroundSubtitle,
-                                        icon: "timer",
-                                        color: Color(red: 0.20, green: 0.62, blue: 0.95)
-                                    )
-                                }
-
-                                NavigationLink(destination: MapairplaneView()) {
-                                    FeatureCardView(
-                                        title: "Track Aircraft",
-                                        subtitle: "Live radar map",
-                                        icon: "map.fill",
-                                        color: AppTheme.accent
-                                    )
-                                }
-
-                                NavigationLink(destination: SharedFlightsView()) {
-                                    FeatureCardView(
-                                        title: "Shared Flights",
-                                        subtitle: sharedFlightsSubtitle,
-                                        icon: "person.2.wave.2.fill",
-                                        color: Color(red: 0.62, green: 0.48, blue: 1.0)
-                                    )
-                                }
-
-                                NavigationLink(destination: FavoritesView()) {
-                                    FeatureCardView(
-                                        title: "Favorites",
-                                        subtitle: favoritesSubtitle,
-                                        icon: "star.fill",
-                                        color: AppTheme.warning
-                                    )
-                                }
-
-                                NavigationLink(destination: LogbookView()) {
-                                    FeatureCardView(
-                                        title: "Logbook",
-                                        subtitle: logbookSubtitle,
-                                        icon: "book.pages.fill",
-                                        color: Color(red: 0.25, green: 0.72, blue: 0.80)
-                                    )
-                                }
-
-                                NavigationLink(destination: BagTagView()) {
-                                    FeatureCardView(
-                                        title: "Bag Tag",
-                                        subtitle: "Scan & view",
-                                        icon: "barcode.viewfinder",
-                                        color: AppTheme.positive
-                                    )
-                                }
-
-                                NavigationLink(destination: FlashcardsView()) {
-                                    FeatureCardView(
-                                        title: "Flash Cards",
-                                        subtitle: "Quiz & test",
-                                        icon: "book.closed.fill",
-                                        color: AppTheme.danger
-                                    )
-                                }
+                            VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+                                secondaryColumn
                             }
-                            .buttonStyle(.plain)
                         }
-
-                        // Weather Panel
-                        WeatherPView(service: weather)
-
-                        Spacer(minLength: 20)
-                    }
-                    .padding(.horizontal, AppTheme.screenPadding)
-                    .padding(.top, 8)
-                    .onAppear {
-                        loadUserName()
-                        flightFetcher.fetchBGR()
-                        trackedStore.start()
-                        favoritesStore.start()
-                        logbookStore.start()
-                        turnaroundStore.reload()
-
-                        // 🔁 restart the airplane animation when returning to Home
-                        planeRefreshID = UUID()
+                    } else {
+                        VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+                            primaryColumn
+                            secondaryColumn
+                        }
                     }
                 }
-                .refreshable {
-                    await AirportDelayService.shared.refresh(force: true)
-                    await weather.refresh(force: true)
-                    await MainActor.run { flightFetcher.fetchBGR() }
+                .padding(.horizontal, AppTheme.screenPadding)
+                .padding(.top, 8)
+                .padding(.bottom, 20)
+                .onAppear {
+                    loadUserName()
+                    flightFetcher.fetchBGRIfStale()
+                    trackedStore.start()
+                    favoritesStore.start()
+                    logbookStore.start()
+                    turnaroundStore.reload()
+
+                    // 🔁 restart the airplane animation when returning to Home
+                    planeRefreshID = UUID()
                 }
             }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    NavigationLink(destination: ProfileView(isLoggedIn: $isLoggedIn)) {
-                        Image(systemName: "person.crop.circle")
-                            .font(.title2)
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityLabel("Profile")
-                }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            // Keep weather live while Home is on screen.
-            .onAppear { weather.startAutoRefresh() }
-            // Keep each favorite's "today" status in step with the board.
-            .onChange(of: flightFetcher.lastUpdated) { favoritesStore.ingest(flightFetcher) }
-            .onChange(of: favoritesStore.favorites) { favoritesStore.ingest(flightFetcher) }
-            .onDisappear { weather.stopAutoRefresh() }
-            .onChange(of: scenePhase) {
-                if scenePhase == .active {
-                    Task { await weather.refresh() }
+            .refreshable {
+                await AirportDelayService.shared.refresh(force: true)
+                await weather.refresh(force: true)
+                await MainActor.run {
+                    flightFetcher.fetchBGR()
+                    Haptics.success()
                 }
             }
         }
-        .navigationViewStyle(.stack)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                homeLink(.profile) {
+                    Image(systemName: "person.crop.circle.fill")
+                        .symbolRenderingMode(.hierarchical)
+                        .font(.title2)
+                        .foregroundStyle(AppTheme.accent)
+                }
+                .accessibilityLabel("Profile")
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        // Keep weather live while Home is on screen.
+        .onAppear { weather.startAutoRefresh() }
+        // Keep each favorite's "today" status in step with the board.
+        .onChange(of: flightFetcher.lastUpdated) { favoritesStore.ingest(flightFetcher) }
+        .onChange(of: favoritesStore.favorites) { favoritesStore.ingest(flightFetcher) }
+        .onDisappear { weather.stopAutoRefresh() }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active {
+                Task { await weather.refresh() }
+                // Back from the background: the saved board is already on
+                // screen; fetch a fresh one behind it.
+                flightFetcher.fetchBGRIfStale(maxAge: 60)
+            }
+        }
+    }
+
+    /// Greeting, flight board, search, airport status and favorites.
+    @ViewBuilder
+    private var primaryColumn: some View {
+        // Only shows while there's no connection.
+        OfflineBanner(message: "You're offline. Showing the last saved flights and weather.")
+
+        // Greeting + takeoff animation, together in one card so the
+        // plane can never fly over the text again.
+        heroCard
+            .appearAnimation(order: 0)
+
+        // The flight board is what you open most, so it comes first.
+        homeLink(.board) {
+            AirportCardView(
+                code: "BGR",
+                city: "Bangor International · Today",
+                arrivals: flightFetcher.todayAAArrivals.count,
+                departures: flightFetcher.todayAADepartures.count,
+                nextArrival: nextArrivalText
+            )
+        }
+        .appearAnimation(order: 1)
+
+        // Search any flight in the world, not just BGR's.
+        homeLink(.search) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(AppTheme.accent)
+                Text("Find any flight by number, tail or route")
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(AppTheme.tertiaryText)
+                    .accessibilityHidden(true)
+            }
+            .glassCard(padding: 14)
+            .contentShape(Rectangle())
+        }
+        .appearAnimation(order: 2)
+
+        // FAA delays, de-icing and runway in use at BGR and its hubs.
+        AirportStatusCard()
+            .appearAnimation(order: 3)
+
+        // Starred flights and how they're doing today.
+        favoritesTodaySection
+    }
+
+    /// Quick Access tools and the weather.
+    @ViewBuilder
+    private var secondaryColumn: some View {
+        // Quick Access: a two-column grid, so every card fits on screen.
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader("Quick Access", systemImage: "square.grid.2x2.fill")
+
+            LazyVGrid(columns: quickColumns, spacing: 12) {
+                homeLink(.myShift) {
+                    FeatureCardView(
+                        title: "My Shift",
+                        subtitle: "Only your arrivals",
+                        icon: "person.badge.clock.fill",
+                        color: Color(red: 0.95, green: 0.55, blue: 0.25)
+                    )
+                }
+
+                homeLink(.turnarounds) {
+                    FeatureCardView(
+                        title: "Turnarounds",
+                        subtitle: turnaroundSubtitle,
+                        icon: "timer",
+                        color: Color(red: 0.20, green: 0.62, blue: 0.95)
+                    )
+                }
+
+                homeLink(.map) {
+                    FeatureCardView(
+                        title: "Track Aircraft",
+                        subtitle: "Live radar map",
+                        icon: "map.fill",
+                        color: AppTheme.accent
+                    )
+                }
+
+                homeLink(.shared) {
+                    FeatureCardView(
+                        title: "Shared Flights",
+                        subtitle: sharedFlightsSubtitle,
+                        icon: "person.2.wave.2.fill",
+                        color: Color(red: 0.62, green: 0.48, blue: 1.0)
+                    )
+                }
+
+                homeLink(.favorites) {
+                    FeatureCardView(
+                        title: "Favorites",
+                        subtitle: favoritesSubtitle,
+                        icon: "star.fill",
+                        color: AppTheme.warning
+                    )
+                }
+
+                homeLink(.logbook) {
+                    FeatureCardView(
+                        title: "Logbook",
+                        subtitle: logbookSubtitle,
+                        icon: "book.pages.fill",
+                        color: Color(red: 0.25, green: 0.72, blue: 0.80)
+                    )
+                }
+
+                homeLink(.bagTag) {
+                    FeatureCardView(
+                        title: "Bag Tag",
+                        subtitle: "Scan & view",
+                        icon: "barcode.viewfinder",
+                        color: AppTheme.positive
+                    )
+                }
+
+                homeLink(.flashcards) {
+                    FeatureCardView(
+                        title: "Flash Cards",
+                        subtitle: "Quiz & test",
+                        icon: "book.closed.fill",
+                        color: AppTheme.danger
+                    )
+                }
+            }
+        }
+        .appearAnimation(order: 4)
+
+        // Weather Panel
+        WeatherPView(service: weather)
+            .appearAnimation(order: 5)
+    }
+
+    // MARK: - Navigation
+
+    /// Every place Home can open.
+    enum HomeDestination: Hashable {
+        case board, search, myShift, turnarounds, map, shared, favorites, logbook, bagTag, flashcards, profile
+    }
+
+    @ViewBuilder
+    private func destinationView(_ destination: HomeDestination) -> some View {
+        switch destination {
+        case .board: FlightListView()
+        case .search: FlightSearchView()
+        case .myShift: MyShiftView()
+        case .turnarounds: TurnaroundView()
+        case .map: MapairplaneView()
+        case .shared: SharedFlightsView()
+        case .favorites: FavoritesView()
+        case .logbook: LogbookView()
+        case .bagTag: BagTagView()
+        case .flashcards: FlashcardsView()
+        case .profile: ProfileView(isLoggedIn: $isLoggedIn)
+        }
+    }
+
+    /// A card or button that opens `destination`: pushed on iPhone, shown in the
+    /// right-hand pane on iPad (with the card outlined while it's open).
+    @ViewBuilder
+    private func homeLink<Label: View>(_ destination: HomeDestination, @ViewBuilder label: () -> Label) -> some View {
+        if usesSplitLayout {
+            let isSelected = splitSelection == destination
+            Button {
+                Haptics.selection()
+                splitSelection = destination
+            } label: {
+                label()
+                    .overlay(
+                        RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
+                            .stroke(AppTheme.accent, lineWidth: 2)
+                            .opacity(isSelected && destination != .profile ? 1 : 0)
+                    )
+            }
+            .buttonStyle(.pressableCard)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        } else {
+            NavigationLink(destination: destinationView(destination)) {
+                label()
+            }
+            .buttonStyle(.pressableCard)
+        }
+    }
+
+    /// Right-hand pane on iPad.
+    @ViewBuilder
+    private var splitDetail: some View {
+        if splitSelection == .board {
+            GeometryReader { proxy in
+                if proxy.size.width >= 900 {
+                    // Board and live map side by side.
+                    HStack(spacing: 0) {
+                        NavigationStack { FlightListView() }
+                            .frame(width: min(460, proxy.size.width * 0.42))
+                        Divider()
+                        NavigationStack { MapairplaneView() }
+                    }
+                } else {
+                    NavigationStack { FlightListView() }
+                }
+            }
+        } else {
+            NavigationStack { destinationView(splitSelection) }
+                .id(splitSelection)
+        }
     }
 
     // MARK: - Header
@@ -274,7 +422,7 @@ struct HomeView: View {
                     .foregroundStyle(AppTheme.secondaryText)
 
                 Text(greetingTitle)
-                    .font(.title.weight(.bold))
+                    .font(AppTheme.Typography.title)
                     .foregroundStyle(AppTheme.primaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -289,7 +437,7 @@ struct HomeView: View {
                     path.addLine(to: CGPoint(x: 1200, y: 1.5))
                 }
                 .stroke(
-                    Color.white.opacity(0.22),
+                    AppTheme.tertiaryText,
                     style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [14, 12])
                 )
                 .frame(height: 3)
@@ -309,16 +457,20 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            LinearGradient(
-                colors: [AppTheme.accent.opacity(0.28), AppTheme.cardFill],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            ZStack {
+                AppTheme.cardFill
+                LinearGradient(
+                    colors: [AppTheme.accent.opacity(0.30), AppTheme.accent.opacity(0.04)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
         )
         .overlay(
             RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
                 .stroke(AppTheme.cardStroke, lineWidth: 1)
         )
+        .shadow(color: AppTheme.cardShadow, radius: 10, x: 0, y: 4)
         // Keeps the plane inside the card while it climbs away.
         .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
     }
@@ -414,7 +566,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader("Your Favorites Today", systemImage: "star.fill")
 
-                NavigationLink(destination: FavoritesView()) {
+                homeLink(.favorites) {
                     VStack(spacing: 0) {
                         ForEach(today) { favorite in
                             let status = favoritesStore.todayStatus[favorite.id]
@@ -447,8 +599,8 @@ struct HomeView: View {
                     }
                     .glassCard(padding: 12)
                 }
-                .buttonStyle(.plain)
             }
+            .appearAnimation(order: 4)
         }
     }
 
@@ -478,9 +630,10 @@ struct FeatureCardView: View {
         VStack(alignment: .leading, spacing: 12) {
             Image(systemName: icon)
                 .font(.headline)
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.onAccent)
                 .frame(width: 38, height: 38)
                 .background(color.gradient, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .shadow(color: color.opacity(0.35), radius: 6, x: 0, y: 3)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(localizing: title)

@@ -28,7 +28,7 @@ struct WeatherPView: View {
                     Task { await service.refresh(force: true) }
                 } label: {
                     if service.isLoading {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(AppTheme.accent)
                     } else {
                         Image(systemName: "arrow.clockwise")
                             .font(.subheadline.weight(.semibold))
@@ -52,7 +52,7 @@ struct WeatherPView: View {
                     footer(report)
                 } else if service.isLoading {
                     HStack(spacing: 10) {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(AppTheme.accent)
                         Text("Fetching latest conditions…")
                             .foregroundStyle(AppTheme.secondaryText)
                     }
@@ -144,7 +144,7 @@ struct WeatherPView: View {
                     .textSelection(.enabled)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(AppTheme.subtleFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
 
             infoRow("Wind", windValue(report))
@@ -301,6 +301,6 @@ struct WeatherCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(AppTheme.subtleFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

@@ -129,6 +129,12 @@ private struct PersistedScheduleCache: Codable {
 
 final class FlightFetcher: ObservableObject {
 
+    /// One board for the whole app. Home, the flight list, favorites and the
+    /// ramp screens each used to make their own, so every screen re-read the
+    /// saved board and downloaded it again; now opening the list from Home
+    /// shows the board Home already has.
+    static let shared = FlightFetcher()
+
     @Published var arrivals: [Flight] = []
     @Published var departures: [Flight] = []
     @Published var lastUpdated: Date? = nil
@@ -218,8 +224,24 @@ final class FlightFetcher: ObservableObject {
     // MARK: - PUBLIC FETCH
     // ======================================================
 
+    /// A board download is under way (main thread only). Several screens ask
+    /// for the board as they open; they share one download.
+    private var boardRequestInFlight = false
+
+    /// Downloads the board only if the last good copy is older than `maxAge`.
+    /// Screens call this when they open, so going back and forth doesn't
+    /// re-download a board that's seconds old.
+    func fetchBGRIfStale(maxAge: TimeInterval = 30) {
+        if let lastUpdated, Date().timeIntervalSince(lastUpdated) < maxAge {
+            return
+        }
+        fetchBGR()
+    }
+
     func fetchBGR() {
         publishScheduleFromCache(for: Date())
+
+        guard !boardRequestInFlight else { return }
 
         guard let url = URL(string: "https://www.alpinesystemsinc.com/remote/bgr.html")
         else { return }
@@ -233,9 +255,11 @@ final class FlightFetcher: ObservableObject {
         )
 
         log("fetching BGR board")
+        boardRequestInFlight = true
 
         URLSession.shared.dataTask(with: request) { [weak self] data, _, error in
             guard let self = self else { return }
+            DispatchQueue.main.async { self.boardRequestInFlight = false }
 
             if let error = error {
                 self.handleFetchFailure("BGR board network error: \(error.localizedDescription)")
@@ -1009,9 +1033,10 @@ private extension FlightFetcher {
         }
     }
 
+    private static let logTimestampFormatter = ISO8601DateFormatter()
+
     func log(_ message: String) {
-        let formatter = ISO8601DateFormatter()
-        let entry = "[\(formatter.string(from: Date()))] \(message)"
+        let entry = "[\(Self.logTimestampFormatter.string(from: Date()))] \(message)"
         diagnostics.insert(entry, at: 0)
         diagnostics = Array(diagnostics.prefix(40))
         print("✈️ [BGR Ops] \(message)")
