@@ -79,6 +79,7 @@ struct LogbookEditView: View {
                     }
                 }
             }
+            .appScreenBackground()
             .navigationTitle(isNew ? "Add to Logbook" : "Edit Flight")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

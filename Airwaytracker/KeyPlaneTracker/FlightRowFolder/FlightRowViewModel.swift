@@ -146,25 +146,25 @@ final class FlightRowViewModel: ObservableObject {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased()
 
-        if normalized.contains("CANCEL") { return .red }
+        if normalized.contains("CANCEL") { return AppTheme.danger }
 
         if let timing = arrivalTiming() {
             let scheduled = timing.scheduled
             if let actualOrEta = timing.actualOrEta {
-                if actualOrEta < scheduled { return .green }
-                if actualOrEta > scheduled { return .orange }
+                if actualOrEta < scheduled { return AppTheme.positive }
+                if actualOrEta > scheduled { return AppTheme.warning }
             }
         }
 
-        if normalized.contains("DELAY")    { return .orange }
-        if normalized.contains("EARLY")    { return .green }
-        if normalized.contains("ON TIME")  { return .blue }
+        if normalized.contains("DELAY")    { return AppTheme.warning }
+        if normalized.contains("EARLY")    { return AppTheme.positive }
+        if normalized.contains("ON TIME")  { return AppTheme.accent }
 
         if dateWithTime(flight.remarks, on: flight.date) != nil {
-            return .blue
+            return AppTheme.accent
         }
 
-        return .secondary
+        return AppTheme.secondaryText
     }
 
     // ------------------------------------------------------------

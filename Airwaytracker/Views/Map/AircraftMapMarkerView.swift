@@ -64,6 +64,12 @@ struct AircraftMapMarkerView: View {
             }
 
             if prefers3D {
+                // Thin ring in the airline's color so 3D planes are easy to tell apart.
+                Circle()
+                    .strokeBorder(AirlineBrand.lookup(aircraft.callsign).color.opacity(isSelected ? 0 : 0.75), lineWidth: 2)
+                    .frame(width: side * 0.5, height: side * 0.5)
+                    .allowsHitTesting(false)
+
                 Aircraft3DMarkerView(
                     model: aircraft.modelDescriptor,
                     headingDegrees: modelHeading,
@@ -79,7 +85,8 @@ struct AircraftMapMarkerView: View {
                 PlaceholderAircraftMarkerView(
                     headingDegrees: aircraft.displayHeading ?? 0,
                     mapHeadingDegrees: mapHeadingDegrees,
-                    isSelected: isSelected
+                    isSelected: isSelected,
+                    airline: aircraft.callsign
                 )
             }
         }

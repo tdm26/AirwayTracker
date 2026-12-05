@@ -50,7 +50,7 @@ struct FlightSearchDetailView: View {
                         WheresMyPlaneSection(flight: flight)
                     } else if isLoading {
                         ProgressView("Loading \(query.title)…")
-                            .tint(.white)
+                            .tint(AppTheme.accent)
                             .foregroundStyle(AppTheme.secondaryText)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 40)
@@ -67,7 +67,6 @@ struct FlightSearchDetailView: View {
         }
         .navigationTitle(query.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .task {
             if flight == nil { await load() }
         }
@@ -254,7 +253,7 @@ struct WheresMyPlaneSection: View {
                     }
                 } else if isLoading {
                     HStack(spacing: 8) {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(AppTheme.accent)
                         Text("Finding \(tail)…")
                             .font(.subheadline)
                             .foregroundStyle(AppTheme.secondaryText)

@@ -44,7 +44,6 @@ struct SharedFlightsView: View {
         }
         .navigationTitle("Shared Flights")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .onAppear {
             store.start()
             Task { await store.ensureShareCode() }
@@ -118,7 +117,7 @@ struct SharedFlightsView: View {
                             .foregroundStyle(AppTheme.primaryText)
                             .textSelection(.enabled)
                     } else if store.isWorking {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(AppTheme.accent)
                     } else {
                         Button("Create code") {
                             Task { await store.ensureShareCode() }

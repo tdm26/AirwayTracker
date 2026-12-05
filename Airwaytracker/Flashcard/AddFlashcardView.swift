@@ -21,42 +21,42 @@ struct AddFlashcardView: View {
     @AppStorage("flashcardsUploaded") private var flashcardsUploaded: Bool = false // Make sure the default is set to false
     var body: some View {
         VStack(spacing: 20) {
-            Text("Add New Flashcard")
-                .font(.title)
-                .bold()
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.m) {
+                Text("Question")
+                    .font(AppTheme.Typography.eyebrow)
+                    .foregroundStyle(AppTheme.secondaryText)
+                TextField("e.g. What is BGR's longest runway?", text: $question)
+                    .padding(12)
+                    .background(AppTheme.subtleFill, in: RoundedRectangle(cornerRadius: AppTheme.Radius.control, style: .continuous))
 
-            TextField("Enter question", text: $question)
-                .textFieldStyle(RoundedBorderTextFieldStyle())
-                .padding(.horizontal)
-
-            // Answers are often a sentence or two, so let the field grow.
-            TextField("Enter answer", text: $answer, axis: .vertical)
-                .lineLimit(2...6)
-                .textFieldStyle(RoundedBorderTextFieldStyle())
-                .padding(.horizontal)
+                Text("Answer")
+                    .font(AppTheme.Typography.eyebrow)
+                    .foregroundStyle(AppTheme.secondaryText)
+                    .padding(.top, 4)
+                // Answers are often a sentence or two, so let the field grow.
+                TextField("Type the answer", text: $answer, axis: .vertical)
+                    .lineLimit(2...6)
+                    .padding(12)
+                    .background(AppTheme.subtleFill, in: RoundedRectangle(cornerRadius: AppTheme.Radius.control, style: .continuous))
+            }
+            .glassCard()
 
             Button(action: saveFlashcard) {
-                Text("Save")
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(canSave ? Color.blue : Color.gray)
-                    .foregroundColor(.white)
-                    .cornerRadius(10)
-                    .padding(.horizontal)
+                Label("Save Card", systemImage: "checkmark")
             }
+            .buttonStyle(PrimaryButtonStyle())
             .disabled(!canSave)
 
             Spacer()
 
             if !flashcardsUploaded {
-                Button("Add Training Flashcards") {
+                Button {
                     // Only mark as done if the upload could actually start (user signed in).
                     flashcardsUploaded = uploadTrainingFlashcards()
+                } label: {
+                    Label("Add Training Flashcards", systemImage: "square.stack.3d.down.right.fill")
                 }
-                .padding()
-                .background(Color.orange)
-                .foregroundColor(.white)
-                .cornerRadius(12)
+                .buttonStyle(SecondaryButtonStyle(color: AppTheme.warning))
                 .padding(.bottom)
             }
 
@@ -73,6 +73,7 @@ struct AddFlashcardView: View {
         }
         
         .padding()
+        .background(AppBackground())
         .navigationTitle("Add Flashcard")
         .overlay(
             isSaving ?

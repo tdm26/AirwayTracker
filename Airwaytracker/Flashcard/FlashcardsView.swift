@@ -47,30 +47,34 @@ struct FlashcardsView: View {
 
     var body: some View {
         ZStack {
-            // Full-screen background (adapts to Dark Mode; the card itself stays white)
-            Color(.systemGroupedBackground)
-                .ignoresSafeArea()
+            AppBackground()
 
             VStack {
                 // Header
-                HStack {
-                    Text("Flashcards")
-                        .font(.title3.bold())
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Flashcards")
+                            .font(AppTheme.Typography.title)
+                            .foregroundStyle(AppTheme.primaryText)
+                        // "1 card" / "5 cards": the plural forms live in Localizable.xcstrings.
+                        Text("\(flashcards.count) cards")
+                            .font(.subheadline)
+                            .foregroundStyle(AppTheme.secondaryText)
+                            .contentTransition(.numericText())
+                    }
                     Spacer()
-                    // "1 card" / "5 cards": the plural forms live in Localizable.xcstrings.
-                    Text("\(flashcards.count) cards")
-                        .font(.headline)
-                        .foregroundColor(.secondary)
-                    HStack(spacing: 16) {
+                    HStack(spacing: 12) {
                         Button {
+                            Haptics.tap()
                             isEditing.toggle()
                         } label: {
                             Image(systemName: isEditing
                                   ? "checkmark.circle.fill"
                                   : "pencil.circle.fill")
                                 .resizable()
-                                .frame(width: 30, height: 30)
-                                .foregroundColor(.orange)
+                                .frame(width: 32, height: 32)
+                                .symbolRenderingMode(.hierarchical)
+                                .foregroundStyle(AppTheme.warning)
                         }
                         .accessibilityLabel(isEditing ? "Done editing" : "Edit flashcards")
                         Button {
@@ -78,14 +82,24 @@ struct FlashcardsView: View {
                         } label: {
                             Image(systemName: "plus.circle.fill")
                                 .resizable()
-                                .frame(width: 30, height: 30)
-                                .foregroundColor(.blue)
+                                .frame(width: 32, height: 32)
+                                .symbolRenderingMode(.hierarchical)
+                                .foregroundStyle(AppTheme.accent)
                         }
                         .accessibilityLabel("Add flashcard")
                     }
                 }
                 .padding(.horizontal)
                 .padding(.top, 8)
+
+                // Progress through the deck.
+                if !flashcards.isEmpty {
+                    ProgressView(value: Double(min(currentCardIndex, flashcards.count - 1) + 1), total: Double(flashcards.count))
+                        .tint(AppTheme.accent)
+                        .padding(.horizontal)
+                        .animation(AppTheme.Motion.spring, value: currentCardIndex)
+                        .accessibilityLabel("Card \(min(currentCardIndex, flashcards.count - 1) + 1) of \(flashcards.count)")
+                }
 
                 if let message = flashcardAddedMessage {
                     Text(message)
@@ -101,58 +115,59 @@ struct FlashcardsView: View {
                 if flashcards.isEmpty {
                     // Previously this said "Loading..." forever when the deck was empty,
                     // the user was signed out, or Firestore returned an error.
-                    VStack(spacing: 12) {
+                    Group {
                         if isLoading {
-                            ProgressView()
-                            Text("Loading…")
-                                .foregroundColor(.secondary)
+                            LoadingStateView(message: "Loading your cards…")
                         } else if let loadError {
-                            Image(systemName: "exclamationmark.triangle")
-                                .font(.title)
-                                .foregroundColor(.orange)
-                            Text(loadError)
-                                .multilineTextAlignment(.center)
-                                .foregroundColor(.secondary)
+                            ErrorStateView(
+                                title: "Couldn't load your cards",
+                                message: loadError,
+                                retry: retryLoading
+                            )
                         } else {
-                            Image(systemName: "rectangle.stack.badge.plus")
-                                .font(.largeTitle)
-                                .foregroundColor(.secondary)
-                            Text("No flashcards yet")
-                                .font(.headline)
-                            Text("Tap + to add your first card.")
-                                .foregroundColor(.secondary)
+                            EmptyStateView(
+                                systemImage: "rectangle.stack.badge.plus",
+                                title: "No flashcards yet",
+                                message: "Make cards for airport codes, aircraft types or anything you want to learn.",
+                                actionTitle: "Add a Card",
+                                action: { navigateToAddCard = true }
+                            )
                         }
                     }
-                    .padding()
+                    .frame(maxHeight: 420)
                 } else {
                     ZStack {
                         VStack(spacing: 0) {
                             // Feedback banner
                             ZStack {
                                 Rectangle()
-                                    .fill(feedbackColor.opacity(liveFeedback == nil ? 0.1 : 0.7))
+                                    .fill(liveFeedback == nil ? AppTheme.accent.opacity(0.10) : feedbackColor.opacity(0.85))
                                     .frame(height: 60)
-                                    .cornerRadius(12, corners: [.topLeft, .topRight])
                                 if let fb = liveFeedback {
-                                    Text(fb)
+                                    Label(fb, systemImage: feedbackColor == AppTheme.positive ? "checkmark.circle.fill" : "arrow.counterclockwise.circle.fill")
                                         .font(.headline)
                                         .foregroundColor(.white)
+                                } else {
+                                    Text("Card \(min(currentCardIndex, flashcards.count - 1) + 1) of \(flashcards.count)")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(AppTheme.secondaryText)
                                 }
                             }
 
                             VStack(spacing: 16) {
                                 let card = flashcards[min(currentCardIndex, flashcards.count - 1)]
                                 Text(card.question)
-                                    .font(.title)
-                                    .foregroundColor(.black)
+                                    .font(.system(.title, design: .rounded, weight: .bold))
+                                    .foregroundStyle(AppTheme.primaryText)
                                     .multilineTextAlignment(.center)
                                     .minimumScaleFactor(0.6)
                                 if showAnswer {
                                     Text(card.answer)
-                                        .font(.title2)
-                                        .foregroundColor(.green)
+                                        .font(.system(.title2, design: .rounded, weight: .semibold))
+                                        .foregroundStyle(AppTheme.positive)
                                         .multilineTextAlignment(.center)
                                         .minimumScaleFactor(0.6)
+                                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
                                 } else {
                                     Spacer().frame(height: 30)
                                 }
@@ -163,12 +178,10 @@ struct FlashcardsView: View {
                                             deleteFlashcard(card)
                                         } label: {
                                             Image(systemName: "trash.fill")
-                                                .foregroundColor(.red)
+                                                .foregroundStyle(AppTheme.danger)
                                                 .font(.title2)
                                                 .padding()
-                                                .background(Color.white)
-                                                .clipShape(Circle())
-                                                .shadow(radius: 2)
+                                                .background(AppTheme.danger.opacity(0.12), in: Circle())
                                         }
                                         .accessibilityLabel("Delete flashcard")
                                     }
@@ -176,15 +189,21 @@ struct FlashcardsView: View {
                             }
                             .padding()
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(Color.white)
                         }
                         // A fixed 330x600 card overflowed smaller iPhones (SE / mini) and
                         // pushed the buttons off screen. Size to the available space instead.
                         .frame(maxWidth: 360, maxHeight: 600)
-                        .background(Color.white)
-                        .cornerRadius(12)
-                        .shadow(radius: 10)
+                        .background(AppTheme.elevatedFill)
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.hero, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: AppTheme.Radius.hero, style: .continuous)
+                                .stroke(AppTheme.cardStroke, lineWidth: 1)
+                        )
+                        .shadow(color: Color.black.opacity(0.15), radius: 16, x: 0, y: 8)
+                        // Tilts a little as you drag, like a real card.
+                        .rotationEffect(.degrees(Double(cardOffset.width) / 25))
                         .offset(cardOffset)
+                        .animation(AppTheme.Motion.spring, value: showAnswer)
                         .gesture(cardDragGesture)
                         .gesture(cardDoubleTapGesture)
                     }
@@ -194,16 +213,18 @@ struct FlashcardsView: View {
                 Spacer()
 
                 // Action buttons
-                HStack(spacing: 16) {
+                HStack(spacing: 12) {
                     Button(showAnswer ? "Hide Answer" : "Show Answer") {
+                        Haptics.tap()
                         showAnswer.toggle()
                     }
-                    .buttonStyle(PrimaryButtonStyle(background: .white, foreground: .black))
+                    .buttonStyle(SecondaryButtonStyle())
 
                     Button("Next Card") {
+                        Haptics.selection()
                         moveToNextCard()
                     }
-                    .buttonStyle(PrimaryButtonStyle(background: .blue, foreground: .white))
+                    .buttonStyle(PrimaryButtonStyle())
 
                     if !reviewedFlashcards.isEmpty || !needsReviewFlashcards.isEmpty {
                         NavigationLink(
@@ -215,11 +236,9 @@ struct FlashcardsView: View {
                         ) {
                             Image(systemName: "list.bullet.rectangle")
                                 .font(.headline)
-                                .foregroundColor(.white)
-                                .padding()
-                                .background(Color.blue)
-                                .cornerRadius(10)
-                                .shadow(radius: 4)
+                                .foregroundStyle(AppTheme.accent)
+                                .frame(width: 50, height: 50)
+                                .background(AppTheme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: AppTheme.Radius.control, style: .continuous))
                         }
                     }
                 }
@@ -246,11 +265,13 @@ struct FlashcardsView: View {
                 destination: AddFlashcardView { success in
                     if success {
                         flashcardAddedMessage = "Flashcard Added Successfully"
-                        messageColor = .green
+                        messageColor = AppTheme.positive
+                        Haptics.success()
                         // The snapshot listener already picks up the new card.
                     } else {
                         flashcardAddedMessage = "Failed to Add Flashcard"
-                        messageColor = .red
+                        messageColor = AppTheme.danger
+                        Haptics.error()
                     }
                     navigateToAddCard = false
                 },
@@ -280,9 +301,9 @@ struct FlashcardsView: View {
             .onChanged { value in
                 cardOffset = value.translation
                 if value.translation.width > 30 {
-                    liveFeedback = "All set"; feedbackColor = .green
+                    liveFeedback = "All set"; feedbackColor = AppTheme.positive
                 } else if value.translation.width < -30 {
-                    liveFeedback = "Requires further review"; feedbackColor = .red
+                    liveFeedback = "Requires further review"; feedbackColor = AppTheme.warning
                 } else {
                     liveFeedback = nil; feedbackColor = .clear
                 }
@@ -293,12 +314,17 @@ struct FlashcardsView: View {
                     let card = flashcards[currentCardIndex]
                     if value.translation.width > swipeThreshold {
                         reviewedFlashcards.append(card)
+                        Haptics.success()
                     } else {
                         needsReviewFlashcards.append(card)
+                        Haptics.warning()
                     }
                     moveToNextCard()
                 }
-                cardOffset = .zero; liveFeedback = nil; feedbackColor = .clear
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
+                    cardOffset = .zero
+                }
+                liveFeedback = nil; feedbackColor = .clear
             }
     }
 
@@ -307,6 +333,12 @@ struct FlashcardsView: View {
     }
 
     // MARK: – Helpers
+    private func retryLoading() {
+        flashcardsListener?.remove()
+        flashcardsListener = nil
+        fetchFlashcards()
+    }
+
     private func moveToNextCard() {
         guard !flashcards.isEmpty else { return }
         currentCardIndex = (currentCardIndex + 1) % flashcards.count
@@ -381,19 +413,6 @@ struct FlashcardsView: View {
 
 // MARK: – Styles & Helpers
 
-struct PrimaryButtonStyle: ButtonStyle {
-    let background: Color, foreground: Color
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline)
-            .foregroundColor(foreground)
-            .padding()
-            .background(background)
-            .cornerRadius(10)
-            .shadow(radius: 4)
-    }
-}
-
 struct TutorialOverlay: View {
     @Binding var dontShowAgainChecked: Bool
     var onGotIt: () -> Void
@@ -417,18 +436,12 @@ Tap "Show Answer" to view the answer.
             Button("Got it!") {
                 onGotIt()
             }
-            .bold()
-            .frame(maxWidth: .infinity)
-            .padding()
-            .background(Color.blue)
-            .foregroundColor(.white)
-            .cornerRadius(10)
+            .buttonStyle(PrimaryButtonStyle())
         }
-        .padding(40)
+        .padding(32)
         // Adaptive so the dialog text stays readable in Dark Mode.
-        .background(Color(.systemBackground))
-        .cornerRadius(20)
-        .shadow(radius: 10)
+        .background(AppTheme.elevatedFill, in: RoundedRectangle(cornerRadius: AppTheme.Radius.hero, style: .continuous))
+        .shadow(color: .black.opacity(0.25), radius: 20, x: 0, y: 10)
         .padding(.horizontal, 24)
         }
     }

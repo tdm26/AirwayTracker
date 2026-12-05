@@ -74,6 +74,7 @@ struct AppSettingsView: View {
             }
             #endif
         }
+        .appScreenBackground()
         .navigationTitle("Settings")
         .task { await refreshNotificationStatus() }
         .onAppear { offlineBytes = OfflineCache.bytesUsed }
@@ -305,6 +306,7 @@ struct AppSettingsView: View {
                     .disabled(password.isEmpty || isDeleting)
                 }
             }
+            .appScreenBackground()
             .navigationTitle("Delete Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

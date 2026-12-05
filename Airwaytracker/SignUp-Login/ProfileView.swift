@@ -13,118 +13,117 @@ import MapKit
 
 struct ProfileView: View {
     @Binding var isLoggedIn: Bool
-    @Environment(\.colorScheme) var colorScheme
     @State private var displayName: String = ""
     @State private var isNavigatingDeeper = false
 
     var body: some View {
         ZStack {
-            (colorScheme == .dark ? Color.black : Color.white).ignoresSafeArea()
+            AppBackground()
 
-            VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
 
-                // Header
-                HStack(spacing: 16) {
-                    Image(systemName: "person.circle.fill")
-                        .resizable()
-                        .frame(width: 50, height: 50)
-                        .foregroundColor(.blue)
+                    // Header
+                    HStack(spacing: 16) {
+                        Text(initials)
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .foregroundStyle(AppTheme.onAccent)
+                            .frame(width: 60, height: 60)
+                            .background(AppTheme.accent.gradient, in: Circle())
+                            .shadow(color: AppTheme.accent.opacity(0.35), radius: 8, x: 0, y: 4)
+                            .accessibilityHidden(true)
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Profile Menu")
-                            .font(.subheadline)
-                            .foregroundColor(.gray)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Signed in as")
+                                .font(AppTheme.Typography.eyebrow)
+                                .foregroundStyle(AppTheme.secondaryText)
 
-                        Text(displayName)
-                            .font(.headline)
-                            .foregroundColor(colorScheme == .dark ? .white : .black)
+                            Text(displayName)
+                                .font(AppTheme.Typography.title)
+                                .foregroundStyle(AppTheme.primaryText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+
+                        Spacer()
                     }
+                    .glassCard()
 
-                    Spacer()
-                }
-                .padding()
-
-                // Menu items
-                ScrollView {
+                    // Menu items
                     VStack(spacing: 0) {
-
                         NavigationLink(
                             destination: AppSettingsView()
                                 .onAppear { isNavigatingDeeper = true }
                                 .onDisappear { isNavigatingDeeper = false }
                         ) {
-                            menuItem(icon: "gearshape.fill", label: "Settings")
+                            menuItem(icon: "gearshape.fill", label: "Settings", tint: Color(red: 0.45, green: 0.50, blue: 0.60))
                         }
+
+                        Divider().overlay(AppTheme.divider).padding(.leading, 56)
 
                         NavigationLink(
                             destination: PrivacyPolicyView()
                                 .onAppear { isNavigatingDeeper = true }
                                 .onDisappear { isNavigatingDeeper = false }
                         ) {
-                            menuItem(icon: "hand.raised.fill", label: "Privacy Policy")
+                            menuItem(icon: "hand.raised.fill", label: "Privacy Policy", tint: AppTheme.accent)
                         }
 
                         #if DEBUG
                         // Placeholder screens. Hidden from App Store builds because
                         // Apple rejects apps with unfinished "coming soon" pages.
+                        Divider().overlay(AppTheme.divider).padding(.leading, 56)
+
                         NavigationLink(
                             destination: ActivitiesView()
                                 .onAppear { isNavigatingDeeper = true }
                                 .onDisappear { isNavigatingDeeper = false }
                         ) {
-                            menuItem(icon: "waveform.path.ecg", label: "Activities")
+                            menuItem(icon: "waveform.path.ecg", label: "Activities", tint: AppTheme.positive)
                         }
+
+                        Divider().overlay(AppTheme.divider).padding(.leading, 56)
 
                         NavigationLink(
                             destination: PaymentsPlaceholderView()
                                 .onAppear { isNavigatingDeeper = true }
                                 .onDisappear { isNavigatingDeeper = false }
                         ) {
-                            menuItem(icon: "creditcard.fill", label: "Payments")
+                            menuItem(icon: "creditcard.fill", label: "Payments", tint: AppTheme.warning)
                         }
                         #endif
                     }
-                    .padding(.horizontal)
-                }
+                    .glassCard(padding: 4)
 
-                Spacer()
-
-                // Logout
-                HStack {
-                    Spacer()
+                    // Logout
                     Button {
                         do {
                             try Auth.auth().signOut()
+                            Haptics.tap()
                             isLoggedIn = false
                         } catch {
+                            Haptics.error()
                             print("Sign out failed:", error.localizedDescription)
                         }
                     } label: {
-                        HStack {
-                            Image(systemName: "arrow.backward.circle")
-                            Text("Logout").fontWeight(.semibold)
-                        }
-                        .foregroundColor(.red)
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 24)
-                        .background(Color.red.opacity(0.1))
-                        .cornerRadius(12)
+                        Label("Log Out", systemImage: "rectangle.portrait.and.arrow.right")
+                            .frame(maxWidth: .infinity)
                     }
-                    Spacer()
-                }
-                .padding(.bottom, 8)
+                    .buttonStyle(SecondaryButtonStyle(color: AppTheme.danger))
 
-                // Version
-                HStack {
-                    Spacer()
+                    // Version
                     Text("Version \(AppSettingsView.versionText)")
                         .font(.footnote)
-                        .foregroundColor(.gray)
-                        .padding(.bottom, 8)
-                    Spacer()
+                        .foregroundStyle(AppTheme.tertiaryText)
+                        .frame(maxWidth: .infinity)
                 }
+                .padding(AppTheme.screenPadding)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
             }
         }
+        .navigationTitle("Profile")
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if let user = Auth.auth().currentUser {
                 if let name = user.displayName {
@@ -139,33 +138,43 @@ struct ProfileView: View {
         .navigationBarBackButtonHidden(isNavigatingDeeper)
     }
 
+    /// "JD" for "Jane Doe", "J" for "jane".
+    private var initials: String {
+        let parts = displayName.split(whereSeparator: { $0 == " " || $0 == "." || $0 == "_" })
+        let letters = parts.prefix(2).compactMap { $0.first }.map { String($0).uppercased() }
+        return letters.isEmpty ? "✈︎" : letters.joined()
+    }
+
     // MARK: Menu item
     @ViewBuilder
-    func menuItem(icon: String, label: String, badge: Int? = nil, isSelected: Bool = false) -> some View {
-        HStack {
+    func menuItem(icon: String, label: String, tint: Color = AppTheme.accent, badge: Int? = nil) -> some View {
+        HStack(spacing: 14) {
             Image(systemName: icon)
-                .foregroundColor(isSelected ? .blue : .primary)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.onAccent)
+                .frame(width: 30, height: 30)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             Text(localizing: label)
-                .foregroundColor(isSelected ? .blue : .primary)
-                .fontWeight(isSelected ? .semibold : .regular)
+                .foregroundStyle(AppTheme.primaryText)
 
             Spacer()
 
             if let badge = badge, badge > 0 {
                 Text("\(badge)")
-                    .font(.caption)
-                    .foregroundColor(.white)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(AppTheme.onAccent)
                     .padding(6)
-                    .background(Circle().fill(Color.red))
+                    .background(Circle().fill(AppTheme.danger))
             }
 
             Image(systemName: "chevron.right")
-                .foregroundColor(.gray)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(AppTheme.tertiaryText)
         }
-        .padding()
-        .background(isSelected ? Color.blue.opacity(0.1) : Color.clear)
-        .cornerRadius(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
     }
 }
 
@@ -173,14 +182,13 @@ struct ProfileView: View {
 // MARK: Activities
 struct ActivitiesView: View {
     var body: some View {
-        VStack {
-            Text("Activities Info")
-                .font(.largeTitle)
-                .padding()
-            Spacer()
-        }
+        EmptyStateView(
+            systemImage: "waveform.path.ecg",
+            title: "No activity yet",
+            message: "Your recent tracking and alerts will show up here."
+        )
+        .background(AppBackground())
         .navigationTitle("Activities")
-        .background(Color(.systemGroupedBackground))
     }
 }
 
@@ -188,20 +196,12 @@ struct ActivitiesView: View {
 // MARK: Payments placeholder (Stripe removed)
 struct PaymentsPlaceholderView: View {
     var body: some View {
-        VStack(spacing: 16) {
-            Text("Payments Coming Soon")
-                .font(.title2)
-                .padding(.top)
-
-            Text("Stripe has been removed. You can add another provider later.")
-                .font(.subheadline)
-                .foregroundColor(.gray)
-                .multilineTextAlignment(.center)
-                .padding()
-
-            Spacer()
-        }
+        EmptyStateView(
+            systemImage: "creditcard",
+            title: "Payments Coming Soon",
+            message: "Stripe has been removed. You can add another provider later."
+        )
+        .background(AppBackground())
         .navigationTitle("Payments")
-        .background(Color(.systemGroupedBackground))
     }
 }
