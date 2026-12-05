@@ -105,9 +105,12 @@ struct FlightSearchView: View {
                 kindRaw = newKind.rawValue
                 clearResults()
             })) {
-                ForEach(FlightSearchKind.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(FlightSearchKind.allCases) { Text(localizing: $0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
+            // This card is always on the dark night-sky background. In Light Mode the
+            // segmented control turned white and looked out of place, so keep it dark.
+            .environment(\.colorScheme, .dark)
 
             switch kind {
             case .flightNumber:
@@ -138,9 +141,10 @@ struct FlightSearchView: View {
 
             if kind != .tail {
                 Picker("Day", selection: $day) {
-                    ForEach(FlightSearchDay.allCases) { Text($0.label).tag($0) }
+                    ForEach(FlightSearchDay.allCases) { Text(localizing: $0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .environment(\.colorScheme, .dark)
             }
 
             Button {
@@ -158,7 +162,7 @@ struct FlightSearchView: View {
     }
 
     private func field(_ prompt: String, text: Binding<String>, capitalization: TextInputAutocapitalization) -> some View {
-        TextField("", text: text, prompt: Text(prompt).foregroundColor(AppTheme.tertiaryText))
+        TextField("", text: text, prompt: Text(localizing: prompt).foregroundColor(AppTheme.tertiaryText))
             .textInputAutocapitalization(capitalization)
             .autocorrectionDisabled()
             .submitLabel(.search)

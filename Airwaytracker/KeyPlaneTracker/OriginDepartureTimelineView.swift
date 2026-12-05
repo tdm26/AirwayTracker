@@ -193,7 +193,7 @@ struct OriginDepartureTimelineView: View {
                     .font(.footnote.weight(step.status == .now ? .bold : .regular))
                     .foregroundStyle(step.status == .upcoming ? Color.secondary : Color.primary)
                 if let detail = step.detail {
-                    Text(detail)
+                    Text(localizing: detail)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }

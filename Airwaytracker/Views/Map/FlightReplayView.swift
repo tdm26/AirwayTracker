@@ -161,7 +161,7 @@ struct FlightReplayView: View {
 
     private func statTile(_ label: String, _ value: String) -> some View {
         VStack(spacing: 2) {
-            Text(label)
+            Text(localizing: label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(value)
@@ -286,6 +286,7 @@ struct FlightReplayView: View {
             Image(systemName: "clock.arrow.circlepath")
                 .font(.system(size: 40))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             Text("No history for this flight yet")
                 .font(.headline)
             Text("The free flight-history services don't have this plane's path right now. The trail on the map still shows where it's been since you opened the app.")

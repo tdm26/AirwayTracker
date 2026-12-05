@@ -55,9 +55,10 @@ struct FlashcardsView: View {
                 // Header
                 HStack {
                     Text("Flashcards")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.title3.bold())
                     Spacer()
-                    Text("\(flashcards.count) \(flashcards.count == 1 ? "card" : "cards")")
+                    // "1 card" / "5 cards": the plural forms live in Localizable.xcstrings.
+                    Text("\(flashcards.count) cards")
                         .font(.headline)
                         .foregroundColor(.secondary)
                     HStack(spacing: 16) {
@@ -169,6 +170,7 @@ struct FlashcardsView: View {
                                                 .clipShape(Circle())
                                                 .shadow(radius: 2)
                                         }
+                                        .accessibilityLabel("Delete flashcard")
                                     }
                                 }
                             }

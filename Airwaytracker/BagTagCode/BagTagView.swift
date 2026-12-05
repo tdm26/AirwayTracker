@@ -211,15 +211,19 @@ struct BagTagView: View {
             .frame(maxWidth: .infinity)
         }
         .coordinateSpace(name: "BagTagSpace")
+        // The bag tag is drawn like a printed paper tag (black ink on white), so this
+        // screen always uses light colors. In Dark Mode the black labels were on black.
+        .background(Color(white: 0.97).ignoresSafeArea())
+        .environment(\.colorScheme, .light)
         
         if let field = showDescriptionFor {
             VStack(spacing: 12) {
-                Text(title(for: field))
+                Text(localizing: title(for: field))
                     .font(.headline)
                     .foregroundColor(.blue)
                     .frame(width: 340, alignment: .leading)
                 
-                Text(message(for: field))
+                Text(localizing: message(for: field))
                     .font(.body)
                     .frame(width: 340, alignment: .leading)
                 
@@ -236,6 +240,7 @@ struct BagTagView: View {
                     .stroke(Color.gray.opacity(0.5), lineWidth: 2)
             )
             .shadow(color: Color.black.opacity(0.2), radius: 4, x: 0, y: 2)  // subtle drop-shadow
+            .environment(\.colorScheme, .light)                 // white card: keep text dark
             .transition(.scale.combined(with: .opacity))
         }
     }

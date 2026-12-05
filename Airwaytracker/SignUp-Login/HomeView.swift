@@ -483,12 +483,12 @@ struct FeatureCardView: View {
                 .background(color.gradient, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(localizing: title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AppTheme.primaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
-                Text(subtitle)
+                Text(localizing: subtitle)
                     .font(.caption)
                     .foregroundStyle(AppTheme.secondaryText)
                     .lineLimit(1)

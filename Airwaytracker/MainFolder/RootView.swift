@@ -46,6 +46,10 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(darkMode ? .dark : nil)
+        // Text follows the iPhone's Text Size setting (Dynamic Type) everywhere. The
+        // largest accessibility sizes are capped at AX3 so the dense flight cards and
+        // map overlays stay usable instead of breaking apart.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .fullScreenCover(isPresented: Binding(
             get: { !onboardingCompleted },
             set: { showing in if !showing { onboardingCompleted = true } }

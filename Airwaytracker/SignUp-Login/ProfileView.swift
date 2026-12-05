@@ -146,7 +146,7 @@ struct ProfileView: View {
             Image(systemName: icon)
                 .foregroundColor(isSelected ? .blue : .primary)
 
-            Text(label)
+            Text(localizing: label)
                 .foregroundColor(isSelected ? .blue : .primary)
                 .fontWeight(isSelected ? .semibold : .regular)
 

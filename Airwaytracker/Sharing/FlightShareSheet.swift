@@ -289,7 +289,8 @@ struct FlightShareCardView: View {
 
     private func fact(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title.uppercased())
+            Text(localizing: title)
+                .textCase(.uppercase)
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.55))
             Text(value)

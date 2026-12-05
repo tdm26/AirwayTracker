@@ -91,7 +91,7 @@ struct WeatherPView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(report.temperatureC.map { Units.temperature(celsius: $0) } ?? "—")
-                    .font(.system(size: 40, weight: .semibold, design: .rounded))
+                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
                     .foregroundStyle(AppTheme.primaryText)
                     .contentTransition(.numericText())
                 Text(report.summary)
@@ -264,7 +264,7 @@ struct WeatherPView: View {
 
     private func infoRow(_ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(label)
+            Text(localizing: label)
                 .foregroundStyle(AppTheme.secondaryText)
             Spacer()
             Text(value)
@@ -282,7 +282,8 @@ struct WeatherCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased())
+            Text(localizing: title)
+                .textCase(.uppercase)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(AppTheme.tertiaryText)
 
@@ -292,7 +293,7 @@ struct WeatherCard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
-            Text(subtitle)
+            Text(localizing: subtitle)
                 .font(.caption)
                 .foregroundStyle(AppTheme.secondaryText)
                 .lineLimit(2)

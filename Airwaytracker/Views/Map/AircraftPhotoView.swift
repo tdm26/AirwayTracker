@@ -145,7 +145,7 @@ struct AircraftPhotoView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                         Text("© \(photo.photographer)")
-                            .font(.system(size: 9, weight: .medium))
+                            .font(.caption2.weight(.medium))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)

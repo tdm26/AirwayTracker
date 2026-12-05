@@ -123,7 +123,7 @@ private func rampStageColor(_ stage: ArrivalStage) -> Color {
 }
 
 /// Live countdown. Under an hour "12:34", longer "1 hr, 20 min".
-private struct RampCountdown: View {
+private struct RampWidgetCountdown: View {
     let target: Date
     let now: Date
 
@@ -217,7 +217,7 @@ private struct SmallRampView: View {
                     Text(target.label)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                    RampCountdown(target: target.date, now: entry.date)
+                    RampWidgetCountdown(target: target.date, now: entry.date)
                         .font(.system(size: isStandBy ? 40 : 24, weight: .bold, design: .rounded))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
@@ -295,7 +295,7 @@ private struct RectangularRampView: View {
                 if let target = item.countdownTarget(at: entry.date) {
                     HStack(spacing: 3) {
                         Text(target.label)
-                        RampCountdown(target: target.date, now: entry.date)
+                        RampWidgetCountdown(target: target.date, now: entry.date)
                             .widgetAccentable()
                     }
                     .lineLimit(1)

@@ -80,7 +80,7 @@ struct SectionHeader<Trailing: View>: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AppTheme.accent)
             }
-            Text(title)
+            Text(localizing: title)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(AppTheme.primaryText)
             Spacer()
@@ -105,7 +105,7 @@ struct StatusPill: View {
     var color: Color = AppTheme.accent
 
     var body: some View {
-        Text(text)
+        Text(localizing: text)
             .font(.caption2.weight(.bold))
             .lineLimit(1)
             .padding(.horizontal, 8)
@@ -125,7 +125,7 @@ struct InlineNotice: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: systemImage)
                 .foregroundStyle(color)
-            Text(text)
+            Text(localizing: text)
                 .font(.footnote)
                 .foregroundStyle(AppTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -144,5 +144,17 @@ extension Date {
         if seconds < 3600 { return "\(max(1, seconds / 60)) min ago" }
         let hours = seconds / 3600
         return hours == 1 ? "1 hr ago" : "\(hours) hr ago"
+    }
+}
+
+// MARK: - Localization
+
+extension Text {
+    /// Shows a string that was built in code (titles passed into helpers like
+    /// `SectionHeader` or `infoRow`) in the user's language when
+    /// Localizable.xcstrings has a translation for it, and as-is otherwise.
+    /// `Text(someString)` never looks strings up, so use this for UI labels.
+    init(localizing string: String) {
+        self.init(LocalizedStringKey(string))
     }
 }

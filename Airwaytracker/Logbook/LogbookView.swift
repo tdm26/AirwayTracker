@@ -88,6 +88,7 @@ struct LogbookView: View {
             Image(systemName: "book.pages")
                 .font(.system(size: 44))
                 .foregroundStyle(AppTheme.accent)
+                .accessibilityHidden(true)
             Text("Your logbook is empty")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(AppTheme.primaryText)
@@ -214,7 +215,8 @@ struct LogbookView: View {
 
     private func statTile(_ title: String, _ value: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title.uppercased())
+            Text(localizing: title)
+                .textCase(.uppercase)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(AppTheme.tertiaryText)
             Text(value)
@@ -223,7 +225,7 @@ struct LogbookView: View {
                 .foregroundStyle(AppTheme.primaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text(detail)
+            Text(localizing: detail)
                 .font(.caption2)
                 .foregroundStyle(AppTheme.secondaryText)
                 .lineLimit(1)
@@ -235,7 +237,8 @@ struct LogbookView: View {
 
     private func topList(_ title: String, _ items: [LogbookStats.Count]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title.uppercased())
+            Text(localizing: title)
+                .textCase(.uppercase)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(AppTheme.tertiaryText)
             ForEach(items) { item in

@@ -212,6 +212,7 @@ struct AircraftDetailView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Close")
         }
     }
 
@@ -308,7 +309,7 @@ struct AircraftDetailView: View {
 
     private func detailRow(_ title: String, _ value: String) -> some View {
         HStack(alignment: .top) {
-            Text(title)
+            Text(localizing: title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .frame(width: 74, alignment: .leading)

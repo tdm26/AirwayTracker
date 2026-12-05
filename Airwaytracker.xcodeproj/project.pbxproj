@@ -161,6 +161,10 @@
 		A7B5E0D1C2F300000000A00E /* TurnaroundView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A00D /* TurnaroundView.swift */; };
 		A7B5E0D1C2F300000000A010 /* MyShiftView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A00F /* MyShiftView.swift */; };
 		A7B5E0D1C2F300000000A012 /* RampIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A011 /* RampIntents.swift */; };
+		FDB001CB7F9EE9BFA2B27BBB /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C4BFEBD7D38B1D179486F88E /* Localizable.xcstrings */; };
+		8F9F35DE979362A4C05F7EE2 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4F6AE68BAF8B31A28D0BDA0E /* InfoPlist.xcstrings */; };
+		0B77191C5686D3E9C5F694D3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C680AD92EE96B932181D0E39 /* Localizable.xcstrings */; };
+		3DE4E4DE9DA1B0E0116F706F /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1104F0A2295A745924B9CF7B /* Localizable.xcstrings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -340,6 +344,10 @@
 		A7B5E0D1C2F300000000A00D /* TurnaroundView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnaroundView.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A00F /* MyShiftView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyShiftView.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A011 /* RampIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampIntents.swift; sourceTree = "<group>"; };
+		C4BFEBD7D38B1D179486F88E /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		4F6AE68BAF8B31A28D0BDA0E /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		C680AD92EE96B932181D0E39 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		1104F0A2295A745924B9CF7B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -611,6 +619,8 @@
 				8CB3AB2C2F2AFDEE00C16CEC /* Airplanetrackercode */,
 				8CB3AB2B2F2AFC9A00C16CEC /* MainFolder */,
 				8CE0FB3C2F2307FB00FE8898 /* Assets.xcassets */,
+				4F6AE68BAF8B31A28D0BDA0E /* InfoPlist.xcstrings */,
+				C4BFEBD7D38B1D179486F88E /* Localizable.xcstrings */,
 				8CE0FB642F23161B00FE8898 /* Info.plist */,
 				5B54D8042E16D39D6FEB56EB /* Airwaytracker.entitlements */,
 				8CB3AB6A2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 */,
@@ -649,6 +659,7 @@
 				A7B5E0D1C2F300000000A007 /* RampWidget.swift */,
 				E3CC0F8517913C7C91D5B638 /* FlightLiveActivityExtension.entitlements */,
 				8CE0FB572F2308EA00FE8898 /* Assets.xcassets */,
+				C680AD92EE96B932181D0E39 /* Localizable.xcstrings */,
 			);
 			path = FlightLiveActivityExtension;
 			sourceTree = "<group>";
@@ -810,6 +821,7 @@
 				FA7E0C1D2B3A4F5000000021 /* WatchFlightsModel.swift */,
 				FA7E0C1D2B3A4F5000000023 /* WatchFlightsView.swift */,
 				FA7E0C1D2B3A4F5000000025 /* Assets.xcassets */,
+				1104F0A2295A745924B9CF7B /* Localizable.xcstrings */,
 			);
 			path = AirwaytrackerWatch;
 			sourceTree = "<group>";
@@ -913,6 +925,7 @@
 			knownRegions = (
 				en,
 				Base,
+				es,
 			);
 			mainGroup = 8CE0FB2C2F2307FA00FE8898;
 			packageReferences = (
@@ -940,6 +953,8 @@
 				8CB3AB6D2F2B06CF00C16CEC /* GoogleService-Info.plist in Resources */,
 				8CE0FB402F2307FC00FE8898 /* Preview Assets.xcassets in Resources */,
 				8CE0FB3D2F2307FB00FE8898 /* Assets.xcassets in Resources */,
+				8F9F35DE979362A4C05F7EE2 /* InfoPlist.xcstrings in Resources */,
+				FDB001CB7F9EE9BFA2B27BBB /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -948,6 +963,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8CE0FB582F2308EA00FE8898 /* Assets.xcassets in Resources */,
+				0B77191C5686D3E9C5F694D3 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -956,6 +972,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				FA7E0C1D2B3A4F5000000026 /* Assets.xcassets in Resources */,
+				3DE4E4DE9DA1B0E0116F706F /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
