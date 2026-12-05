@@ -137,6 +137,10 @@ struct FlightListView: View {
             currentTime = now
             fetcher.fetchBGR()
         }
+        // Keep the ramp "lands in 10 min" alerts in step with the board (no-op until a shift is set).
+        .onReceive(fetcher.$arrivals) { _ in
+            RampArrivalAlerts.reschedule(from: fetcher)
+        }
         .onChange(of: selectedListModeRaw) { _, newValue in
             expandedFlightID = nil
             showEarlierToday = false
