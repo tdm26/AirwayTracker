@@ -30,7 +30,7 @@ enum RampBoardLoader {
             return cached
         }
 
-        let fetcher = cached ?? FlightFetcher()
+        let fetcher = cached ?? FlightFetcher.shared
         cached = fetcher
         let before = fetcher.lastUpdated
         fetcher.fetchBGR()

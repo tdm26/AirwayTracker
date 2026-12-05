@@ -10,7 +10,7 @@
 import SwiftUI
 
 struct MyShiftView: View {
-    @StateObject private var fetcher = FlightFetcher()
+    @ObservedObject private var fetcher = FlightFetcher.shared
     @ObservedObject private var store = TurnaroundStore.shared
     @ObservedObject private var trackedStore = TrackedFlightsStore.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -93,7 +93,7 @@ struct MyShiftView: View {
         }
         .onAppear {
             store.reload()
-            fetcher.fetchBGR()
+            fetcher.fetchBGRIfStale()
         }
         .onChange(of: scenePhase) {
             if scenePhase == .active {

@@ -66,7 +66,7 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var displayName: String = ""
-    @StateObject private var flightFetcher = FlightFetcher()
+    @ObservedObject private var flightFetcher = FlightFetcher.shared
     @ObservedObject private var weather = WeatherService.shared
     @ObservedObject private var trackedStore = TrackedFlightsStore.shared
     @ObservedObject private var favoritesStore = FavoritesStore.shared
@@ -147,7 +147,7 @@ struct HomeView: View {
                 .padding(.bottom, 20)
                 .onAppear {
                     loadUserName()
-                    flightFetcher.fetchBGR()
+                    flightFetcher.fetchBGRIfStale()
                     trackedStore.start()
                     favoritesStore.start()
                     logbookStore.start()
@@ -187,6 +187,9 @@ struct HomeView: View {
         .onChange(of: scenePhase) {
             if scenePhase == .active {
                 Task { await weather.refresh() }
+                // Back from the background: the saved board is already on
+                // screen; fetch a fresh one behind it.
+                flightFetcher.fetchBGRIfStale(maxAge: 60)
             }
         }
     }

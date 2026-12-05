@@ -10,7 +10,7 @@ import UIKit
 
 struct FavoritesView: View {
     @ObservedObject private var store = FavoritesStore.shared
-    @StateObject private var fetcher = FlightFetcher()
+    @ObservedObject private var fetcher = FlightFetcher.shared
 
     @State private var shareInfo: FlightShareInfo?
     @State private var pendingRemove: FavoriteFlight?
@@ -43,7 +43,9 @@ struct FavoritesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             store.start()
-            fetcher.fetchBGR()
+            // The board is shared with Home, so it may already be fresh.
+            store.ingest(fetcher)
+            fetcher.fetchBGRIfStale()
         }
         .onChange(of: fetcher.lastUpdated) { store.ingest(fetcher) }
         .onChange(of: store.favorites) { store.ingest(fetcher) }

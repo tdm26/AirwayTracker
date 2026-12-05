@@ -36,6 +36,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // Send tracked flights and favorites to the Apple Watch app.
         MainActor.assumeIsolated {
             WatchSyncManager.shared.start()
+            // Lets the live radar and other timers pause while the app is closed.
+            AppActivity.shared.start()
         }
 
         return true
