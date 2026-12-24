@@ -22,6 +22,10 @@ struct TurnChecklistSheet: View {
         NavigationStack {
             Form {
                 if let record {
+                    if let late = record.minutesLate() {
+                        delaySection(record, minutesLate: late)
+                    }
+
                     Section {
                         ForEach(TurnStep.allCases) { step in
                             stepRow(step, record: record)
@@ -63,6 +67,28 @@ struct TurnChecklistSheet: View {
         .onAppear { note = record?.note ?? "" }
         .onChange(of: noteFocused) { if !noteFocused { saveNote() } }
         .onDisappear(perform: saveNote)
+    }
+
+    private func delaySection(_ record: TurnaroundRecord, minutesLate: Int) -> some View {
+        Section {
+            Picker("Reason", selection: Binding(
+                get: { record.delayReason },
+                set: { reason in store.modify(recordID) { $0.delayReason = reason } }
+            )) {
+                Text("Not set").tag(DelayReason?.none)
+                ForEach(DelayReason.allCases) { reason in
+                    Text(localizing: reason.title).tag(DelayReason?.some(reason))
+                }
+            }
+            .pickerStyle(.navigationLink)
+            if let reason = record.delayReason {
+                LabeledContent("Closest IATA code", value: reason.iataCode)
+            }
+        } header: {
+            Text("\(minutesLate) min late")
+        } footer: {
+            Text("Your airline may use its own delay codes.")
+        }
     }
 
     private func stepRow(_ step: TurnStep, record: TurnaroundRecord) -> some View {

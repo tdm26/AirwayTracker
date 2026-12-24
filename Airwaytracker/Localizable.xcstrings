@@ -211,6 +211,16 @@
         }
       }
     },
+    "%lld min late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min tarde"
+          }
+        }
+      }
+    },
     "%lld to study today": {
       "localizations": {
         "es": {
@@ -411,6 +421,16 @@
         }
       }
     },
+    "Add reason": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agregar motivo"
+          }
+        }
+      }
+    },
     "Add to Logbook": {
       "localizations": {
         "es": {
@@ -431,6 +451,16 @@
         }
       }
     },
+    "Air traffic control": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control de tráfico aéreo"
+          }
+        }
+      }
+    },
     "Aircraft": {
       "localizations": {
         "es": {
@@ -447,6 +477,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rastreador de aviones"
+          }
+        }
+      }
+    },
+    "Aircraft arrived late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El avión llegó tarde"
           }
         }
       }
@@ -1011,6 +1051,16 @@
         }
       }
     },
+    "Boarding or passengers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Embarque o pasajeros"
+          }
+        }
+      }
+    },
     "Built": {
       "localizations": {
         "es": {
@@ -1057,6 +1107,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "Cancel this turn?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cancelar esta escala?"
           }
         }
       }
@@ -1227,6 +1287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cerrar vista del cielo"
+          }
+        }
+      }
+    },
+    "Closest IATA code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código IATA más cercano"
           }
         }
       }
@@ -1417,6 +1487,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Día y noche"
+          }
+        }
+      }
+    },
+    "De-icing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshielo"
           }
         }
       }
@@ -1727,6 +1807,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alertas de squawk de emergencia"
+          }
+        }
+      }
+    },
+    "End the turn running there first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero termina la escala que está en curso ahí."
           }
         }
       }
@@ -2301,6 +2391,16 @@
         }
       }
     },
+    "Fueling": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combustible"
+          }
+        }
+      }
+    },
     "Full city name": {
       "localizations": {
         "es": {
@@ -2531,12 +2631,32 @@
         }
       }
     },
+    "Its times, checklist and bag counts will be deleted.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se borrarán sus horas, la lista de tareas y el conteo de maletas."
+          }
+        }
+      }
+    },
     "Keep Using Free Tracking": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Seguir con el rastreo gratuito"
+          }
+        }
+      }
+    },
+    "Keep it running": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejarla en curso"
           }
         }
       }
@@ -2601,6 +2721,16 @@
         }
       }
     },
+    "Last 30 days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimos 30 días"
+          }
+        }
+      }
+    },
     "Last Pos": {
       "localizations": {
         "es": {
@@ -2621,6 +2751,16 @@
         }
       }
     },
+    "Late bags": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maletas tarde"
+          }
+        }
+      }
+    },
     "Late fuel, gate-checked bags…": {
       "localizations": {
         "es": {
@@ -2637,6 +2777,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Baño atendido"
+          }
+        }
+      }
+    },
+    "Left %lld min late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salió %lld min tarde"
           }
         }
       }
@@ -2737,6 +2887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cargando vuelos de American…"
+          }
+        }
+      }
+    },
+    "Loading or unloading": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carga o descarga"
           }
         }
       }
@@ -2847,6 +3007,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Poca visibilidad"
+          }
+        }
+      }
+    },
+    "Maintenance": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantenimiento"
           }
         }
       }
@@ -3031,6 +3201,16 @@
         }
       }
     },
+    "No finished turns in the last 30 days. Start one with On block when an aircraft parks.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay escalas terminadas en los últimos 30 días. Empieza una con En calzos cuando estacione un avión."
+          }
+        }
+      }
+    },
     "No flashcards yet": {
       "localizations": {
         "es": {
@@ -3057,6 +3237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aún no hay historial de este vuelo"
+          }
+        }
+      }
+    },
+    "No reason added": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin motivo"
           }
         }
       }
@@ -3127,6 +3317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aún no publicado"
+          }
+        }
+      }
+    },
+    "Not set": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin elegir"
           }
         }
       }
@@ -3257,6 +3457,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datos sin conexión"
+          }
+        }
+      }
+    },
+    "On target": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dentro del objetivo"
           }
         }
       }
@@ -3407,6 +3617,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Número PNR"
+          }
+        }
+      }
+    },
+    "Paperwork or load sheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papeleo u hoja de carga"
           }
         }
       }
@@ -3701,6 +3921,26 @@
         }
       }
     },
+    "Pushed on time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salieron a tiempo"
+          }
+        }
+      }
+    },
+    "Put back in progress": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a poner en curso"
+          }
+        }
+      }
+    },
     "Question %lld of %lld": {
       "localizations": {
         "es": {
@@ -3807,6 +4047,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leer la Política de privacidad"
+          }
+        }
+      }
+    },
+    "Reason": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motivo"
           }
         }
       }
@@ -4221,6 +4471,16 @@
         }
       }
     },
+    "Security": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguridad"
+          }
+        }
+      }
+    },
     "See Pro Tracking": {
       "localizations": {
         "es": {
@@ -4601,6 +4861,16 @@
         }
       }
     },
+    "Snow removal": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpieza de nieve"
+          }
+        }
+      }
+    },
     "Sortation Code 1": {
       "localizations": {
         "es": {
@@ -4897,6 +5167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ese correo y contraseña no coinciden con ninguna cuenta."
+          }
+        }
+      }
+    },
+    "That gate has a new turn": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa puerta tiene una escala nueva"
           }
         }
       }
@@ -5321,6 +5601,46 @@
         }
       }
     },
+    "Tug or ground equipment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remolcador o equipo de tierra"
+          }
+        }
+      }
+    },
+    "Turn history": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historial de escalas"
+          }
+        }
+      }
+    },
+    "Turns": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalas"
+          }
+        }
+      }
+    },
+    "Turns over 4 hours, such as overnight aircraft, are left out of the typical turn.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las escalas de más de 4 horas, como los aviones que pasan la noche, no cuentan para la escala típica."
+          }
+        }
+      }
+    },
     "Type": {
       "localizations": {
         "es": {
@@ -5347,6 +5667,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escribe el número impreso debajo del código de barras."
+          }
+        }
+      }
+    },
+    "Typical turn": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escala típica"
+          }
+        }
+      }
+    },
+    "Typical turn by gate": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escala típica por puerta"
           }
         }
       }
@@ -5541,6 +5881,16 @@
         }
       }
     },
+    "Waiting for crew": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando a la tripulación"
+          }
+        }
+      }
+    },
     "Walkaround and FOD check": {
       "localizations": {
         "es": {
@@ -5587,6 +5937,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usa chaleco, señales y luces, y espera rodajes más lentos."
+          }
+        }
+      }
+    },
+    "Weather": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clima"
           }
         }
       }
@@ -5667,6 +6027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "¿Dónde está mi avión?"
+          }
+        }
+      }
+    },
+    "Why flights left late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por qué salieron tarde los vuelos"
           }
         }
       }
@@ -5837,6 +6207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus vuelos seguidos"
+          }
+        }
+      }
+    },
+    "Your airline may use its own delay codes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es posible que tu aerolínea use sus propios códigos de demora."
           }
         }
       }

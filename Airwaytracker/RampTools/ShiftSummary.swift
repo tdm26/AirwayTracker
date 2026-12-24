@@ -56,7 +56,8 @@ struct ShiftSummary {
         let withDeparture = finishedTurns.filter { $0.scheduledDeparture != nil }
         let onTime = withDeparture.filter { record in
             guard let off = record.offBlock, let due = record.scheduledDeparture else { return false }
-            return off <= due.addingTimeInterval(60)
+            // Same rule as TurnaroundRecord.minutesLate.
+            return off < due.addingTimeInterval(60)
         }
         return (onTime.count, withDeparture.count)
     }
@@ -161,6 +162,10 @@ struct ShiftSummary {
         }
         for turn in turns {
             lines.append("• " + Self.turnLine(turn))
+            if !turn.isActive, let late = turn.minutesLate() {
+                let reason = turn.delayReason.map { ": \($0.title) (IATA \($0.iataCode))" } ?? ""
+                lines.append("   Left \(late) min late\(reason)")
+            }
             if let note = turn.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
                 lines.append("   Note: \(note)")
             }

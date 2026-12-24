@@ -162,8 +162,10 @@
 		FA7E0C1D2B3A4F5000000026 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F5000000025 /* Assets.xcassets */; };
 		FA7E0C1D2B3A4F5000000029 /* AirwaytrackerWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F5000000028 /* AirwaytrackerWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A7B5E0D1C2F300000000A002 /* RampShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A001 /* RampShared.swift */; };
+		56F24CA6CF49C98E3D092EBC /* TurnaroundRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFC8064592BA147BA1DD19AB /* TurnaroundRecord.swift */; };
 		0F54A73BD9E74F626B3BE5D9 /* RampShift.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CD5DCF70FE17342C8315503 /* RampShift.swift */; };
 		A7B5E0D1C2F300000000A003 /* RampShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A001 /* RampShared.swift */; };
+		E70327BBF77E0641F1F9D696 /* TurnaroundRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFC8064592BA147BA1DD19AB /* TurnaroundRecord.swift */; };
 		9A250D4E3DBA0C1BD4B0C579 /* RampShift.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CD5DCF70FE17342C8315503 /* RampShift.swift */; };
 		A7B5E0D1C2F300000000A005 /* RampWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A004 /* RampWidgetIntents.swift */; };
 		A7B5E0D1C2F300000000A006 /* RampWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A004 /* RampWidgetIntents.swift */; };
@@ -175,6 +177,8 @@
 		ABB016E933AD55B03BA03939 /* RampWeatherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11A6FF8D458F4B7FF8BF16C /* RampWeatherService.swift */; };
 		88C152A2D74D98676D13CFCD /* RampWeatherLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EA33BEC91D24BFC279EADC6 /* RampWeatherLogic.swift */; };
 		A7B5E0D1C2F300000000A00C /* TurnaroundStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A00B /* TurnaroundStore.swift */; };
+		D2090C1BCEF3A47CC61DF709 /* TurnHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 192C32F5036A09CE7E1BFEB6 /* TurnHistoryView.swift */; };
+		BFA0CEB27BF498A211BA963E /* TurnHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = B530E7AE66E86AC51E7602A6 /* TurnHistory.swift */; };
 		A7B5E0D1C2F300000000A00E /* TurnaroundView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A00D /* TurnaroundView.swift */; };
 		A7B5E0D1C2F300000000A010 /* MyShiftView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A00F /* MyShiftView.swift */; };
 		B1A7E5C0000000000000A002 /* RampArrivalAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A7E5C0000000000000A001 /* RampArrivalAlerts.swift */; };
@@ -371,6 +375,7 @@
 		FA7E0C1D2B3A4F5000000025 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		FA7E0C1D2B3A4F5000000028 /* AirwaytrackerWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AirwaytrackerWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A7B5E0D1C2F300000000A001 /* RampShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampShared.swift; sourceTree = "<group>"; };
+		BFC8064592BA147BA1DD19AB /* TurnaroundRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnaroundRecord.swift; sourceTree = "<group>"; };
 		2CD5DCF70FE17342C8315503 /* RampShift.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampShift.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A004 /* RampWidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampWidgetIntents.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A007 /* RampWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampWidget.swift; sourceTree = "<group>"; };
@@ -381,6 +386,8 @@
 		B11A6FF8D458F4B7FF8BF16C /* RampWeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampWeatherService.swift; sourceTree = "<group>"; };
 		9EA33BEC91D24BFC279EADC6 /* RampWeatherLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampWeatherLogic.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A00B /* TurnaroundStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnaroundStore.swift; sourceTree = "<group>"; };
+		192C32F5036A09CE7E1BFEB6 /* TurnHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnHistoryView.swift; sourceTree = "<group>"; };
+		B530E7AE66E86AC51E7602A6 /* TurnHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnHistory.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A00D /* TurnaroundView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnaroundView.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A00F /* MyShiftView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyShiftView.swift; sourceTree = "<group>"; };
 		B1A7E5C0000000000000A001 /* RampArrivalAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampArrivalAlerts.swift; sourceTree = "<group>"; };
@@ -873,6 +880,7 @@
 			children = (
 				FA7E0C1D2B3A4F500000001B /* FlightGlance.swift */,
 				A7B5E0D1C2F300000000A001 /* RampShared.swift */,
+				BFC8064592BA147BA1DD19AB /* TurnaroundRecord.swift */,
 				2CD5DCF70FE17342C8315503 /* RampShift.swift */,
 				A7B5E0D1C2F300000000A004 /* RampWidgetIntents.swift */,
 			);
@@ -901,6 +909,8 @@
 				B11A6FF8D458F4B7FF8BF16C /* RampWeatherService.swift */,
 				9EA33BEC91D24BFC279EADC6 /* RampWeatherLogic.swift */,
 				A7B5E0D1C2F300000000A00B /* TurnaroundStore.swift */,
+				192C32F5036A09CE7E1BFEB6 /* TurnHistoryView.swift */,
+				B530E7AE66E86AC51E7602A6 /* TurnHistory.swift */,
 				A7B5E0D1C2F300000000A00D /* TurnaroundView.swift */,
 				A7B5E0D1C2F300000000A00F /* MyShiftView.swift */,
 				B1A7E5C0000000000000A001 /* RampArrivalAlerts.swift */,
@@ -1084,6 +1094,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A7B5E0D1C2F300000000A002 /* RampShared.swift in Sources */,
+				56F24CA6CF49C98E3D092EBC /* TurnaroundRecord.swift in Sources */,
 				0F54A73BD9E74F626B3BE5D9 /* RampShift.swift in Sources */,
 				A7B5E0D1C2F300000000A005 /* RampWidgetIntents.swift in Sources */,
 				A7B5E0D1C2F300000000A00A /* RampBoard.swift in Sources */,
@@ -1093,6 +1104,8 @@
 				ABB016E933AD55B03BA03939 /* RampWeatherService.swift in Sources */,
 				88C152A2D74D98676D13CFCD /* RampWeatherLogic.swift in Sources */,
 				A7B5E0D1C2F300000000A00C /* TurnaroundStore.swift in Sources */,
+				D2090C1BCEF3A47CC61DF709 /* TurnHistoryView.swift in Sources */,
+				BFA0CEB27BF498A211BA963E /* TurnHistory.swift in Sources */,
 				A7B5E0D1C2F300000000A00E /* TurnaroundView.swift in Sources */,
 				A7B5E0D1C2F300000000A010 /* MyShiftView.swift in Sources */,
 				B1A7E5C0000000000000A002 /* RampArrivalAlerts.swift in Sources */,
@@ -1220,6 +1233,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A7B5E0D1C2F300000000A003 /* RampShared.swift in Sources */,
+				E70327BBF77E0641F1F9D696 /* TurnaroundRecord.swift in Sources */,
 				9A250D4E3DBA0C1BD4B0C579 /* RampShift.swift in Sources */,
 				A3157130710047058C0A5BC2 /* AircraftModelStyle.swift in Sources */,
 				A3157130710047058C0A5BC1 /* AircraftShape.swift in Sources */,

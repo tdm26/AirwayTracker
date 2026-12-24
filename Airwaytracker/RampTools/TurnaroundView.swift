@@ -18,6 +18,9 @@ struct TurnaroundView: View {
     @State private var otherGate = ""
     @State private var editing: TurnaroundRecord?
     @State private var checklist: TurnaroundRecord?
+    @State private var pendingCancel: TurnaroundRecord?
+    @State private var showHistory = false
+    @State private var gateInUse = false
 
     private var arrivals: [RampArrival] { RampBoard.arrivals(from: fetcher) }
     private var departures: [RampDeparture] { RampBoard.departures(from: fetcher) }
@@ -39,7 +42,7 @@ struct TurnaroundView: View {
                                     onOffBlock: { store.finish(record) },
                                     onChecklist: { checklist = record },
                                     onEdit: { editing = record },
-                                    onCancel: { store.delete(record) }
+                                    onCancel: { pendingCancel = record }
                                 )
                             }
                         }
@@ -60,6 +63,38 @@ struct TurnaroundView: View {
         }
         .navigationTitle("Turnarounds")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showHistory = true } label: {
+                    Image(systemName: "chart.bar.xaxis")
+                }
+                .accessibilityLabel("Turn history")
+            }
+        }
+        .sheet(isPresented: $showHistory) {
+            TurnHistoryView(records: store.records)
+        }
+        .confirmationDialog(
+            "Cancel this turn?",
+            isPresented: Binding(
+                get: { pendingCancel != nil },
+                set: { if !$0 { pendingCancel = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Cancel this turn", role: .destructive) {
+                if let record = pendingCancel { store.delete(record) }
+                pendingCancel = nil
+            }
+            Button("Keep it running", role: .cancel) { pendingCancel = nil }
+        } message: {
+            Text("Its times, checklist and bag counts will be deleted.")
+        }
+        .alert("That gate has a new turn", isPresented: $gateInUse) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("End the turn running there first.")
+        }
         .onAppear {
             store.reload()
             fetcher.fetchBGRIfStale()
@@ -82,7 +117,15 @@ struct TurnaroundView: View {
         }
         .sheet(item: $editing) { record in
             EditTurnSheet(record: record) { updated in
-                store.update(updated)
+                // Only what this sheet edits: a step ticked from elsewhere
+                // while it was open must stay.
+                store.modify(updated.id) {
+                    $0.onBlock = updated.onBlock
+                    $0.targetMinutes = updated.targetMinutes
+                    if $0.offBlock != nil, let offBlock = updated.offBlock {
+                        $0.offBlock = max(offBlock, updated.onBlock)
+                    }
+                }
             }
         }
     }
@@ -183,10 +226,13 @@ struct TurnaroundView: View {
 
             VStack(spacing: 0) {
                 ForEach(store.finishedToday) { record in
-                    FinishedTurnRow(record: record)
+                    FinishedTurnRow(record: record, onReason: { checklist = record })
                         .contextMenu {
                             Button("Checklist and bags") { checklist = record }
                             Button("Edit times") { editing = record }
+                            Button("Put back in progress") {
+                                if !store.reopen(record) { gateInUse = true }
+                            }
                             Button("Delete", role: .destructive) { store.delete(record) }
                         }
                     if record.id != store.finishedToday.last?.id {
@@ -361,8 +407,34 @@ private struct GateIdleCard: View {
 
 private struct FinishedTurnRow: View {
     let record: TurnaroundRecord
+    /// Opens the sheet where the reason for a late departure is picked.
+    let onReason: () -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            times
+            if let late = record.minutesLate() {
+                Button(action: onReason) {
+                    HStack(spacing: 6) {
+                        Text("Left \(late) min late")
+                        if let reason = record.delayReason {
+                            Text(localizing: reason.title)
+                        } else {
+                            Text("Add reason").foregroundStyle(AppTheme.accent)
+                        }
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.warning)
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private var times: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text([record.gateLabel, record.arrivalFlight, record.departureFlight.map { "→ \($0)" }]
@@ -389,7 +461,6 @@ private struct FinishedTurnRow: View {
                 }
             }
         }
-        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 }

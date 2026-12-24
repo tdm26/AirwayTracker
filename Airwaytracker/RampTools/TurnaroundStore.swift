@@ -79,6 +79,14 @@ final class TurnaroundStore: ObservableObject {
         reload()
     }
 
+    /// Put a finished turn back in progress. False if its gate is in use again.
+    @discardableResult
+    func reopen(_ record: TurnaroundRecord) -> Bool {
+        let worked = TurnaroundShared.reopen(id: record.id)
+        reload()
+        return worked
+    }
+
     func update(_ record: TurnaroundRecord) {
         TurnaroundShared.update(record)
         reload()

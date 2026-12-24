@@ -18,56 +18,7 @@
 import Foundation
 import WidgetKit
 
-// MARK: - Turnaround
-
-struct TurnaroundRecord: Codable, Identifiable, Hashable {
-    var id: UUID = UUID()
-    /// Gate number as the board shows it, e.g. "3".
-    var gate: String
-    /// "AA 5891" - the flight that came in. Optional: the timer works without it.
-    var arrivalFlight: String?
-    /// "AA 5120" - the flight going out of the same gate, when known.
-    var departureFlight: String?
-    /// Scheduled (or delayed) departure time of `departureFlight`.
-    var scheduledDeparture: Date?
-    /// Aircraft at the gate.
-    var onBlock: Date
-    /// Pushback. Nil while the turn is still going.
-    var offBlock: Date?
-    /// How long this turn should take, in minutes.
-    var targetMinutes: Int
-    /// Checklist steps ticked off (TurnStep raw value) and when. Optional so
-    /// turns saved before the checklist existed still load.
-    var steps: [String: Date]?
-    /// Bags counted off the inbound flight and onto the outbound one.
-    var bagsOff: Int?
-    var bagsOn: Int?
-    /// "Late fuel truck", "gate-checked stroller at door"...
-    var note: String?
-
-    var isActive: Bool { offBlock == nil }
-
-    var targetEnd: Date { onBlock.addingTimeInterval(TimeInterval(targetMinutes * 60)) }
-
-    /// When the aircraft should be off the gate: the departure time if we know it,
-    /// otherwise on-block plus the target.
-    var deadline: Date { scheduledDeparture ?? targetEnd }
-
-    func elapsed(at date: Date = Date()) -> TimeInterval {
-        max(0, (offBlock ?? date).timeIntervalSince(onBlock))
-    }
-
-    /// Minutes over the target (positive) or under it (negative), once finished.
-    var minutesVersusTarget: Int? {
-        guard let offBlock else { return nil }
-        return Int((offBlock.timeIntervalSince(onBlock) / 60).rounded()) - targetMinutes
-    }
-
-    var gateLabel: String {
-        let raw = gate.trimmingCharacters(in: .whitespacesAndNewlines)
-        return raw.uppercased().hasPrefix("GATE") ? raw : "Gate \(raw)"
-    }
-}
+// MARK: - Saved turnarounds (the record itself is in TurnaroundRecord.swift)
 
 /// Saved turnarounds. Reads and writes go straight to the App Group, so the app,
 /// Siri and the widget button all see the same list.
@@ -80,8 +31,9 @@ enum TurnaroundShared {
 
     private static let storageKey = "ramp.turnarounds.v1"
     private static let targetKey = "ramp.turnaroundTargetMinutes"
-    /// Finished turns older than this are dropped.
-    private static let keepFor: TimeInterval = 3 * 24 * 60 * 60
+    /// Finished turns older than this are dropped. Long enough for the
+    /// 30-day history (TurnHistory.swift).
+    private static let keepFor: TimeInterval = 31 * 24 * 60 * 60
 
     private static var defaults: UserDefaults {
         UserDefaults(suiteName: appGroupID) ?? .standard
@@ -166,6 +118,18 @@ enum TurnaroundShared {
         return finish(id: running.id, at: date)
     }
 
+    /// Undo an off-block that was tapped by mistake. Does nothing if another
+    /// turn has started at that gate since. Returns whether it worked.
+    @discardableResult
+    static func reopen(id: UUID) -> Bool {
+        var records = load()
+        guard let index = records.firstIndex(where: { $0.id == id && !$0.isActive }),
+              activeTurn(atGate: records[index].gate) == nil else { return false }
+        records[index].offBlock = nil
+        save(records)
+        return true
+    }
+
     static func update(_ record: TurnaroundRecord) {
         var records = load()
         guard let index = records.firstIndex(where: { $0.id == record.id }) else { return }
@@ -179,61 +143,6 @@ enum TurnaroundShared {
 
     /// "Gate 3" / "gate 3" / " 3 " -> "3"
     static func normalizedGate(_ gate: String) -> String { RampShift.normalizedGate(gate) }
-}
-
-// MARK: - Turn checklist
-
-/// The ground work of a regional jet turn, in the usual order. A memory aid
-/// only: the airline's own procedures decide what has to be done.
-enum TurnStep: String, CaseIterable, Identifiable {
-    case chocks, cones, groundPower, bagsOff, lavatory, water, fuel, bagsOn, walkaround, doorsClosed
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .chocks: return "Chocks in"
-        case .cones: return "Cones out"
-        case .groundPower: return "Ground power on"
-        case .bagsOff: return "Bags off"
-        case .lavatory: return "Lavatory serviced"
-        case .water: return "Water filled"
-        case .fuel: return "Fueled"
-        case .bagsOn: return "Bags loaded"
-        case .walkaround: return "Walkaround and FOD check"
-        case .doorsClosed: return "Cargo doors closed"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .chocks: return "square.split.bottomrightquarter.fill"
-        case .cones: return "cone.fill"
-        case .groundPower: return "bolt.fill"
-        case .bagsOff: return "suitcase.fill"
-        case .lavatory: return "toilet.fill"
-        case .water: return "drop.fill"
-        case .fuel: return "fuelpump.fill"
-        case .bagsOn: return "suitcase.rolling.fill"
-        case .walkaround: return "figure.walk"
-        case .doorsClosed: return "door.left.hand.closed"
-        }
-    }
-}
-
-extension TurnaroundRecord {
-    func isDone(_ step: TurnStep) -> Bool { steps?[step.rawValue] != nil }
-
-    var stepsDone: Int { TurnStep.allCases.filter(isDone).count }
-
-    /// The first step not ticked yet.
-    var nextStep: TurnStep? { TurnStep.allCases.first { !isDone($0) } }
-
-    mutating func toggle(_ step: TurnStep, at date: Date = Date()) {
-        var all = steps ?? [:]
-        if all[step.rawValue] == nil { all[step.rawValue] = date } else { all[step.rawValue] = nil }
-        steps = all
-    }
 }
 
 // MARK: - Shift (the shift itself is in RampShift.swift)
