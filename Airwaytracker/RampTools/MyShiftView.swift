@@ -41,6 +41,8 @@ struct MyShiftView: View {
                         setupCard
                     }
 
+                    RampWeatherCard(window: shift.window())
+
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         content(now: context.date)
                     }
@@ -91,7 +93,12 @@ struct MyShiftView: View {
                 .padding(.horizontal, AppTheme.screenPadding)
                 .padding(.top, 8)
             }
-            .refreshable { fetcher.fetchBGR() }
+            .refreshable {
+                fetcher.fetchBGR()
+                async let status: Void = AirportDelayService.shared.refresh(force: true)
+                async let forecast: Void = RampWeatherService.shared.refresh(force: true)
+                _ = await (status, forecast)
+            }
         }
         .navigationTitle("My Shift")
         .navigationBarTitleDisplayMode(.inline)
@@ -125,10 +132,6 @@ struct MyShiftView: View {
         .onAppear {
             store.reload()
             fetcher.fetchBGRIfStale()
-        }
-        // Each board refresh re-plans the "lands in 10 min" alerts with the newest times.
-        .onReceive(fetcher.$arrivals) { _ in
-            RampArrivalAlerts.reschedule(from: fetcher)
         }
         .onChange(of: scenePhase) {
             if scenePhase == .active {
@@ -352,6 +355,7 @@ private struct ShiftSettingsSheet: View {
     @AppStorage(RampArrivalAlerts.leadMinutesKey) private var leadMinutes = RampArrivalAlerts.defaultLeadMinutes
     @AppStorage(RampArrivalAlerts.landingNowKey) private var landingNow = false
     @AppStorage(RampArrivalAlerts.shiftEndKey) private var shiftEndReminder = true
+    @AppStorage(RampWeatherAlerts.enabledKey) private var weatherWarnings = true
 
     init(shift: RampShift, knownGates: [String], onSave: @escaping (RampShift) -> Void) {
         _shift = State(initialValue: shift)
@@ -411,6 +415,7 @@ private struct ShiftSettingsSheet: View {
                             }
                         }
                         Toggle("Also when it lands", isOn: $landingNow)
+                        Toggle("Weather warnings", isOn: $weatherWarnings)
                         Toggle("Shift summary reminder", isOn: $shiftEndReminder)
                     }
                 } header: {
