@@ -1778,7 +1778,10 @@ struct FlightRow: View {
         // The transponder says which it is; altitude alone called a plane
         // crossing the fence "landed".
         if let onGround = aircraft.isOnGround {
-            return onGround && distanceToDestinationNM <= 2.5
+            // Some keep saying "airborne" while they roll out, but no airliner
+            // flies this slowly.
+            let isRolling = (aircraft.speedKnots ?? .greatestFiniteMagnitude) < 60
+            return (onGround || isRolling) && distanceToDestinationNM <= 2.5
         }
         let nearAirport = distanceToDestinationNM <= 1.5
         let speed = aircraft.speedKnots ?? 0
