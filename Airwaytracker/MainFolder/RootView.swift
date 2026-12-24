@@ -129,6 +129,7 @@ enum ScreenshotMode {
         case "search": NavigationStack { FlightSearchView() }
         case "status": NavigationStack { AirportStatusView() }
         case "bagTag": NavigationStack { BagTagView() }
+        case "aircraft": NavigationStack { AircraftArtworkView() }
         default: Text(verbatim: "Unknown screen: \(screen)")
         }
     }
