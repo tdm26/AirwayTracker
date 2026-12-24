@@ -120,6 +120,6 @@ TYPES = {
                    engines=[dict(at="nose", disc=1.95, blades=3)],
                    fin=(1.5, 0.75, 1.45, 34), stab=(1.05, 0.7, 3.7, 6), dihedral=5, fin_x=0.80,
                    nose=1.3, few_windows=2, straight=True, light=True, fixed_gear=True, tall=1.05),
-    "helicopter": dict(kind="heli", L=12.7, span=11.0, d=1.95, extent=14.8, shift=-1.35),
+    "helicopter": dict(kind="heli", L=12.7, span=11.0, d=1.95),
     "fighter": dict(kind="fighter", L=19.4, span=13.0, d=1.9),
 }

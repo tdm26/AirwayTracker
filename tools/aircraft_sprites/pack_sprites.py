@@ -45,7 +45,8 @@ def load(stem, outline):
 
 
 def quantize(planes):
-    levels = (63, 15, 15, 31)
+    # Fewer steps make the files a fifth smaller and look the same.
+    levels = (40, 7, 7, 15)
     out = np.stack([np.round(np.round(np.clip(p, 0, 1) * n) * 255 / n) for p, n in zip(planes, levels)]).astype(np.uint8)
     out[:, out[3] == 0] = 0
     return out

@@ -228,7 +228,7 @@ enum AircraftShape: String, Hashable, CaseIterable, Identifiable {
         ("BLACKHAWK", .helicopter), ("KC135", .kc135), ("STRATOTANKER", .kc135), ("KC46", .b767), ("PEGASUS", .b767),
         ("GLOBEMASTER", .c17), ("GALAXY", .c17), ("HERCULES", .c130), ("C130", .c130),
         ("CRJ9", .crj900), ("CRJ10", .crj900), ("RJ900", .crj900), ("RJ1000", .crj900), ("CL6002D24", .crj900),
-        ("CRJ", .crj700), ("REGIONALJET", .crj700), ("CL6002C10", .crj700), ("CL6002B19", .crj700),
+        ("REGIONALJET9", .crj900), ("REGIONALJET10", .crj900), ("CRJ", .crj700), ("REGIONALJET", .crj700), ("CL6002C10", .crj700), ("CL6002B19", .crj700),
         ("E145", .e145), ("ERJ145", .e145), ("EMB145", .e145), ("RJ145", .e145), ("RJ140", .e145), ("RJ135", .e145),
         ("ERJ135", .e145), ("ERJ140", .e145), ("EMBRAER145", .e145), ("EMBRAER135", .e145),
         ("E190", .e190), ("E195", .e190), ("ERJ190", .e190), ("ERJ195", .e190), ("EMBRAER190", .e190), ("EMBRAER195", .e190),

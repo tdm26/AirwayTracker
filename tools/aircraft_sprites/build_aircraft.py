@@ -643,6 +643,15 @@ def aim(cam, head, azimuth, elevation):
     head.matrix_world = m
 
 
+def fit(objects):
+    """Scale and nose-to-tail middle that keep every point of the plane inside
+    the picture from any direction, swept tail tips and rotors included."""
+    points = np.array([v.co[:] for o in objects for v in o.data.vertices])
+    middle = (points[:, 1].min() + points[:, 1].max()) / 2
+    reach = np.sqrt(points[:, 0] ** 2 + (points[:, 1] - middle) ** 2 + points[:, 2] ** 2).max()
+    return FRAME / 2 * 0.955 / reach, middle
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
@@ -661,9 +670,9 @@ def main():
         b = {"plane": build_plane, "heli": build_heli, "fighter": build_fighter}[p["kind"]](p)
         root = bpy.data.objects.new("root", None)
         bpy.context.scene.collection.objects.link(root)
-        scale = 1 / p.get("extent", max(p["L"], p["span"]))
+        scale, middle = fit(b.objects + b.gear)
         root.scale = (scale,) * 3
-        root.location.y = p.get("shift", 0) * scale
+        root.location.y = -middle * scale
         for o in b.objects + b.gear:
             o.parent = root
         scene, cam, head = set_up_scene(args.size)

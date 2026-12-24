@@ -2,7 +2,7 @@
 packed file, so it only has to be changed here."""
 import math
 
-# Width of one picture, where 1 = the longer of the plane's length and wingspan.
+# Width of one picture. The plane is scaled to about 1 long to fit in it.
 FRAME = 1.12
 # Camera height above (+) or below (-) the plane, in degrees. Dense where the
 # tilted map looks from, sparse from below (only the Look Up screen uses those).
