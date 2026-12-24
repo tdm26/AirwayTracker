@@ -1,0 +1,36 @@
+name: Quick tests
+
+# Tests that need no Mac: the flight alert server code, and the app's
+# calculations. Linux minutes, so they cost very little.
+on:
+  push:
+    paths:
+      - "functions/**"
+      - "LogicTests/**"
+      - "Airwaytracker/RampTools/**"
+      - ".github/workflows/quick-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+        working-directory: functions
+
+  app-logic:
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+        working-directory: LogicTests

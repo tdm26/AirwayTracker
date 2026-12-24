@@ -41,6 +41,8 @@ struct MyShiftView: View {
                         setupCard
                     }
 
+                    RampWeatherCard(window: shift.window())
+
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         content(now: context.date)
                     }
@@ -91,7 +93,12 @@ struct MyShiftView: View {
                 .padding(.horizontal, AppTheme.screenPadding)
                 .padding(.top, 8)
             }
-            .refreshable { fetcher.fetchBGR() }
+            .refreshable {
+                fetcher.fetchBGR()
+                async let status: Void = AirportDelayService.shared.refresh(force: true)
+                async let forecast: Void = RampWeatherService.shared.refresh(force: true)
+                _ = await (status, forecast)
+            }
         }
         .navigationTitle("My Shift")
         .navigationBarTitleDisplayMode(.inline)

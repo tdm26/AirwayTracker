@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ (%lld%%) from %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (%lld%%) desde las %@"
+          }
+        }
+      }
+    },
     "%@ is part of %@.": {
       "localizations": {
         "es": {
@@ -411,6 +421,16 @@
         }
       }
     },
+    "Airport report and National Weather Service forecast. It can't see every lightning strike, so your station's ramp closure always comes first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informe del aeropuerto y pronóstico del Servicio Meteorológico Nacional. No detecta todos los rayos, así que el cierre de rampa de tu estación siempre va primero."
+          }
+        }
+      }
+    },
     "Airports": {
       "localizations": {
         "es": {
@@ -791,6 +811,16 @@
         }
       }
     },
+    "Bare skin can freeze in 30 minutes or less. Cover up fully and take warm-up breaks inside.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La piel descubierta puede congelarse en 30 minutos o menos. Cúbrete por completo y entra a calentarte."
+          }
+        }
+      }
+    },
     "Buzz and notify when a plane nearby squawks 7500 (hijack), 7600 (lost radio) or 7700 (emergency). Those planes are always shown in red on the map.": {
       "localizations": {
         "es": {
@@ -881,6 +911,16 @@
         }
       }
     },
+    "Check your station's limits for loaders, stairs and lifts. Secure all equipment and chock carts.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa los límites de tu estación para cargadores, escaleras y elevadores. Asegura todo el equipo y calza los carros."
+          }
+        }
+      }
+    },
     "Choose your units": {
       "localizations": {
         "es": {
@@ -961,6 +1001,16 @@
         }
       }
     },
+    "Cold and damp enough for frost on wings and slick spots on the ramp.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frío y humedad suficientes para escarcha en las alas y zonas resbaladizas en la rampa."
+          }
+        }
+      }
+    },
     "Coming from": {
       "localizations": {
         "es": {
@@ -1007,6 +1057,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copiar código"
+          }
+        }
+      }
+    },
+    "Cover your face, ears and hands. Swap wet gloves for dry ones and warm up between turns.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cúbrete la cara, las orejas y las manos. Cambia los guantes mojados y caliéntate entre vuelos."
           }
         }
       }
@@ -1261,6 +1321,26 @@
         }
       }
     },
+    "Dress in layers and keep a dry pair of gloves handy.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vístete en capas y ten a mano un par de guantes secos."
+          }
+        }
+      }
+    },
+    "Drink water often and take breaks in the shade. Watch out for each other.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bebe agua a menudo y descansa a la sombra. Cuídense entre todos."
+          }
+        }
+      }
+    },
     "ETA": {
       "localizations": {
         "es": {
@@ -1471,6 +1551,16 @@
         }
       }
     },
+    "Expect ice on the ramp, stairs and equipment. Drive slowly and plan for de-icing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habrá hielo en la rampa, las escaleras y el equipo. Conduce despacio y cuenta con el deshielo."
+          }
+        }
+      }
+    },
     "Export logbook": {
       "localizations": {
         "es": {
@@ -1517,6 +1607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sensación"
+          }
+        }
+      }
+    },
+    "Feels like %@ at the coldest, around %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensación mínima de %@, cerca de las %@"
           }
         }
       }
@@ -1741,6 +1841,16 @@
         }
       }
     },
+    "Follow your station's ramp closure. Stay off the ramp until your lead gives the all clear.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigue el cierre de rampa de tu estación. No salgas a la rampa hasta que tu líder dé el visto bueno."
+          }
+        }
+      }
+    },
     "Following": {
       "localizations": {
         "es": {
@@ -1801,6 +1911,16 @@
         }
       }
     },
+    "Freezing rain": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lluvia helada"
+          }
+        }
+      }
+    },
     "Friends' Flights": {
       "localizations": {
         "es": {
@@ -1831,12 +1951,32 @@
         }
       }
     },
+    "From the National Weather Service": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Del Servicio Meteorológico Nacional"
+          }
+        }
+      }
+    },
     "Front Side": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Anverso"
+          }
+        }
+      }
+    },
+    "Frost likely": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escarcha probable"
           }
         }
       }
@@ -1957,6 +2097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ocultar contraseña"
+          }
+        }
+      }
+    },
+    "High risk of heat illness. Drink water every 15 to 20 minutes and rest in the shade.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alto riesgo de golpe de calor. Bebe agua cada 15 o 20 minutos y descansa a la sombra."
           }
         }
       }
@@ -2291,6 +2441,16 @@
         }
       }
     },
+    "Low visibility": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poca visibilidad"
+          }
+        }
+      }
+    },
     "Manage Subscription": {
       "localizations": {
         "es": {
@@ -2561,6 +2721,16 @@
         }
       }
     },
+    "Nothing to watch out for right now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada que vigilar por ahora"
+          }
+        }
+      }
+    },
     "Notifications are off. Turn them on in iOS Settings": {
       "localizations": {
         "es": {
@@ -2741,6 +2911,16 @@
         }
       }
     },
+    "Over your shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durante tu turno"
+          }
+        }
+      }
+    },
     "PNR Code": {
       "localizations": {
         "es": {
@@ -2847,6 +3027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Simple"
+          }
+        }
+      }
+    },
+    "Plan extra time for de-icing. Watch for slick spots around the gate.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calcula más tiempo para el deshielo. Cuidado con las zonas resbaladizas cerca de la puerta."
           }
         }
       }
@@ -3027,6 +3217,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El radar de lluvia no está disponible ahora"
+          }
+        }
+      }
+    },
+    "Ramp conditions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condiciones en la rampa"
           }
         }
       }
@@ -3491,6 +3691,16 @@
         }
       }
     },
+    "Set brakes, chock carts and secure anything loose. Hold on to cargo and cabin doors.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pon los frenos, calza los carros y asegura lo suelto. Sujeta bien las puertas de carga y cabina."
+          }
+        }
+      }
+    },
     "Settings": {
       "localizations": {
         "es": {
@@ -3747,6 +3957,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Omitir"
+          }
+        }
+      }
+    },
+    "Snow or ice falling": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cae nieve o hielo"
           }
         }
       }
@@ -4131,6 +4351,36 @@
         }
       }
     },
+    "Thunder possible from %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posibles truenos desde las %@"
+          }
+        }
+      }
+    },
+    "Thunderstorm at the airport": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tormenta eléctrica en el aeropuerto"
+          }
+        }
+      }
+    },
+    "Thunderstorm nearby": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tormenta eléctrica cerca"
+          }
+        }
+      }
+    },
     "Time": {
       "localizations": {
         "es": {
@@ -4361,6 +4611,26 @@
         }
       }
     },
+    "Until %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta %@"
+          }
+        }
+      }
+    },
+    "Up to %@, around %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta %@, cerca de las %@"
+          }
+        }
+      }
+    },
     "Updated %@. Delays from the FAA. Runway and de-icing are estimated from the live weather.": {
       "localizations": {
         "es": {
@@ -4501,6 +4771,16 @@
         }
       }
     },
+    "Wear your vest, use wands and lights, and expect slower taxi times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa chaleco, señales y luces, y espera rodajes más lentos."
+          }
+        }
+      }
+    },
     "Welcome": {
       "localizations": {
         "es": {
@@ -4527,6 +4807,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "¡Bienvenido a las tarjetas!"
+          }
+        }
+      }
+    },
+    "What to do": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué hacer"
           }
         }
       }
@@ -4567,6 +4857,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Viento"
+          }
+        }
+      }
+    },
+    "Wind to %lld mph, around %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viento de hasta %lld mph, cerca de las %@"
           }
         }
       }
