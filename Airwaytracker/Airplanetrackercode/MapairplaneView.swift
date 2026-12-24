@@ -222,7 +222,7 @@ private enum AirlineFilter: String, CaseIterable, Identifiable {
 struct MapairplaneView: View {
     // Pauses while the map is off screen or the app is closed, and glides
     // planes between position updates.
-    @StateObject private var dataFetcher = AircraftDataFetcher(pausesWithoutConsumers: true, animatesMotion: true)
+    @StateObject private var dataFetcher = AircraftDataFetcher(refreshInterval: 6, pausesWithoutConsumers: true, animatesMotion: true)
     @StateObject private var airportSearch = AirportSearchService()
     @ObservedObject private var routeService = FlightRouteService.shared
     @ObservedObject private var historyService = FlightHistoryService.shared
@@ -444,9 +444,8 @@ struct MapairplaneView: View {
     /// Origin and destination of the selected plane, when known and the
     /// plane is actually between them.
     private var selectedRoute: FlightRoute? {
-        guard let aircraft = selectedAircraft,
-              let route = routeService.route(for: aircraft.callsign, near: aircraft.coordinate) else { return nil }
-        return route
+        guard let aircraft = selectedAircraft else { return nil }
+        return routeService.route(for: aircraft.callsign, near: aircraft.coordinate, track: aircraft.displayHeading)
     }
 
     private var searchAircraftMatches: [Aircraft] {
@@ -585,14 +584,14 @@ struct MapairplaneView: View {
             }
         }
         .task(id: selectedAircraft?.callsign) {
-            await routeService.load(callsign: selectedAircraft?.callsign, position: selectedAircraft?.coordinate)
+            await routeService.load(callsign: selectedAircraft?.callsign)
         }
         .task(id: selectedAircraftID) {
             // Where the plane was before the app opened, drawn under the live trail.
             await historyService.load(icao24: selectedAircraftID)
         }
         .sheet(item: $replayTarget) { target in
-            FlightReplayView(icao24: target.id, title: target.title, subtitle: target.subtitle)
+            FlightReplayView(icao24: target.id, title: target.title, subtitle: target.subtitle, model: target.model)
                 .paidFeature(.flightHistoryReplay) // free while the paid tier is off
         }
         .task(id: "\(showRunwaysLayer)-\(selectedAirport.id)") {
@@ -980,12 +979,7 @@ struct MapairplaneView: View {
                         airportSearch.clearResults()
                     } label: {
                         HStack {
-                            PlaceholderAircraftMarkerView(
-                                headingDegrees: aircraft.displayHeading ?? 0,
-                                mapHeadingDegrees: 0,
-                                isSelected: false,
-                                airline: aircraft.callsign
-                            )
+                            AircraftBadgeView(aircraft: aircraft)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased())
                                 Text(aircraft.operatorName ?? aircraft.typeDescription ?? aircraft.source)
@@ -1368,7 +1362,7 @@ struct MapairplaneView: View {
     }
 
     private func shouldUse3DMarker(for aircraft: Aircraft) -> Bool {
-        map3DEnabled && AircraftSpriteRenderer.shared.isAvailable
+        map3DEnabled
     }
 
     private func toggleMap3D() {
@@ -1414,7 +1408,7 @@ struct MapairplaneView: View {
     private func logAircraftTap(_ aircraft: Aircraft, selected: Bool) {
         let callsign = aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased()
         let type = aircraft.typeCode ?? aircraft.typeDescription ?? "unknown"
-        let source = shouldUse3DMarker(for: aircraft) ? "customModel" : "standard"
+        let source = aircraft.shape.rawValue
         let cardMode = selected ? "compact" : "hidden"
         print("[AircraftTap] tapped=\(callsign) type=\(type) source=\(source) selected=\(selected) card=\(cardMode)")
 
@@ -1426,13 +1420,6 @@ struct MapairplaneView: View {
     private func logPlaneIconDirectionIfNeeded(_ aircraft: Aircraft) {
         guard let rawHeading = aircraft.displayHeading else { return }
 
-        let calibration = aircraft.renderAsset?.visualCalibration ?? .default2D
-        let visualKind = aircraft.renderAsset == nil ? "defaultIcon" : "customModel"
-        let finalRotation = AircraftVisualCalibrationStore.displayRotationDegrees(
-            headingDegrees: rawHeading,
-            calibration: calibration,
-            mapCameraHeadingDegrees: mapCameraHeadingDegrees
-        )
         let callsign = aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased()
         let movement = aircraft.movementBearingDegrees
         let movementText = movement.map { "\(Int(round($0)))" } ?? "unknown"
@@ -1441,22 +1428,20 @@ struct MapairplaneView: View {
         }
         let signature = [
             callsign,
-            visualKind,
+            aircraft.shape.rawValue,
             "\(Int(round(rawHeading)))",
             aircraft.headingSource.rawValue,
-            "\(Int(round(calibration.noseDirectionAtZeroDegrees)))",
             "\(Int(round(mapCameraHeadingDegrees)))",
-            "\(Int(round(finalRotation)))",
             movementText
         ].joined(separator: "|")
 
         guard planeIconDirectionLogSignatures[aircraft.icao24] != signature else { return }
         planeIconDirectionLogSignatures[aircraft.icao24] = signature
 
-        print("[PlaneIconDirection] flight=\(callsign) type=\(visualKind) rawHeading=\(Int(round(rawHeading))) source=\(aircraft.headingSource.rawValue) iconZeroNose=\(Int(round(calibration.noseDirectionAtZeroDegrees))) mapCamera=\(Int(round(mapCameraHeadingDegrees))) finalRotation=\(Int(round(finalRotation))) movementBearing=\(movementText)")
+        print("[PlaneIconDirection] flight=\(callsign) shape=\(aircraft.shape.rawValue) rawHeading=\(Int(round(rawHeading))) source=\(aircraft.headingSource.rawValue) mapCamera=\(Int(round(mapCameraHeadingDegrees))) movementBearing=\(movementText)")
 
         if let delta, delta > 45 {
-            print("[PlaneIconDirection BUG] flight=\(callsign) \(visualKind) appears off from movement line. Check DEFAULT_AIRPLANE_ICON noseDirectionAtZeroDegrees. movement=\(movementText) visual=\(Int(round(rawHeading))) delta=\(Int(round(delta)))")
+            print("[PlaneIconDirection BUG] flight=\(callsign) heading is off from the movement line. movement=\(movementText) visual=\(Int(round(rawHeading))) delta=\(Int(round(delta)))")
         }
     }
 
@@ -1775,63 +1760,6 @@ private struct TrackerStatusChip: View {
     }
 }
 
-private struct PlaneMarkerView: View {
-    let heading: Double?
-    let isSelected: Bool
-    let mapHeadingDegrees: Double
-
-    private let glyphCalibration = AircraftVisualCalibration(
-        aircraftType: "DEFAULT",
-        assetName: "legacy_plane_glyph",
-        assetKind: .custom2D,
-        noseDirectionAtZeroDegrees: 0,
-        extraYawCorrectionDegrees: 0
-    )
-
-    var body: some View {
-        let visualRotation = AircraftVisualCalibrationStore.displayRotationDegrees(
-            headingDegrees: heading ?? 0,
-            calibration: glyphCalibration,
-            mapCameraHeadingDegrees: mapHeadingDegrees
-        )
-
-        ZStack {
-            Circle()
-                .fill(isSelected ? Color.orange : Color.red)
-                .frame(width: isSelected ? 34 : 30, height: isSelected ? 34 : 30)
-
-            PlaneGlyph()
-                .fill(Color.white)
-                .frame(width: 14, height: 14)
-                .rotationEffect(.degrees(visualRotation))
-        }
-        .shadow(color: .black.opacity(0.18), radius: 8, x: 0, y: 4)
-    }
-}
-
-private struct PlaneGlyph: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width
-        let h = rect.height
-        let midX = w / 2
-
-        var path = Path()
-        path.move(to: CGPoint(x: midX, y: 0))
-        path.addLine(to: CGPoint(x: w * 0.38, y: h * 0.34))
-        path.addLine(to: CGPoint(x: w * 0.08, y: h * 0.40))
-        path.addLine(to: CGPoint(x: w * 0.08, y: h * 0.56))
-        path.addLine(to: CGPoint(x: w * 0.40, y: h * 0.54))
-        path.addLine(to: CGPoint(x: w * 0.32, y: h))
-        path.addLine(to: CGPoint(x: w * 0.68, y: h))
-        path.addLine(to: CGPoint(x: w * 0.60, y: h * 0.54))
-        path.addLine(to: CGPoint(x: w * 0.92, y: h * 0.56))
-        path.addLine(to: CGPoint(x: w * 0.92, y: h * 0.40))
-        path.addLine(to: CGPoint(x: w * 0.62, y: h * 0.34))
-        path.closeSubpath()
-        return path
-    }
-}
-
 private struct TrackerSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("showTrails") private var showTrails = true
@@ -1901,12 +1829,8 @@ private struct TrackerSettingsView: View {
                 }
 
                 Section("Developer") {
-                    NavigationLink("Aircraft Direction Calibration") {
-                        AircraftDirectionCalibrationView()
-                    }
-
-                    NavigationLink("Plane Icon Direction Test") {
-                        PlaneIconDirectionTestView()
+                    NavigationLink("Aircraft Artwork") {
+                        AircraftArtworkView()
                     }
                 }
             }
@@ -1961,236 +1885,6 @@ private struct TrackerSettingsView: View {
         defaults.set("arrivals", forKey: "tracker.selectedListMode")
         defaults.set("Upcoming", forKey: "tracker.selectedFlightListFilter")
         print("[Preferences] reset tracker preferences to defaults")
-    }
-}
-
-private struct PlaneIconDirectionTestView: View {
-    @AppStorage("aircraftCalibration.default_aircraft_icon_v2.noseDirectionAtZeroDegrees")
-    private var defaultIconNoseDirection = 90.0
-    @State private var selectedHeading = 0.0
-
-    private let testHeadings: [Double] = [0, 45, 90, 135, 180, 225, 270, 315]
-
-    var body: some View {
-        Form {
-            Section("Default Icon Preview") {
-                VStack(spacing: 12) {
-                    PlaceholderAircraftMarkerView(
-                        headingDegrees: selectedHeading,
-                        mapHeadingDegrees: 0,
-                        isSelected: true
-                    )
-                    .frame(width: 80, height: 80)
-
-                    Text("Heading \(Int(selectedHeading)) deg")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-            }
-
-            Section("Compass Checks") {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 8)], spacing: 12) {
-                    ForEach(testHeadings, id: \.self) { heading in
-                        VStack(spacing: 6) {
-                            PlaceholderAircraftMarkerView(
-                                headingDegrees: heading,
-                                mapHeadingDegrees: 0,
-                                isSelected: false
-                            )
-                            .frame(width: 52, height: 52)
-
-                            Text("\(Int(heading)) deg")
-                                .font(.caption2.weight(.semibold))
-                        }
-                        .onTapGesture {
-                            selectedHeading = heading
-                        }
-                    }
-                }
-                .padding(.vertical, 4)
-
-                Text("0 deg north/up • 90 deg east/right • 180 deg south/down • 270 deg west/left")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section("Icon Nose At Zero") {
-                Button("Icon points up at zero") { saveDefaultNoseDirection(0) }
-                Button("Icon points up-right at zero") { saveDefaultNoseDirection(45) }
-                Button("Icon points right at zero") { saveDefaultNoseDirection(90) }
-                Button("Icon points down at zero") { saveDefaultNoseDirection(180) }
-                Button("Icon points left at zero") { saveDefaultNoseDirection(270) }
-
-                Text("Current zero nose: \(Int(defaultIconNoseDirection)) deg")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .navigationTitle("Plane Icon Direction")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func saveDefaultNoseDirection(_ direction: Double) {
-        defaultIconNoseDirection = direction
-        AircraftVisualCalibrationStore.saveOverride(
-            assetName: "default_aircraft_icon_v2",
-            noseDirectionAtZeroDegrees: direction
-        )
-    }
-}
-
-/// Lines up each American 3D model with the map. Pick a plane type, check
-/// that the nose follows the test heading, and fix it with the buttons if not.
-private struct AircraftDirectionCalibrationView: View {
-    @State private var selectedAsset: AircraftRenderAsset = .americanE175
-    @State private var noseDirection = 90.0
-    @State private var extraCorrection = 0.0
-    @State private var plainPaint = false
-    @State private var testHeading = 0.0
-
-    private let testHeadings: [Double] = [0, 45, 90, 135, 180, 225, 270, 315]
-
-    var body: some View {
-        Form {
-            Section {
-                Picker("Plane", selection: $selectedAsset) {
-                    ForEach(AircraftRenderAsset.allCases) { asset in
-                        Text(asset.displayName).tag(asset)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                if selectedAsset.isInstalled {
-                    Label("Using your 3D model", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                } else {
-                    Label("No model file yet: showing the built-in shape", systemImage: "cube.transparent")
-                        .foregroundStyle(.orange)
-                }
-            } footer: {
-                Text("Model files go in Resources/Models/Aircraft/American_\(selectedAsset.displayName). See HOW_TO_ADD_3D_MODELS.md.")
-            }
-
-            Section("Preview (seen from above)") {
-                VStack(spacing: 14) {
-                    // Seen straight down, so "nose points up/right" below
-                    // means up/right on screen.
-                    Aircraft3DMarkerView(
-                        model: AircraftModelDescriptor(
-                            style: selectedAsset.fallbackBodyStyle,
-                            livery: AircraftLivery.resolve(callsign: "AAL", operatorName: "American Airlines"),
-                            asset: selectedAsset.isInstalled ? selectedAsset : nil
-                        ),
-                        headingDegrees: testHeading,
-                        pitchDegrees: 0,
-                        rollDegrees: 0,
-                        mapHeadingDegrees: 0
-                    )
-                    .frame(height: 180)
-                    .background(Color.black.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
-                    // Rebuild the picture whenever a setting changes.
-                    .id("\(selectedAsset.rawValue)-\(noseDirection)-\(extraCorrection)-\(plainPaint)")
-
-                    Text("Heading \(Int(testHeading)) deg: the nose should point \(compassWord(testHeading))")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity)
-            }
-
-            Section("Test Heading") {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 8)], spacing: 8) {
-                    ForEach(testHeadings, id: \.self) { heading in
-                        Button("\(Int(heading)) deg") {
-                            testHeading = heading
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-
-            if selectedAsset.isInstalled {
-                Section {
-                    Button("Nose points up") { saveNoseDirection(0) }
-                    Button("Nose points right") { saveNoseDirection(90) }
-                    Button("Nose points down") { saveNoseDirection(180) }
-                    Button("Nose points left") { saveNoseDirection(270) }
-
-                    Stepper("Fine tune \(Int(extraCorrection)) deg", value: extraCorrectionBinding, in: -45...45, step: 5)
-                } header: {
-                    Text("Where does the nose point at heading 0?")
-                } footer: {
-                    Text("Tap 0 deg above. If the nose doesn't point up, tap the button for where it points now. It turns the model so the nose points up.")
-                }
-
-                Section {
-                    Toggle("Plain white paint (easier to spot)", isOn: plainPaintBinding)
-                }
-            }
-        }
-        .navigationTitle("Direction Calibration")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { loadSettings(for: selectedAsset) }
-        .onChange(of: selectedAsset) { _, asset in
-            loadSettings(for: asset)
-        }
-    }
-
-    // Saved as soon as they change, so the preview redraws with the new value.
-    private var extraCorrectionBinding: Binding<Double> {
-        Binding(
-            get: { extraCorrection },
-            set: { value in
-                UserDefaults.standard.set(value, forKey: Self.correctionKey(selectedAsset))
-                extraCorrection = value
-            }
-        )
-    }
-
-    private var plainPaintBinding: Binding<Bool> {
-        Binding(
-            get: { plainPaint },
-            set: { value in
-                UserDefaults.standard.set(value, forKey: Self.plainPaintKey(selectedAsset))
-                plainPaint = value
-            }
-        )
-    }
-
-    private static func correctionKey(_ asset: AircraftRenderAsset) -> String {
-        "aircraftCalibration.\(asset.modelName).extraYawCorrectionDegrees"
-    }
-
-    private static func plainPaintKey(_ asset: AircraftRenderAsset) -> String {
-        "aircraftModel.\(asset.modelName).plainPaint"
-    }
-
-    private func loadSettings(for asset: AircraftRenderAsset) {
-        let calibration = asset.visualCalibration
-        noseDirection = calibration.noseDirectionAtZeroDegrees
-        extraCorrection = calibration.extraYawCorrectionDegrees
-        plainPaint = asset.prefersHighVisibilityMaterials
-    }
-
-    /// `observed` is where the nose points on screen at heading 0
-    /// (0 up, 90 right…). Turn the saved setting by that much so it points up.
-    private func saveNoseDirection(_ observed: Double) {
-        let updated = AircraftHeadingResolver.normalizeDegrees(noseDirection + observed)
-        AircraftVisualCalibrationStore.saveOverride(
-            assetName: selectedAsset.modelName,
-            noseDirectionAtZeroDegrees: updated
-        )
-        noseDirection = updated
-        testHeading = 0
-    }
-
-    private func compassWord(_ heading: Double) -> String {
-        let words = ["up", "up-right", "right", "down-right", "down", "down-left", "left", "up-left"]
-        let index = Int((heading / 45).rounded()) % words.count
-        return words[index]
     }
 }
 
@@ -2259,8 +1953,10 @@ private struct FlightReplayTarget: Identifiable {
     let id: String
     let title: String
     let subtitle: String?
+    let model: AircraftModelDescriptor
 
     init(aircraft: Aircraft, route: FlightRoute?) {
+        model = aircraft.modelDescriptor
         id = aircraft.icao24.lowercased()
         let callsign = aircraft.callsign?.trimmingCharacters(in: .whitespaces)
         title = (callsign?.isEmpty == false ? callsign : nil) ?? aircraft.registration ?? aircraft.icao24.uppercased()

@@ -525,6 +525,15 @@ final class AircraftFetcher: ObservableObject {
         let compact = up.replacingOccurrences(of: " ", with: "")
 
         let aliases: [(String, String)] = [
+            // The codes planes and schedules really use (ICAO, then IATA).
+            ("E75L", "E175"), ("E75S", "E175"), ("E7W", "E175"), ("E75", "E175"),
+            ("E70", "E170"), ("E45X", "E145"), ("ER4", "E145"), ("ERD", "E145"),
+            ("CRJ7", "CRJ700"), ("CR7", "CRJ700"), ("CRJ9", "CRJ900"), ("CR9", "CRJ900"),
+            ("CR5", "CRJ550"), ("CRJ5", "CRJ550"),
+            ("319", "A319"), ("320", "A320"), ("32A", "A320"), ("32N", "A320"),
+            ("321", "A321"), ("32B", "A321"), ("32Q", "A321"),
+            ("221", "A220"), ("223", "A220"),
+            ("73G", "B737"), ("73W", "B737"), ("738", "B738"), ("73H", "B738"), ("7M9", "B39M"),
             ("A319", "A319"),
             ("A319100", "A319"),
             ("A320", "A320"),

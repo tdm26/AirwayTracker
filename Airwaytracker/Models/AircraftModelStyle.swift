@@ -2,106 +2,13 @@
 //  AircraftModelStyle.swift
 //  Airwaytracker
 //
-//  Picks which 3D model and paint colors a plane on the map gets, from its
-//  ICAO type code, ADS-B category and callsign. American E175, E145, CRJ700
-//  and CRJ900s with a model file installed use that model (see
-//  AircraftRenderAsset.swift); every other plane gets a generated
-//  model of the right shape: regional jet, narrowbody, widebody, turboprop…
+//  The paint colors a plane's picture gets, from its callsign and operator.
+//  Which picture is used is decided in AircraftShape.swift.
 //
 
 import UIKit
 
-enum AircraftBodyStyle: String, Hashable, CaseIterable {
-    case regionalJet      // E170/E175/E190: engines under the wings
-    case tailEngineJet    // CRJ: engines on the tail, T-tail
-    case narrowbody       // A320 family, 737, 757, A220
-    case widebody         // 767, 777, 787, A330, A350
-    case quadWidebody     // 747, A340, A380
-    case turboprop        // Dash 8, ATR, Saab 340, Beech 1900
-    case bizjet           // Citation, Challenger, Gulfstream
-    case lightProp        // Cessna, Piper, Cirrus
-
-    /// Relative size on the map, so a 777 reads bigger than a Cessna.
-    var displayScale: CGFloat {
-        switch self {
-        case .lightProp:     return 0.64
-        case .bizjet:        return 0.74
-        case .turboprop:     return 0.84
-        case .tailEngineJet: return 0.9
-        case .regionalJet:   return 0.92
-        case .narrowbody:    return 1.0
-        case .widebody:      return 1.16
-        case .quadWidebody:  return 1.24
-        }
-    }
-
-    static func resolve(typeCode: String?, typeDescription: String?, category: String?) -> AircraftBodyStyle {
-        let code = (typeCode ?? "").uppercased().trimmingCharacters(in: .whitespaces)
-        let description = (typeDescription ?? "").uppercased()
-
-        if let style = style(forTypeCode: code) {
-            return style
-        }
-
-        if description.contains("EMBRAER") || description.contains("ERJ") { return .regionalJet }
-        if description.contains("CRJ") || description.contains("CANADAIR REGIONAL") { return .tailEngineJet }
-        if description.contains("DASH 8") || description.contains("ATR") || description.contains("SAAB") { return .turboprop }
-        if description.contains("747") || description.contains("A380") || description.contains("A340") { return .quadWidebody }
-        if description.contains("777") || description.contains("787") || description.contains("767")
-            || description.contains("A330") || description.contains("A350") { return .widebody }
-        if description.contains("737") || description.contains("757") || description.contains("A32")
-            || description.contains("A31") || description.contains("A220") { return .narrowbody }
-        if description.contains("CITATION") || description.contains("GULFSTREAM")
-            || description.contains("CHALLENGER") || description.contains("LEARJET") { return .bizjet }
-        if description.contains("CESSNA") || description.contains("PIPER") || description.contains("CIRRUS") { return .lightProp }
-
-        // ADS-B emitter category: A1 light, A2 small, A3 large, A4 757, A5 heavy.
-        switch (category ?? "").uppercased() {
-        case "A1": return .lightProp
-        case "A2": return .regionalJet
-        case "A5": return .widebody
-        default:   return .narrowbody
-        }
-    }
-
-    private static func style(forTypeCode code: String) -> AircraftBodyStyle? {
-        guard !code.isEmpty else { return nil }
-
-        let exact: [String: AircraftBodyStyle] = [
-            "E170": .regionalJet, "E75L": .regionalJet, "E75S": .regionalJet, "E175": .regionalJet,
-            "E190": .regionalJet, "E195": .regionalJet, "E290": .regionalJet, "E295": .regionalJet,
-            "E135": .tailEngineJet, "E145": .tailEngineJet, "E35L": .tailEngineJet,
-            "BCS1": .narrowbody, "BCS3": .narrowbody, "B752": .narrowbody, "B753": .narrowbody,
-            "A124": .quadWidebody, "A388": .quadWidebody,
-            "DH8A": .turboprop, "DH8B": .turboprop, "DH8C": .turboprop, "DH8D": .turboprop,
-            "AT43": .turboprop, "AT45": .turboprop, "AT72": .turboprop, "AT75": .turboprop, "AT76": .turboprop,
-            "SF34": .turboprop, "B190": .turboprop, "JS31": .turboprop, "JS32": .turboprop, "C208": .lightProp,
-            "PC12": .lightProp, "E55P": .bizjet, "E50P": .bizjet, "PC24": .bizjet, "F2TH": .bizjet,
-            "FA7X": .bizjet, "FA8X": .bizjet, "H25B": .bizjet, "C68A": .bizjet, "C700": .bizjet
-        ]
-        if let style = exact[code] { return style }
-
-        let prefixes: [(String, AircraftBodyStyle)] = [
-            ("CRJ", .tailEngineJet),
-            ("B74", .quadWidebody), ("A34", .quadWidebody),
-            ("B76", .widebody), ("B77", .widebody), ("B78", .widebody),
-            ("A30", .widebody), ("A31", .widebody), ("A33", .widebody), ("A35", .widebody),
-            ("A318", .narrowbody), ("A319", .narrowbody), ("A32", .narrowbody), ("A19N", .narrowbody),
-            ("A20N", .narrowbody), ("A21N", .narrowbody), ("B73", .narrowbody), ("B37M", .narrowbody), ("B38M", .narrowbody), ("B39M", .narrowbody), ("B3XM", .narrowbody),
-            ("MD8", .narrowbody), ("MD9", .narrowbody), ("B71", .narrowbody),
-            ("DH8", .turboprop), ("AT", .turboprop),
-            ("CL3", .bizjet), ("CL6", .bizjet), ("GLF", .bizjet), ("GLEX", .bizjet), ("GL5", .bizjet),
-            ("GL7", .bizjet), ("LJ", .bizjet), ("C25", .bizjet), ("C5", .bizjet), ("C6", .bizjet),
-            ("C1", .lightProp), ("C2", .lightProp), ("PA", .lightProp), ("SR2", .lightProp),
-            ("BE3", .lightProp), ("DA4", .lightProp), ("M20", .lightProp)
-        ]
-        // A318/A319 are narrowbodies even though "A31" alone would read as an A310.
-        let ordered = prefixes.sorted { $0.0.count > $1.0.count }
-        return ordered.first { code.hasPrefix($0.0) }?.1
-    }
-}
-
-/// Plain RGB so the model description stays Hashable for the render cache.
+/// Plain RGB so the description stays Hashable for the render cache.
 struct AircraftPaint: Hashable {
     let red: CGFloat
     let green: CGFloat
@@ -129,8 +36,24 @@ struct AircraftLivery: Hashable {
         accent: AircraftPaint(0.62, 0.65, 0.70)
     )
 
-    static func resolve(callsign: String?, operatorName: String?) -> AircraftLivery {
-        let callsignText = normalizedCallsign(callsign) ?? ""
+    static let military = AircraftLivery(
+        body: AircraftPaint(0.62, 0.65, 0.68),
+        tail: AircraftPaint(0.52, 0.55, 0.59),
+        accent: AircraftPaint(0.56, 0.59, 0.63)
+    )
+
+    /// From a flight number as passengers see it, like "AA 5835".
+    static func resolve(flightNumber: String) -> AircraftLivery {
+        let icao = [
+            "AA": "AAL", "DL": "DAL", "UA": "UAL", "WN": "SWA", "B6": "JBU", "AS": "ASA", "NK": "NKS", "F9": "FFT",
+            "FX": "FDX", "5X": "UPS", "AC": "ACA", "G4": "AAY", "MX": "MXY", "LH": "DLH", "BA": "BAW", "AF": "AFR", "KL": "KLM"
+        ][String(flightNumber.uppercased().prefix(2))]
+        guard let icao else { return .generic }
+        return resolve(callsign: icao, operatorName: nil)
+    }
+
+    static func resolve(callsign: String?, operatorName: String?, shape: AircraftShape? = nil) -> AircraftLivery {
+        let callsignText = (callsign ?? "").uppercased().filter { !$0.isWhitespace }
         let prefix = String(callsignText.prefix { $0.isLetter })
         let operatorText = operatorName?.uppercased() ?? ""
 
@@ -144,7 +67,7 @@ struct AircraftLivery: Hashable {
         if matches(["DAL", "EDV"], ["DELTA", "ENDEAVOR"]) {
             return AircraftLivery(body: AircraftPaint(0.97, 0.97, 0.98), tail: AircraftPaint(0.70, 0.08, 0.16), accent: AircraftPaint(0.05, 0.12, 0.33))
         }
-        if matches(["UAL", "GJS", "ASH"], ["UNITED", "GOJET", "MESA"]) {
+        if matches(["UAL", "GJS", "ASH", "UCA"], ["UNITED AIR", "UNITED EXPRESS", "GOJET", "MESA AIR", "COMMUTEAIR"]) {
             return AircraftLivery(body: AircraftPaint(0.96, 0.96, 0.97), tail: AircraftPaint(0.02, 0.17, 0.42), accent: AircraftPaint(0.10, 0.36, 0.72))
         }
         if matches(["SWA"], ["SOUTHWEST"]) {
@@ -171,51 +94,142 @@ struct AircraftLivery: Hashable {
         if matches(["ACA", "JZA", "ROU"], ["AIR CANADA", "JAZZ"]) {
             return AircraftLivery(body: AircraftPaint(0.96, 0.96, 0.97), tail: AircraftPaint(0.10, 0.10, 0.12), accent: AircraftPaint(0.80, 0.10, 0.15))
         }
+        if matches(["AAY"], ["ALLEGIANT"]) {
+            return AircraftLivery(body: AircraftPaint(0.97, 0.97, 0.98), tail: AircraftPaint(0.04, 0.30, 0.62), accent: AircraftPaint(0.98, 0.62, 0.10))
+        }
+        if matches(["MXY"], ["BREEZE"]) {
+            return AircraftLivery(body: AircraftPaint(0.90, 0.95, 0.98), tail: AircraftPaint(0.07, 0.24, 0.47), accent: AircraftPaint(0.35, 0.72, 0.90))
+        }
+        if matches(["DLH", "GEC"], ["LUFTHANSA"]) {
+            return AircraftLivery(body: AircraftPaint(0.96, 0.96, 0.97), tail: AircraftPaint(0.03, 0.09, 0.26), accent: AircraftPaint(0.80, 0.82, 0.85))
+        }
+        if matches(["BAW"], ["BRITISH AIRWAYS"]) {
+            return AircraftLivery(body: AircraftPaint(0.96, 0.96, 0.97), tail: AircraftPaint(0.05, 0.14, 0.38), accent: AircraftPaint(0.78, 0.10, 0.18))
+        }
+        if matches(["AFR"], ["AIR FRANCE"]) {
+            return AircraftLivery(body: AircraftPaint(0.97, 0.97, 0.98), tail: AircraftPaint(0.05, 0.12, 0.38), accent: AircraftPaint(0.85, 0.12, 0.18))
+        }
+        if matches(["KLM"], ["KLM"]) {
+            return AircraftLivery(body: AircraftPaint(0.36, 0.70, 0.90), tail: AircraftPaint(0.95, 0.96, 0.98), accent: AircraftPaint(0.05, 0.20, 0.45))
+        }
+        if let livery = more[prefix] ?? moreNames.first(where: { operatorText.contains($0.0) }).flatMap({ more[$0.1] }) {
+            return livery
+        }
+        if shape?.isMilitary == true || ["RCH", "CNV", "MAINE", "BOLT", "PACK", "JAKE", "SPAR"].contains(prefix) {
+            return .military
+        }
         if prefix.isEmpty || prefix.count < 3 {
             // Private / general aviation registrations (N12345).
             return AircraftLivery(body: AircraftPaint(0.97, 0.97, 0.97), tail: AircraftPaint(0.75, 0.20, 0.18), accent: AircraftPaint(0.55, 0.58, 0.62))
         }
         return .generic
     }
-}
 
-/// Everything that decides how a plane's 3D model looks, except its attitude.
-struct AircraftModelDescriptor: Hashable {
-    let style: AircraftBodyStyle
-    let livery: AircraftLivery
-    /// A bundled 3D model to use instead of the generated one.
-    let asset: AircraftRenderAsset?
-    /// Compass direction the bundled model's nose points before rotation.
-    let assetNoseDegrees: Int
-    /// Bundled model repainted plain white (easier to spot) instead of its own paint.
-    let assetPlainPaint: Bool
-
-    init(style: AircraftBodyStyle, livery: AircraftLivery, asset: AircraftRenderAsset? = nil) {
-        self.style = style
-        self.livery = livery
-        self.asset = asset
-        assetPlainPaint = asset?.prefersHighVisibilityMaterials ?? false
-        if let asset {
-            let calibration = asset.visualCalibration
-            assetNoseDegrees = Int(AircraftHeadingResolver.normalizeDegrees(
-                calibration.noseDirectionAtZeroDegrees - calibration.extraYawCorrectionDegrees
-            ).rounded())
-        } else {
-            assetNoseDegrees = 0
+    /// More airlines seen over the North Atlantic and the Northeast, by ICAO
+    /// code: body, tail and accent colors.
+    private static let more: [String: AircraftLivery] = {
+        let table: [(String, [CGFloat])] = [
+            ("VIR", [0.97, 0.97, 0.98, 0.80, 0.05, 0.15, 0.45, 0.10, 0.35]), // Virgin Atlantic
+            ("EIN EUK", [0.96, 0.97, 0.97, 0.00, 0.42, 0.38, 0.30, 0.70, 0.35]), // Aer Lingus
+            ("ICE", [0.97, 0.97, 0.98, 0.02, 0.11, 0.38, 0.95, 0.75, 0.10]), // Icelandair
+            ("SAS", [0.95, 0.95, 0.96, 0.05, 0.12, 0.42, 0.55, 0.60, 0.75]), // SAS
+            ("SWR", [0.97, 0.97, 0.97, 0.82, 0.06, 0.12, 0.82, 0.06, 0.12]), // Swiss
+            ("AUA", [0.97, 0.97, 0.97, 0.82, 0.08, 0.12, 0.82, 0.08, 0.12]), // Austrian
+            ("IBE IBS", [0.96, 0.96, 0.97, 0.80, 0.10, 0.12, 0.96, 0.70, 0.10]), // Iberia
+            ("TAP", [0.97, 0.97, 0.97, 0.05, 0.50, 0.25, 0.85, 0.12, 0.12]), // TAP
+            ("ITY", [0.10, 0.35, 0.68, 0.08, 0.28, 0.58, 0.90, 0.92, 0.95]), // ITA
+            ("LOT", [0.96, 0.96, 0.97, 0.05, 0.15, 0.40, 0.65, 0.55, 0.25]), // LOT
+            ("FIN", [0.97, 0.97, 0.98, 0.05, 0.10, 0.40, 0.75, 0.78, 0.84]), // Finnair
+            ("BEL", [0.97, 0.97, 0.98, 0.10, 0.15, 0.38, 0.80, 0.15, 0.20]), // Brussels
+            ("CFG", [0.97, 0.96, 0.90, 0.93, 0.72, 0.15, 0.93, 0.72, 0.15]), // Condor
+            ("THY", [0.95, 0.95, 0.96, 0.80, 0.05, 0.12, 0.80, 0.05, 0.12]), // Turkish
+            ("UAE", [0.97, 0.97, 0.97, 0.78, 0.08, 0.12, 0.10, 0.48, 0.25]), // Emirates
+            ("QTR", [0.82, 0.83, 0.85, 0.38, 0.05, 0.20, 0.55, 0.55, 0.58]), // Qatar
+            ("ETD", [0.93, 0.89, 0.80, 0.65, 0.48, 0.22, 0.72, 0.58, 0.32]), // Etihad
+            ("SVA", [0.94, 0.93, 0.90, 0.05, 0.25, 0.20, 0.70, 0.58, 0.30]), // Saudia
+            ("AIC", [0.97, 0.95, 0.92, 0.70, 0.08, 0.18, 0.72, 0.55, 0.25]), // Air India
+            ("ELY", [0.97, 0.97, 0.98, 0.05, 0.20, 0.55, 0.30, 0.55, 0.85]), // El Al
+            ("RAM", [0.97, 0.97, 0.97, 0.75, 0.08, 0.15, 0.05, 0.45, 0.25]), // Royal Air Maroc
+            ("ETH", [0.96, 0.96, 0.96, 0.10, 0.45, 0.22, 0.92, 0.75, 0.10]), // Ethiopian
+            ("NBT UBT", [0.96, 0.96, 0.97, 0.75, 0.10, 0.18, 0.05, 0.13, 0.35]), // Norse
+            ("WJA WEN", [0.97, 0.97, 0.97, 0.03, 0.28, 0.42, 0.00, 0.62, 0.62]), // WestJet
+            ("TSC", [0.97, 0.97, 0.98, 0.05, 0.35, 0.62, 0.30, 0.68, 0.90]), // Air Transat
+            ("POE", [0.97, 0.97, 0.97, 0.08, 0.15, 0.30, 0.60, 0.65, 0.72]), // Porter
+            ("SCX", [0.97, 0.97, 0.97, 0.05, 0.20, 0.45, 0.92, 0.45, 0.10]), // Sun Country
+            ("VXP", [0.97, 0.97, 0.97, 0.30, 0.15, 0.50, 0.98, 0.75, 0.15]), // Avelo
+            ("AMX", [0.95, 0.95, 0.96, 0.04, 0.14, 0.38, 0.78, 0.10, 0.18]), // Aeromexico
+            ("KAP", [0.97, 0.97, 0.97, 0.05, 0.22, 0.45, 0.55, 0.70, 0.85]), // Cape Air
+            ("DHK BCS DAE BOX DHL", [0.98, 0.80, 0.05, 0.98, 0.80, 0.05, 0.82, 0.05, 0.10]), // DHL
+            ("CLX", [0.95, 0.95, 0.96, 0.80, 0.08, 0.14, 0.50, 0.54, 0.60]), // Cargolux
+            ("GTI", [0.95, 0.95, 0.96, 0.05, 0.15, 0.38, 0.75, 0.60, 0.25]), // Atlas Air
+            ("OAE", [0.96, 0.96, 0.97, 0.06, 0.18, 0.42, 0.55, 0.62, 0.72]), // Omni
+            ("ATN", [0.96, 0.96, 0.97, 0.08, 0.22, 0.50, 0.75, 0.12, 0.16]), // Air Transport International
+            ("NCR", [0.96, 0.96, 0.97, 0.75, 0.10, 0.16, 0.06, 0.16, 0.40]), // National
+            ("CKS", [0.96, 0.96, 0.96, 0.78, 0.08, 0.12, 0.85, 0.65, 0.15]), // Kalitta
+            ("KAL", [0.52, 0.74, 0.88, 0.40, 0.64, 0.82, 0.05, 0.20, 0.48]), // Korean Air
+            ("CPA", [0.95, 0.96, 0.95, 0.00, 0.38, 0.36, 0.55, 0.65, 0.62]), // Cathay Pacific
+            ("JAL", [0.97, 0.97, 0.97, 0.78, 0.04, 0.10, 0.70, 0.70, 0.72]), // Japan Airlines
+            ("ANA", [0.97, 0.97, 0.98, 0.05, 0.15, 0.45, 0.30, 0.58, 0.88]), // All Nippon
+            ("SIA", [0.97, 0.97, 0.97, 0.05, 0.12, 0.32, 0.82, 0.62, 0.20]), // Singapore Airlines
+        ]
+        var result: [String: AircraftLivery] = [:]
+        for (codes, c) in table {
+            let livery = AircraftLivery(
+                body: AircraftPaint(c[0], c[1], c[2]),
+                tail: AircraftPaint(c[3], c[4], c[5]),
+                accent: AircraftPaint(c[6], c[7], c[8])
+            )
+            for code in codes.split(separator: " ") { result[String(code)] = livery }
         }
-    }
+        return result
+    }()
+
+    /// Words in the operator's name, for when the callsign doesn't say.
+    private static let moreNames: [(String, String)] = [
+        ("VIRGIN ATLANTIC", "VIR"),
+        ("AER LINGUS", "EIN"),
+        ("ICELANDAIR", "ICE"),
+        ("SCANDINAVIAN", "SAS"),
+        ("SWISS INTERNATIONAL", "SWR"),
+        ("AUSTRIAN", "AUA"),
+        ("IBERIA", "IBE"),
+        ("LOT POLISH", "LOT"),
+        ("FINNAIR", "FIN"),
+        ("BRUSSELS AIRLINES", "BEL"),
+        ("CONDOR", "CFG"),
+        ("TURKISH", "THY"),
+        ("EMIRATES", "UAE"),
+        ("QATAR AIRWAYS", "QTR"),
+        ("ETIHAD", "ETD"),
+        ("SAUDIA", "SVA"),
+        ("AIR INDIA", "AIC"),
+        ("EL AL", "ELY"),
+        ("ROYAL AIR MAROC", "RAM"),
+        ("ETHIOPIAN", "ETH"),
+        ("NORSE", "NBT"),
+        ("WESTJET", "WJA"),
+        ("AIR TRANSAT", "TSC"),
+        ("PORTER AIR", "POE"),
+        ("SUN COUNTRY", "SCX"),
+        ("AVELO", "VXP"),
+        ("AEROMEXICO", "AMX"),
+        ("CAPE AIR", "KAP"),
+        ("DHL", "DHK"),
+        ("CARGOLUX", "CLX"),
+        ("ATLAS AIR", "GTI"),
+        ("OMNI AIR", "OAE"),
+        ("AIR TRANSPORT INTERNATIONAL", "ATN"),
+        ("KALITTA", "CKS"),
+        ("KOREAN AIR", "KAL"),
+        ("CATHAY", "CPA"),
+        ("JAPAN AIRLINES", "JAL"),
+        ("ALL NIPPON", "ANA"),
+        ("SINGAPORE AIRLINES", "SIA")
+    ]
 }
 
-extension Aircraft {
-    var bodyStyle: AircraftBodyStyle {
-        AircraftBodyStyle.resolve(typeCode: typeCode, typeDescription: typeDescription, category: category)
-    }
-
-    var modelDescriptor: AircraftModelDescriptor {
-        AircraftModelDescriptor(
-            style: bodyStyle,
-            livery: AircraftLivery.resolve(callsign: callsign, operatorName: operatorName),
-            asset: renderAsset
-        )
-    }
+/// Everything that decides how a plane's picture looks, except its attitude.
+struct AircraftModelDescriptor: Hashable {
+    let shape: AircraftShape
+    let livery: AircraftLivery
 }

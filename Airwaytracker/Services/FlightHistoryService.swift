@@ -6,13 +6,10 @@
 //  before the app was opened, so the map can show the whole path and the
 //  replay screen can play it back.
 //
-//  Free sources, no API key, tried in order:
-//    1. adsb.lol's flight trace (the same data its own map draws when you
-//       tap a plane): a point every few seconds with altitude and speed.
-//    2. OpenSky Network's live track: fewer points and no speed, so speed is
-//       worked out from the distance between points.
-//  If both fail the replay screen says so, and the map keeps the trail the
-//  app collected itself.
+//  Source: adsb.lol's flight trace (the same data its own map draws when you
+//  tap a plane), a point every few seconds with altitude and speed. No API
+//  key. If it fails the replay screen says so, and the map keeps the trail
+//  the app collected itself.
 //
 
 import CoreLocation
@@ -130,8 +127,6 @@ final class FlightHistoryService: ObservableObject {
         var result: FlightHistory?
         if let points = try? await fetchADSBLolTrace(icao24: key), points.count > 1 {
             result = FlightHistory(icao24: key, points: points, sourceName: "adsb.lol")
-        } else if let points = try? await fetchOpenSkyTrack(icao24: key), points.count > 1 {
-            result = FlightHistory(icao24: key, points: points, sourceName: "OpenSky Network")
         }
 
         loadedAt[key] = Date()
@@ -195,37 +190,6 @@ final class FlightHistoryService: ObservableObject {
         return points
     }
 
-    // MARK: - OpenSky
-
-    /// path rows: [time, lat, lon, baroAltitudeMeters, trueTrack, onGround].
-    nonisolated private func fetchOpenSkyTrack(icao24: String) async throws -> [FlightHistoryPoint] {
-        guard let url = URL(string: "https://opensky-network.org/api/tracks/all?icao24=\(icao24)&time=0") else { return [] }
-
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 12
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200,
-              let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let path = root["path"] as? [[Any]] else { return [] }
-
-        var points: [FlightHistoryPoint] = []
-        for row in path where row.count >= 6 {
-            guard let time = (row[0] as? NSNumber)?.doubleValue,
-                  let lat = (row[1] as? NSNumber)?.doubleValue,
-                  let lon = (row[2] as? NSNumber)?.doubleValue else { continue }
-            let onGround = (row[5] as? Bool) ?? false
-            let meters = (row[3] as? NSNumber)?.doubleValue
-            points.append(FlightHistoryPoint(
-                time: Date(timeIntervalSince1970: time),
-                coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon),
-                altitudeFeet: onGround ? 0 : meters.map { $0 / 0.3048 },
-                speedKnots: nil,
-                onGround: onGround
-            ))
-        }
-        return Self.withComputedSpeeds(points.sorted { $0.time < $1.time })
-    }
-
     // MARK: - Helpers
 
     /// Only the latest flight: cut at any gap over 45 minutes, or where the
@@ -245,32 +209,6 @@ final class FlightHistoryService: ObservableObject {
         guard points.count > limit, limit > 1 else { return points }
         let step = Double(points.count - 1) / Double(limit - 1)
         return (0..<limit).map { points[Int((Double($0) * step).rounded())] }
-    }
-
-    /// Fills in ground speed from distance ÷ time where a source has none.
-    nonisolated static func withComputedSpeeds(_ points: [FlightHistoryPoint]) -> [FlightHistoryPoint] {
-        guard points.count > 1 else { return points }
-        return points.indices.map { index in
-            let point = points[index]
-            if point.speedKnots != nil { return point }
-            let a = points[max(0, index - 1)]
-            let b = points[min(points.count - 1, index + 1)]
-            let seconds = b.time.timeIntervalSince(a.time)
-            var knots: Double?
-            if seconds > 0 {
-                let meters = CLLocation(latitude: a.coordinate.latitude, longitude: a.coordinate.longitude)
-                    .distance(from: CLLocation(latitude: b.coordinate.latitude, longitude: b.coordinate.longitude))
-                let value = meters / seconds * 1.943_844
-                knots = value < 800 ? value : nil
-            }
-            return FlightHistoryPoint(
-                time: point.time,
-                coordinate: point.coordinate,
-                altitudeFeet: point.altitudeFeet,
-                speedKnots: knots,
-                onGround: point.onGround
-            )
-        }
     }
 
     nonisolated static func bearing(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) -> Double {

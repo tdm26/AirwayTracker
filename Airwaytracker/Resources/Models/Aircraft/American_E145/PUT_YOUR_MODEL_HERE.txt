@@ -1,8 +1,0 @@
-Put the American E145 3D model here.
-
-Name it american_e145.usdz (or .usdc / .usda / .scn).
-Any name works too, as long as it is the only model file in this folder.
-If the model has a textures folder, copy that folder in here as well.
-
-Until a model is here, the app draws a built-in E145 shape instead.
-Full steps: HOW_TO_ADD_3D_MODELS.md at the top of the project.

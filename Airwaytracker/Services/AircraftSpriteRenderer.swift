@@ -2,115 +2,287 @@
 //  AircraftSpriteRenderer.swift
 //  Airwaytracker
 //
-//  Draws the planes on the radar map as real 3D models, the way a flight
-//  simulator's outside view does. One offscreen SceneKit renderer is shared
-//  by every marker: it poses the plane's model (heading relative to the map,
-//  pitch, bank, gear) and points a camera at it from the same angle as the
-//  map camera, then caches the picture. Rotating or tilting the map shows the
-//  plane from the side, the front or straight down, and dozens of planes cost
-//  no more than a few cached images instead of one live 3D view each.
+//  Planes are flat pictures that turn and tilt like real 3D planes. Each shape
+//  was drawn in Blender from about 235 directions. For a plane's heading, climb
+//  and bank, and the angle you look at it from, this works out which picture to
+//  show and how far to turn it. Turning a picture covers one of the three ways
+//  a plane can rotate exactly, so headings stay perfectly smooth on a flat map.
+//
+//  The pictures are gray plus "tail color here / accent color here" marks, and
+//  are painted in the airline's colors the first time they're needed.
 //
 
-import Metal
-import SceneKit
-import UIKit
+import CoreGraphics
+import Foundation
 import simd
+import UIKit
 
-/// One picture of one plane model in one pose, seen from one camera angle.
-/// Angles are rounded so nearby poses share a cached image.
-struct AircraftSpriteKey: Hashable {
-    let model: AircraftModelDescriptor
-    /// Heading relative to the screen: 0 = nose toward the top of the screen.
-    let screenHeading: Int
-    /// Camera elevation above the horizon: 90 = looking straight down.
-    let cameraElevation: Int
-    let pitch: Int
-    let roll: Int
-    let gearDown: Bool
+// MARK: - Looking at a plane
 
-    init(
-        model: AircraftModelDescriptor,
-        headingDegrees: Double,
-        mapHeadingDegrees: Double,
-        mapPitchDegrees: Double,
-        pitchDegrees: Double,
-        rollDegrees: Double,
-        gearDown: Bool
-    ) {
-        self.model = model
-        let screenHeading = AircraftHeadingResolver.normalizeDegrees(headingDegrees - mapHeadingDegrees)
-        self.screenHeading = Self.bucket(screenHeading, step: 5) % 360
-        // MapKit reports pitch as degrees away from straight down.
-        let clampedMapPitch = max(0, min(75, mapPitchDegrees))
-        self.cameraElevation = Self.bucket(90 - clampedMapPitch, step: 5)
-        self.pitch = Self.bucket(max(-15, min(15, pitchDegrees)), step: 5)
-        self.roll = Self.bucket(max(-25, min(25, rollDegrees)), step: 5)
-        self.gearDown = gearDown
+/// Where the viewer is. All directions are x = right/east, y = up the
+/// screen/north, z = toward the sky.
+struct AircraftSpriteCamera {
+    /// From the plane toward the viewer.
+    let toViewer: SIMD3<Double>
+    /// The top of the screen.
+    let up: SIMD3<Double>
+    /// The right edge of the screen.
+    var right: SIMD3<Double> { simd_cross(up, toViewer) }
+
+    /// The map camera. 0 = straight down, 60 = a strongly tilted map.
+    static func map(pitchDegrees: Double) -> AircraftSpriteCamera {
+        let tilt = max(0, min(85, pitchDegrees)) * .pi / 180
+        return AircraftSpriteCamera(
+            toViewer: SIMD3(0, -sin(tilt), cos(tilt)),
+            up: SIMD3(0, cos(tilt), sin(tilt))
+        )
     }
 
-    private static func bucket(_ value: Double, step: Double) -> Int {
-        Int((value / step).rounded() * step)
+    /// Someone looking at the plane along `line` (from them to the plane;
+    /// x east, y north, z up), holding the phone upright.
+    static func looking(along line: SIMD3<Double>) -> AircraftSpriteCamera {
+        let length = simd_length(line)
+        guard length > 0 else { return .map(pitchDegrees: 0) }
+        let toViewer = -line / length
+        let sky = SIMD3<Double>(0, 0, 1)
+        let flattened = sky - toViewer * simd_dot(sky, toViewer)
+        let size = simd_length(flattened)
+        // Straight overhead: any direction works as "up", use north.
+        let up = size > 0.001 ? flattened / size : SIMD3<Double>(0, 1, 0)
+        return AircraftSpriteCamera(toViewer: toViewer, up: up)
     }
 }
+
+/// Which picture to show for a plane in a certain pose, and how to turn it.
+struct AircraftSpritePlacement: Equatable {
+    /// Position in `AircraftSpriteSheet.rings`, then the step around that ring.
+    let ring: Int
+    let step: Int
+    /// Pictures only cover the right side; the left side is a mirror image.
+    let mirrored: Bool
+    /// Clockwise turn after mirroring.
+    let rotationDegrees: Double
+
+    /// `heading` is relative to the top of the screen. Positive pitch is nose
+    /// up and positive roll is right wing down. `rings` is (elevation, steps).
+    init(
+        headingDegrees: Double,
+        pitchDegrees: Double,
+        rollDegrees: Double,
+        camera: AircraftSpriteCamera,
+        rings: [(elevation: Double, steps: Int)]
+    ) {
+        let h = headingDegrees * .pi / 180
+        let p = pitchDegrees * .pi / 180
+        let r = rollDegrees * .pi / 180
+
+        // The plane's own axes: nose, right wing and roof.
+        let nose = SIMD3(sin(h) * cos(p), cos(h) * cos(p), sin(p))
+        let levelWing = SIMD3(cos(h), -sin(h), 0)
+        let levelRoof = simd_cross(levelWing, nose)
+        let wing = levelWing * cos(r) - levelRoof * sin(r)
+        let roof = levelRoof * cos(r) + levelWing * sin(r)
+
+        // The viewer as seen from the plane: how high above its wings, and
+        // how far around from its tail (0) past the right wing to its nose (180).
+        let height = max(-1, min(1, simd_dot(roof, camera.toViewer)))
+        let elevation = asin(height) * 180 / .pi
+        let around = atan2(simd_dot(wing, camera.toViewer), -simd_dot(nose, camera.toViewer)) * 180 / .pi
+
+        var best = 0
+        for index in rings.indices where abs(rings[index].elevation - elevation) < abs(rings[best].elevation - elevation) {
+            best = index
+        }
+        let steps = rings[best].steps
+        ring = best
+        mirrored = steps > 0 && around < 0
+        step = steps > 0 ? Int((abs(around) / 180 * Double(steps)).rounded()) : 0
+
+        // The picture's own "up", put back into the world, says how far to turn it.
+        let e = rings[best].elevation * .pi / 180
+        let a = (steps > 0 ? Double(step) / Double(steps) * .pi : 0) * (mirrored ? -1 : 1)
+        let pictureUp = wing * (-sin(e) * sin(a)) + nose * (sin(e) * cos(a)) + roof * cos(e)
+        rotationDegrees = atan2(simd_dot(pictureUp, camera.right), simd_dot(pictureUp, camera.up)) * 180 / .pi
+    }
+}
+
+// MARK: - Picture files
+
+/// One aircraft's pictures. The file format is described in
+/// tools/aircraft_sprites/pack_sprites.py.
+final class AircraftSpriteSheet {
+    private struct Header: Decodable {
+        let size: Int
+        let rings: [[Int]]
+        let plain: [[Int]]
+        let gear: [[Int]?]
+    }
+
+    /// Shade, tail color, accent color and opacity, 0-255, each size x size.
+    struct Planes {
+        var shade: [UInt8]
+        var tail: [UInt8]
+        var accent: [UInt8]
+        var alpha: [UInt8]
+
+        init(count: Int) {
+            shade = [UInt8](repeating: 0, count: count)
+            tail = shade
+            accent = shade
+            alpha = shade
+        }
+    }
+
+    let size: Int
+    let rings: [(elevation: Double, steps: Int)]
+    private let ringStart: [Int]
+    private let plain: [[Int]]
+    private let gear: [[Int]?]
+    private let data: Data
+    private let dataStart: Int
+
+    init?(url: URL) {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+              data.count > 8, data.prefix(4) == Data("AWS1".utf8) else { return nil }
+        let headerLength = (0..<4).reduce(0) { $0 | Int(data[data.startIndex + 4 + $1]) << (8 * $1) }
+        guard data.count >= 8 + headerLength,
+              let header = try? JSONDecoder().decode(Header.self, from: data.subdata(in: 8..<(8 + headerLength))),
+              header.rings.allSatisfy({ $0.count == 2 }) else { return nil }
+
+        var starts: [Int] = []
+        var total = 0
+        for ring in header.rings {
+            starts.append(total)
+            total += ring[1] + 1
+        }
+        guard total == header.plain.count, total == header.gear.count else { return nil }
+
+        self.data = data
+        dataStart = 8 + headerLength
+        size = header.size
+        rings = header.rings.map { (Double($0[0]), $0[1]) }
+        ringStart = starts
+        plain = header.plain
+        gear = header.gear
+    }
+
+    func planes(ring: Int, step: Int, gearDown: Bool) -> Planes? {
+        let index = ringStart[ring] + step
+        guard plain.indices.contains(index) else { return nil }
+        var planes = Planes(count: size * size)
+        guard unpack(plain[index], into: &planes) else { return nil }
+        if gearDown, let patch = gear[index] {
+            _ = unpack(patch, into: &planes)
+        }
+        return planes
+    }
+
+    private func unpack(_ entry: [Int], into planes: inout Planes) -> Bool {
+        guard entry.count == 6 else { return false }
+        let start = dataStart + entry[0]
+        let (x, y, width, height) = (entry[2], entry[3], entry[4], entry[5])
+        guard start + entry[1] <= data.count, x + width <= size, y + height <= size,
+              let raw = try? (data.subdata(in: start..<(start + entry[1])) as NSData).decompressed(using: .zlib) as Data,
+              raw.count == width * height * 4 else { return false }
+
+        raw.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            func copy(_ plane: Int, _ target: inout [UInt8]) {
+                target.withUnsafeMutableBufferPointer { out in
+                    var source = plane * width * height
+                    for row in 0..<height {
+                        var value: UInt8 = 0
+                        let line = (y + row) * size + x
+                        for column in 0..<width {
+                            value = value &+ bytes[source]
+                            out[line + column] = value
+                            source += 1
+                        }
+                    }
+                }
+            }
+            copy(0, &planes.shade)
+            copy(1, &planes.tail)
+            copy(2, &planes.accent)
+            copy(3, &planes.alpha)
+        }
+        return true
+    }
+}
+
+// MARK: - Painting
+
+enum AircraftSpritePainter {
+    static func image(from planes: AircraftSpriteSheet.Planes, size: Int, livery: AircraftLivery) -> UIImage? {
+        let body = SIMD3<Float>(livery.body)
+        let tail = SIMD3<Float>(livery.tail)
+        let accent = SIMD3<Float>(livery.accent)
+        var pixels = [UInt8](repeating: 0, count: size * size * 4)
+
+        pixels.withUnsafeMutableBufferPointer { out in
+            for index in 0..<(size * size) where planes.alpha[index] > 0 {
+                let shade = Float(planes.shade[index]) / 255
+                let tailPart = Float(planes.tail[index]) / 255
+                let accentPart = Float(planes.accent[index]) / 255
+                let alpha = Float(planes.alpha[index]) / 255
+                let base = body * max(0, 1 - tailPart - accentPart) + tail * tailPart + accent * accentPart
+                let light = min(1, shade * 1.08)
+                let shine = 0.9 * max(0, shade - 0.86)
+                let color = simd_clamp(base * light + shine, SIMD3<Float>(repeating: 0), SIMD3<Float>(repeating: 1)) * alpha * 255
+                out[index * 4] = UInt8(color.x.rounded())
+                out[index * 4 + 1] = UInt8(color.y.rounded())
+                out[index * 4 + 2] = UInt8(color.z.rounded())
+                out[index * 4 + 3] = planes.alpha[index]
+            }
+        }
+
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData),
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let image = CGImage(
+                width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: size * 4,
+                space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+              ) else { return nil }
+        return UIImage(cgImage: image)
+    }
+}
+
+private extension SIMD3 where Scalar == Float {
+    init(_ paint: AircraftPaint) {
+        self.init(Float(paint.red), Float(paint.green), Float(paint.blue))
+    }
+}
+
+// MARK: - Shared store
 
 final class AircraftSpriteRenderer: @unchecked Sendable {
     static let shared = AircraftSpriteRenderer()
 
-    /// Square output size in pixels. Markers draw at up to ~80pt.
-    private static let pixelSize: CGFloat = 240
-    /// Half the visible height, in model units (models are 1 unit long).
-    private static let orthographicScale: Double = 0.62
+    private struct Key: Hashable {
+        let model: AircraftModelDescriptor
+        let ring: Int
+        let step: Int
+        let gearDown: Bool
+    }
+
+    private final class KeyBox: NSObject {
+        let key: Key
+        init(_ key: Key) { self.key = key }
+        override var hash: Int { key.hashValue }
+        override func isEqual(_ object: Any?) -> Bool { (object as? KeyBox)?.key == key }
+    }
 
     private let lock = NSLock()
-    private let cache = NSCache<SpriteKeyBox, UIImage>()
-    private let renderer: SCNRenderer?
-    private let scene = SCNScene()
-    private let cameraNode = SCNNode()
-    private let attitudeNode = SCNNode()
-    private var templates: [AircraftModelDescriptor: SCNNode] = [:]
-    private var mountedTemplate: SCNNode?
+    private let cache = NSCache<KeyBox, UIImage>()
+    /// nil = the file is missing or damaged, so don't try again.
+    private var sheets: [AircraftShape: AircraftSpriteSheet?] = [:]
 
     private init() {
-        cache.totalCostLimit = 64 * 1024 * 1024
-        cache.countLimit = 600
+        cache.totalCostLimit = 48 * 1024 * 1024
 
-        renderer = MTLCreateSystemDefaultDevice().map { SCNRenderer(device: $0, options: nil) }
-
-        scene.background.contents = UIColor.clear
-        scene.rootNode.addChildNode(attitudeNode)
-
-        let camera = SCNCamera()
-        camera.usesOrthographicProjection = true
-        camera.orthographicScale = Self.orthographicScale
-        camera.zNear = 0.01
-        camera.zFar = 10
-        cameraNode.camera = camera
-        scene.rootNode.addChildNode(cameraNode)
-
-        let ambient = SCNNode()
-        ambient.light = SCNLight()
-        ambient.light?.type = .ambient
-        ambient.light?.intensity = 520
-        ambient.light?.color = UIColor(white: 1, alpha: 1)
-        scene.rootNode.addChildNode(ambient)
-
-        // Sun high and slightly behind the viewer so the top and the side
-        // facing the camera are lit and the shape reads at every angle.
-        let sun = SCNNode()
-        sun.light = SCNLight()
-        sun.light?.type = .directional
-        sun.light?.intensity = 900
-        sun.simdEulerAngles = SIMD3<Float>(-1.05, 0.45, 0)
-        scene.rootNode.addChildNode(sun)
-
-        renderer?.scene = scene
-        renderer?.pointOfView = cameraNode
-        renderer?.autoenablesDefaultLighting = false
-
-        // The cached plane pictures can take tens of MB. Let them go when the
-        // app is closed or iOS runs low on memory; they're redrawn on demand.
-        // (NSCache is thread-safe, and the shared renderer lives for the app's
-        // whole life, so the observers never need removing.)
+        // Painted pictures can take tens of MB. Let them go when the app is
+        // closed or iOS runs low on memory; they're repainted on demand.
+        // (NSCache is thread-safe, and this object lives as long as the app,
+        // so the observers never need removing.)
         let cache = self.cache
         for name in [UIApplication.didEnterBackgroundNotification, UIApplication.didReceiveMemoryWarningNotification] {
             _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
@@ -119,475 +291,46 @@ final class AircraftSpriteRenderer: @unchecked Sendable {
         }
     }
 
-    /// False when the device has no Metal renderer; markers fall back to 2D.
-    var isAvailable: Bool { renderer != nil }
-
-    func image(for key: AircraftSpriteKey) -> UIImage? {
+    /// The painted picture and how to place it, or nil if this shape has no file.
+    func sprite(
+        model: AircraftModelDescriptor,
+        headingDegrees: Double,
+        pitchDegrees: Double,
+        rollDegrees: Double,
+        camera: AircraftSpriteCamera,
+        gearDown: Bool
+    ) -> (image: UIImage, placement: AircraftSpritePlacement)? {
         lock.lock()
         defer { lock.unlock() }
 
-        let box = SpriteKeyBox(key)
+        guard let sheet = sheet(for: model.shape) else { return nil }
+        let placement = AircraftSpritePlacement(
+            headingDegrees: headingDegrees,
+            pitchDegrees: pitchDegrees,
+            rollDegrees: rollDegrees,
+            camera: camera,
+            rings: sheet.rings
+        )
+        let box = KeyBox(Key(model: model, ring: placement.ring, step: placement.step, gearDown: gearDown))
         if let cached = cache.object(forKey: box) {
-            return cached
+            return (cached, placement)
         }
-
-        guard let renderer else { return nil }
-
-        pose(for: key)
-        let size = CGSize(width: Self.pixelSize, height: Self.pixelSize)
-        let image = renderer.snapshot(atTime: 0, with: size, antialiasingMode: .multisampling4X)
-        let cost = Int(size.width * size.height * 4)
-        cache.setObject(image, forKey: box, cost: cost)
-        return image
-    }
-
-    // MARK: - Posing
-
-    private func pose(for key: AircraftSpriteKey) {
-        let template = template(for: key.model)
-        if mountedTemplate !== template {
-            mountedTemplate?.removeFromParentNode()
-            attitudeNode.addChildNode(template)
-            mountedTemplate = template
-        }
-        template.childNode(withName: ModelBuilder.gearNodeName, recursively: true)?.isHidden = !key.gearDown
-
-        // World: -Z is the top of the screen (map "up"), +X right, +Y toward
-        // the sky. Models are built nose toward -Z, so yaw turns them
-        // clockwise (seen from above) by the screen heading.
-        let yaw = simd_quatf(angle: -Self.radians(Double(key.screenHeading)), axis: SIMD3<Float>(0, 1, 0))
-        let pitch = simd_quatf(angle: Self.radians(Double(key.pitch)), axis: SIMD3<Float>(1, 0, 0))
-        // Positive roll = right bank = right wing (+X) down.
-        let roll = simd_quatf(angle: -Self.radians(Double(key.roll)), axis: SIMD3<Float>(0, 0, 1))
-        attitudeNode.simdOrientation = yaw * pitch * roll
-
-        // Camera sits "south" of the plane (toward the bottom of the screen)
-        // and looks at it from the map camera's elevation.
-        let elevation = Self.radians(Double(key.cameraElevation))
-        let distance: Float = 3
-        cameraNode.simdPosition = SIMD3<Float>(0, distance * sin(elevation), distance * cos(elevation))
-        cameraNode.simdLook(
-            at: SIMD3<Float>(0, 0, 0),
-            up: SIMD3<Float>(0, cos(elevation), -sin(elevation)),
-            localFront: SCNNode.simdLocalFront
-        )
-    }
-
-    private func template(for model: AircraftModelDescriptor) -> SCNNode {
-        if let existing = templates[model] {
-            return existing
-        }
-
-        let node: SCNNode
-        if let asset = model.asset,
-           let assetNode = ModelBuilder.bundledModel(
-               asset: asset,
-               noseDegrees: model.assetNoseDegrees,
-               plainPaint: model.assetPlainPaint,
-               livery: model.livery
-           ) {
-            node = assetNode
-        } else {
-            node = ModelBuilder.generatedModel(style: model.style, livery: model.livery)
-        }
-
-        templates[model] = node
-        return node
-    }
-
-    private static func radians(_ degrees: Double) -> Float {
-        Float(degrees * .pi / 180)
-    }
-}
-
-private final class SpriteKeyBox: NSObject {
-    let key: AircraftSpriteKey
-
-    init(_ key: AircraftSpriteKey) {
-        self.key = key
-    }
-
-    override var hash: Int { key.hashValue }
-
-    override func isEqual(_ object: Any?) -> Bool {
-        (object as? SpriteKeyBox)?.key == key
-    }
-}
-
-// MARK: - Models
-
-/// Builds plane models 1 unit long, centered, nose toward -Z, up +Y.
-private enum ModelBuilder {
-    static let gearNodeName = "landingGear"
-
-    private enum EngineLayout {
-        case underWing(count: Int)
-        case tail
-        case wingProps
-        case noseProp
-    }
-
-    private struct Shape {
-        var radius: Float
-        var span: Float
-        var chord: Float
-        var sweepDegrees: Float
-        var wingZ: Float
-        var wingY: Float
-        var engines: EngineLayout
-        var tTail: Bool
-        var finHeight: Float
-        var stabilizerSpan: Float
-    }
-
-    private static func shape(for style: AircraftBodyStyle) -> Shape {
-        switch style {
-        case .regionalJet:
-            return Shape(radius: 0.055, span: 0.92, chord: 0.13, sweepDegrees: 24, wingZ: 0.02, wingY: -0.03,
-                         engines: .underWing(count: 2), tTail: false, finHeight: 0.17, stabilizerSpan: 0.34)
-        case .tailEngineJet:
-            return Shape(radius: 0.05, span: 0.82, chord: 0.12, sweepDegrees: 24, wingZ: 0.04, wingY: -0.03,
-                         engines: .tail, tTail: true, finHeight: 0.16, stabilizerSpan: 0.30)
-        case .narrowbody:
-            return Shape(radius: 0.055, span: 0.95, chord: 0.14, sweepDegrees: 25, wingZ: 0.0, wingY: -0.03,
-                         engines: .underWing(count: 2), tTail: false, finHeight: 0.16, stabilizerSpan: 0.36)
-        case .widebody:
-            return Shape(radius: 0.065, span: 0.98, chord: 0.15, sweepDegrees: 30, wingZ: 0.0, wingY: -0.035,
-                         engines: .underWing(count: 2), tTail: false, finHeight: 0.17, stabilizerSpan: 0.36)
-        case .quadWidebody:
-            return Shape(radius: 0.068, span: 0.98, chord: 0.16, sweepDegrees: 35, wingZ: 0.0, wingY: -0.035,
-                         engines: .underWing(count: 4), tTail: false, finHeight: 0.17, stabilizerSpan: 0.36)
-        case .turboprop:
-            return Shape(radius: 0.05, span: 0.95, chord: 0.11, sweepDegrees: 2, wingZ: -0.05, wingY: 0.045,
-                         engines: .wingProps, tTail: true, finHeight: 0.16, stabilizerSpan: 0.30)
-        case .bizjet:
-            return Shape(radius: 0.05, span: 0.85, chord: 0.13, sweepDegrees: 22, wingZ: 0.06, wingY: -0.03,
-                         engines: .tail, tTail: true, finHeight: 0.16, stabilizerSpan: 0.28)
-        case .lightProp:
-            return Shape(radius: 0.06, span: 1.05, chord: 0.16, sweepDegrees: 0, wingZ: -0.12, wingY: 0.06,
-                         engines: .noseProp, tTail: false, finHeight: 0.15, stabilizerSpan: 0.36)
-        }
-    }
-
-    static func generatedModel(style: AircraftBodyStyle, livery: AircraftLivery) -> SCNNode {
-        let s = shape(for: style)
-        let root = SCNNode()
-
-        let bodyMaterial = material(livery.body.uiColor)
-        let tailMaterial = material(livery.tail.uiColor)
-        let accentMaterial = material(livery.accent.uiColor)
-        let darkMaterial = material(UIColor(white: 0.1, alpha: 1))
-        let wingMaterial = material(livery.body.uiColor.blended(with: UIColor(white: 0.7, alpha: 1), amount: 0.3))
-
-        // Fuselage
-        let fuselage = SCNCapsule(capRadius: CGFloat(s.radius), height: 1)
-        fuselage.radialSegmentCount = 24
-        fuselage.materials = [bodyMaterial]
-        let fuselageNode = SCNNode(geometry: fuselage)
-        fuselageNode.simdEulerAngles = SIMD3<Float>(.pi / 2, 0, 0)
-        root.addChildNode(fuselageNode)
-
-        // Cheatline along the sides
-        let stripe = SCNBox(width: CGFloat(s.radius * 2.04), height: CGFloat(s.radius * 0.2),
-                            length: 0.72, chamferRadius: 0)
-        stripe.materials = [accentMaterial]
-        let stripeNode = SCNNode(geometry: stripe)
-        stripeNode.simdPosition = SIMD3<Float>(0, -s.radius * 0.1, 0.02)
-        root.addChildNode(stripeNode)
-
-        // Cockpit windows, so the nose is easy to spot from any angle
-        let windows = SCNBox(width: CGFloat(s.radius * 1.3), height: CGFloat(s.radius * 0.4),
-                             length: CGFloat(s.radius * 1.0), chamferRadius: CGFloat(s.radius * 0.15))
-        windows.materials = [darkMaterial]
-        let windowsNode = SCNNode(geometry: windows)
-        windowsNode.simdPosition = SIMD3<Float>(0, s.radius * 0.55, -0.5 + s.radius * 1.1)
-        windowsNode.simdEulerAngles = SIMD3<Float>(-0.35, 0, 0)
-        root.addChildNode(windowsNode)
-
-        // Wings and tailplane
-        addWingPair(to: root, span: s.span, chord: s.chord, thickness: 0.014,
-                    sweepDegrees: s.sweepDegrees, z: s.wingZ, y: s.wingY, material: wingMaterial)
-
-        let tailZ: Float = 0.36
-        let finSweep: Float = 35 * .pi / 180
-        let fin = SCNBox(width: 0.014, height: CGFloat(s.finHeight), length: 0.15, chamferRadius: 0.005)
-        fin.materials = [tailMaterial]
-        let finNode = SCNNode(geometry: fin)
-        finNode.simdEulerAngles = SIMD3<Float>(finSweep, 0, 0)
-        finNode.simdPosition = SIMD3<Float>(
-            0,
-            s.radius * 0.6 + s.finHeight / 2 * cos(finSweep),
-            tailZ + s.finHeight / 2 * sin(finSweep)
-        )
-        root.addChildNode(finNode)
-
-        let stabilizerY = s.tTail ? s.radius * 0.6 + s.finHeight * cos(finSweep) : s.radius * 0.1
-        let stabilizerZ = s.tTail ? tailZ + s.finHeight * sin(finSweep) : tailZ + 0.06
-        addWingPair(to: root, span: s.stabilizerSpan, chord: 0.085, thickness: 0.01,
-                    sweepDegrees: s.sweepDegrees + 6, z: stabilizerZ, y: stabilizerY,
-                    material: s.tTail ? tailMaterial : wingMaterial)
-
-        // Engines / propellers
-        let sweep = s.sweepDegrees * .pi / 180
-        let halfSpan = s.span / 2
-        switch s.engines {
-        case .underWing(let count):
-            let fractions: [Float] = count >= 4 ? [0.3, 0.6] : [0.34]
-            let engineRadius = s.radius * (count >= 4 ? 0.5 : 0.58)
-            for fraction in fractions {
-                for side: Float in [-1, 1] {
-                    let along = halfSpan * fraction
-                    let position = SIMD3<Float>(
-                        side * along * cos(sweep),
-                        s.wingY - engineRadius * 1.05,
-                        s.wingZ + along * sin(sweep) - s.chord * 0.45
-                    )
-                    addEngine(to: root, at: position, radius: engineRadius, length: 0.15,
-                              material: accentMaterial, intakeMaterial: darkMaterial)
-                }
-            }
-        case .tail:
-            let engineRadius = s.radius * 0.5
-            for side: Float in [-1, 1] {
-                addEngine(to: root,
-                          at: SIMD3<Float>(side * (s.radius + engineRadius * 0.95), s.radius * 0.3, 0.27),
-                          radius: engineRadius, length: 0.14,
-                          material: accentMaterial, intakeMaterial: darkMaterial)
-            }
-        case .wingProps:
-            for side: Float in [-1, 1] {
-                let along = halfSpan * 0.36
-                let position = SIMD3<Float>(side * along, s.wingY - 0.012, s.wingZ - s.chord * 0.35)
-                addEngine(to: root, at: position, radius: 0.026, length: 0.17,
-                          material: bodyMaterial, intakeMaterial: darkMaterial)
-                addPropeller(to: root, at: position + SIMD3<Float>(0, 0, -0.095), radius: 0.095)
-            }
-        case .noseProp:
-            addPropeller(to: root, at: SIMD3<Float>(0, 0, -0.505), radius: 0.11)
-        }
-
-        // Landing gear (shown on the ground, at takeoff and on final)
-        let gear = SCNNode()
-        gear.name = gearNodeName
-        let strutLength: Float = 0.05
-        let gearPositions: [SIMD3<Float>] = [
-            SIMD3<Float>(0, 0, -0.36),
-            SIMD3<Float>(-s.radius * 0.9, 0, s.wingZ + 0.05),
-            SIMD3<Float>(s.radius * 0.9, 0, s.wingZ + 0.05)
-        ]
-        for base in gearPositions {
-            let strut = SCNCylinder(radius: 0.006, height: CGFloat(strutLength))
-            strut.materials = [material(UIColor(white: 0.6, alpha: 1))]
-            let strutNode = SCNNode(geometry: strut)
-            strutNode.simdPosition = SIMD3<Float>(base.x, -s.radius - strutLength / 2 + 0.01, base.z)
-            gear.addChildNode(strutNode)
-
-            let wheel = SCNCylinder(radius: 0.02, height: 0.016)
-            wheel.materials = [darkMaterial]
-            let wheelNode = SCNNode(geometry: wheel)
-            wheelNode.simdEulerAngles = SIMD3<Float>(0, 0, .pi / 2)
-            wheelNode.simdPosition = SIMD3<Float>(base.x, -s.radius - strutLength + 0.005, base.z)
-            gear.addChildNode(wheelNode)
-        }
-        root.addChildNode(gear)
-
-        return root
-    }
-
-    /// Loads a bundled USD model, stands it upright, centers it, scales it to
-    /// 1 unit long and turns its nose toward -Z using the saved calibration.
-    static func bundledModel(
-        asset: AircraftRenderAsset,
-        noseDegrees: Int,
-        plainPaint: Bool,
-        livery: AircraftLivery
-    ) -> SCNNode? {
-        guard let url = asset.modelURL else {
+        guard let planes = sheet.planes(ring: placement.ring, step: placement.step, gearDown: gearDown),
+              let image = AircraftSpritePainter.image(from: planes, size: sheet.size, livery: model.livery) else {
             return nil
         }
-        let loaded: SCNScene
-        do {
-            loaded = try SCNScene(url: url, options: nil)
-        } catch {
-            print("[Aircraft3D] Could not open \(url.lastPathComponent): \(error.localizedDescription). Using the built-in shape.")
-            return nil
-        }
-
-        let content = SCNNode()
-        for child in loaded.rootNode.childNodes {
-            child.removeFromParentNode()
-            content.addChildNode(child)
-        }
-
-        guard let bounds = boundingBox(of: content) else { return nil }
-        let extent = bounds.max - bounds.min
-        let center = (bounds.min + bounds.max) / 2
-        content.simdPosition = -center
-
-        // A plane is shortest top to bottom; make that axis +Y.
-        let upright = SCNNode()
-        upright.addChildNode(content)
-        if extent.z < extent.x && extent.z < extent.y {
-            upright.simdEulerAngles = SIMD3<Float>(-.pi / 2, 0, 0)
-        } else if extent.x < extent.y && extent.x < extent.z {
-            upright.simdEulerAngles = SIMD3<Float>(0, 0, .pi / 2)
-        }
-
-        let scaled = SCNNode()
-        scaled.addChildNode(upright)
-        let longest = max(extent.x, max(extent.y, extent.z))
-        if longest > 0 {
-            scaled.simdScale = SIMD3<Float>(repeating: 1 / longest)
-        }
-
-        // Calibration says which compass direction the nose points at rest
-        // (90 = right). Turn it so the nose points up the screen (-Z).
-        let calibrated = SCNNode()
-        calibrated.addChildNode(scaled)
-        calibrated.simdEulerAngles = SIMD3<Float>(0, Float(Double(noseDegrees) * .pi / 180), 0)
-
-        if plainPaint {
-            applyHighVisibilityMaterials(to: content, livery: livery)
-        }
-
-        return calibrated
+        cache.setObject(image, forKey: box, cost: sheet.size * sheet.size * 4)
+        return (image, placement)
     }
 
-    // MARK: Parts
-
-    private static func addWingPair(
-        to parent: SCNNode,
-        span: Float,
-        chord: Float,
-        thickness: Float,
-        sweepDegrees: Float,
-        z: Float,
-        y: Float,
-        material: SCNMaterial
-    ) {
-        let halfSpan = span / 2
-        let sweep = sweepDegrees * .pi / 180
-        for side: Float in [-1, 1] {
-            let wing = SCNBox(width: CGFloat(halfSpan), height: CGFloat(thickness),
-                              length: CGFloat(chord), chamferRadius: CGFloat(thickness * 0.4))
-            wing.materials = [material]
-            let node = SCNNode(geometry: wing)
-            // Tips swept back (toward +Z).
-            node.simdEulerAngles = SIMD3<Float>(0, -side * sweep, 0)
-            node.simdPosition = SIMD3<Float>(
-                side * halfSpan / 2 * cos(sweep),
-                y,
-                z + halfSpan / 2 * sin(sweep)
-            )
-            parent.addChildNode(node)
+    private func sheet(for shape: AircraftShape) -> AircraftSpriteSheet? {
+        if let known = sheets[shape] { return known }
+        let url = Bundle.main.url(forResource: shape.rawValue, withExtension: "planes", subdirectory: "Models/AircraftSprites")
+        let sheet = url.flatMap { AircraftSpriteSheet(url: $0) }
+        if sheet == nil {
+            print("[AircraftSprites] No pictures for \(shape.rawValue)")
         }
-    }
-
-    private static func addEngine(
-        to parent: SCNNode,
-        at position: SIMD3<Float>,
-        radius: Float,
-        length: Float,
-        material: SCNMaterial,
-        intakeMaterial: SCNMaterial
-    ) {
-        let nacelle = SCNCylinder(radius: CGFloat(radius), height: CGFloat(length))
-        nacelle.radialSegmentCount = 18
-        nacelle.materials = [material]
-        let node = SCNNode(geometry: nacelle)
-        node.simdEulerAngles = SIMD3<Float>(.pi / 2, 0, 0)
-        node.simdPosition = position
-        parent.addChildNode(node)
-
-        let intake = SCNCylinder(radius: CGFloat(radius * 0.82), height: 0.004)
-        intake.materials = [intakeMaterial]
-        let intakeNode = SCNNode(geometry: intake)
-        intakeNode.simdEulerAngles = SIMD3<Float>(.pi / 2, 0, 0)
-        intakeNode.simdPosition = position + SIMD3<Float>(0, 0, -length / 2 - 0.002)
-        parent.addChildNode(intakeNode)
-    }
-
-    private static func addPropeller(to parent: SCNNode, at position: SIMD3<Float>, radius: Float) {
-        let disc = SCNCylinder(radius: CGFloat(radius), height: 0.003)
-        let discMaterial = material(UIColor(white: 0.35, alpha: 1))
-        discMaterial.transparency = 0.35
-        disc.materials = [discMaterial]
-        let node = SCNNode(geometry: disc)
-        node.simdEulerAngles = SIMD3<Float>(.pi / 2, 0, 0)
-        node.simdPosition = position
-        parent.addChildNode(node)
-    }
-
-    private static func material(_ color: UIColor) -> SCNMaterial {
-        let material = SCNMaterial()
-        material.lightingModel = .blinn
-        material.diffuse.contents = color
-        material.specular.contents = UIColor(white: 0.55, alpha: 1)
-        material.shininess = 0.35
-        material.isDoubleSided = true
-        return material
-    }
-
-    private static func boundingBox(of root: SCNNode) -> (min: SIMD3<Float>, max: SIMD3<Float>)? {
-        var lower = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
-        var upper = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
-        var found = false
-
-        root.enumerateHierarchy { node, _ in
-            guard let geometry = node.geometry else { return }
-            let box = geometry.boundingBox
-            let lo = SIMD3<Float>(box.min)
-            let hi = SIMD3<Float>(box.max)
-            for x in [lo.x, hi.x] {
-                for y in [lo.y, hi.y] {
-                    for z in [lo.z, hi.z] {
-                        let point = node.simdConvertPosition(SIMD3<Float>(x, y, z), to: root)
-                        lower = simd_min(lower, point)
-                        upper = simd_max(upper, point)
-                        found = true
-                    }
-                }
-            }
-        }
-
-        return found ? (lower, upper) : nil
-    }
-
-    /// Same idea as the old RealityKit marker: repaint by part name so the
-    /// model stays readable on any map style.
-    private static func applyHighVisibilityMaterials(to root: SCNNode, livery: AircraftLivery) {
-        let body = material(.white)
-        let dark = material(UIColor(white: 0.08, alpha: 1))
-        let accent = material(livery.tail.uiColor)
-
-        root.enumerateHierarchy { node, _ in
-            guard let geometry = node.geometry else { return }
-            let name = (node.name ?? "").lowercased()
-            let chosen: SCNMaterial
-            if name.contains("tail") || name.contains("fin") || name.contains("stripe") {
-                chosen = accent
-            } else if name.contains("window") || name.contains("wheel") || name.contains("tire")
-                        || name.contains("gear") || name.contains("engine") {
-                chosen = dark
-            } else {
-                chosen = body
-            }
-            geometry.materials = Array(repeating: chosen, count: max(geometry.materials.count, 1))
-        }
-    }
-}
-
-private extension UIColor {
-    func blended(with other: UIColor, amount: CGFloat) -> UIColor {
-        var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
-        var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
-        getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
-        other.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
-        return UIColor(
-            red: r1 + (r2 - r1) * amount,
-            green: g1 + (g2 - g1) * amount,
-            blue: b1 + (b2 - b1) * amount,
-            alpha: a1 + (a2 - a1) * amount
-        )
+        sheets[shape] = .some(sheet)
+        return sheet
     }
 }

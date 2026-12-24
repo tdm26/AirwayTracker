@@ -69,7 +69,7 @@ enum AircraftMapPhase: String, CaseIterable, Hashable {
         }
     }
 
-    /// Landing gear is drawn down on the 3D model in these phases.
+    /// Landing gear is drawn down in these phases.
     var gearDown: Bool {
         switch self {
         case .parked, .taxiing, .onRunway, .takeoff, .finalApproach, .landed:
@@ -112,7 +112,9 @@ enum AircraftMapPhase: String, CaseIterable, Hashable {
 
         // Feeds report "ground" as a missing altitude; some send 0.
         let isOnGround: Bool
-        if let altitude = aircraft.altitudeFeet {
+        if let reported = aircraft.isOnGround {
+            isOnGround = reported
+        } else if let altitude = aircraft.altitudeFeet {
             isOnGround = altitude < 50 || (altitude < 400 && speed < 40)
         } else {
             isOnGround = speed < 200
@@ -164,5 +166,53 @@ extension Aircraft {
         guard let altitude = altitudeFeet, altitude >= 50 else { return nil }
         // Units from Settings (feet show flight levels up high).
         return Units.altitude(feet: altitude, flightLevels: true, roundTo100: true)
+    }
+}
+
+extension Aircraft {
+    var shape: AircraftShape {
+        AircraftShape.resolve(typeCode: typeCode, typeDescription: typeDescription, category: category)
+    }
+
+    var estimatedPitchDegrees: Double {
+        guard
+            let verticalRateFPM,
+            let speedKnots,
+            speedKnots > 20
+        else {
+            return 0
+        }
+
+        let verticalSpeedFeetPerSecond = verticalRateFPM / 60.0
+        let groundSpeedFeetPerSecond = speedKnots * 1.68781
+        let pitchRadians = atan(verticalSpeedFeetPerSecond / groundSpeedFeetPerSecond)
+        let pitchDegrees = pitchRadians * 180.0 / .pi
+
+        return max(-15, min(15, pitchDegrees))
+    }
+
+    var estimatedRollDegrees: Double {
+        guard let headingChangeDegreesPerSecond else { return 0 }
+
+        let roll = headingChangeDegreesPerSecond * 6.0
+        return max(-25, min(25, roll))
+    }
+}
+
+extension Aircraft {
+    var bodyStyle: AircraftBodyStyle {
+        shape.bodyStyle
+    }
+
+    var modelDescriptor: AircraftModelDescriptor {
+        let shape = self.shape
+        return AircraftModelDescriptor(
+            shape: shape,
+            livery: AircraftLivery.resolve(
+                callsign: RegionalPartners.shared.airline(callsign: callsign) ?? callsign,
+                operatorName: operatorName,
+                shape: shape
+            )
+        )
     }
 }

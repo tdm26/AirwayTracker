@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ (%lld yr)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$lld años)"
+          }
+        }
+      }
+    },
     "%@ (%lld%%) from %@": {
       "localizations": {
         "es": {
@@ -381,6 +391,16 @@
         }
       }
     },
+    "Aircraft photos": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos de aviones"
+          }
+        }
+      }
+    },
     "Aircraft position map": {
       "localizations": {
         "es": {
@@ -397,6 +417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Posición del avión no disponible"
+          }
+        }
+      }
+    },
+    "Aircraft types, tail numbers and build years": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipos, matrículas y años de fabricación"
           }
         }
       }
@@ -437,6 +467,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Informe del aeropuerto y pronóstico del Servicio Meteorológico Nacional. No detecta todos los rayos, así que el cierre de rampa de tu estación siempre va primero."
+          }
+        }
+      }
+    },
+    "Airport weather": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clima del aeropuerto"
           }
         }
       }
@@ -741,6 +781,16 @@
         }
       }
     },
+    "Backup for routes and tail numbers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Respaldo para rutas y matrículas"
+          }
+        }
+      }
+    },
     "Bag %@": {
       "localizations": {
         "es": {
@@ -857,6 +907,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "La piel descubierta puede congelarse en 30 minutos o menos. Cúbrete por completo y entra a calentarte."
+          }
+        }
+      }
+    },
+    "Built": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fabricado"
           }
         }
       }
@@ -1207,6 +1267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "SALIÓ"
+          }
+        }
+      }
+    },
+    "Data Sources": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuentes de datos"
           }
         }
       }
@@ -1891,6 +1961,16 @@
         }
       }
     },
+    "Flight routes and airline names": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rutas y nombres de aerolíneas"
+          }
+        }
+      }
+    },
     "Flights": {
       "localizations": {
         "es": {
@@ -1981,12 +2061,32 @@
         }
       }
     },
+    "Free for personal, non-commercial use": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gratis para uso personal y no comercial"
+          }
+        }
+      }
+    },
     "Free mode uses public ADS-B feeds and refreshes live traffic around the airport you select.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "El modo gratuito usa fuentes públicas de ADS-B y actualiza el tráfico en vivo alrededor del aeropuerto que elijas."
+          }
+        }
+      }
+    },
+    "Free public service": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servicio público gratuito"
           }
         }
       }
@@ -2421,6 +2521,26 @@
         }
       }
     },
+    "Live aircraft positions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posiciones de aviones en vivo"
+          }
+        }
+      }
+    },
+    "Live aircraft positions and flight paths": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posiciones y trayectorias de aviones en vivo"
+          }
+        }
+      }
+    },
     "Live data": {
       "localizations": {
         "es": {
@@ -2451,12 +2571,32 @@
         }
       }
     },
+    "Live positions come from volunteers with radio receivers. Thank you to everyone who runs one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las posiciones en vivo vienen de voluntarios con receptores de radio. Gracias a todos los que tienen uno."
+          }
+        }
+      }
+    },
     "Live radar map": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Mapa de radar en vivo"
+          }
+        }
+      }
+    },
+    "Loaded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargadas"
           }
         }
       }
@@ -2951,6 +3091,26 @@
         }
       }
     },
+    "Open Data Commons Attribution License": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licencia Open Data Commons Attribution"
+          }
+        }
+      }
+    },
+    "Open Database License (ODbL)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licencia Open Database (ODbL)"
+          }
+        }
+      }
+    },
     "Open Flight Board": {
       "localizations": {
         "es": {
@@ -3151,6 +3311,16 @@
         }
       }
     },
+    "Photos © their photographers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos © sus fotógrafos"
+          }
+        }
+      }
+    },
     "Pick your home airport": {
       "localizations": {
         "es": {
@@ -3187,6 +3357,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Posición del avión"
+          }
+        }
+      }
+    },
+    "Plane still flying to %@, lands there about %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El avión aún vuela a %1$@ y aterriza allí hacia las %2$@"
           }
         }
       }
@@ -3297,6 +3477,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Menú del perfil"
+          }
+        }
+      }
+    },
+    "Public domain": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dominio público"
+          }
+        }
+      }
+    },
+    "Public domain (CC0)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dominio público (CC0)"
           }
         }
       }
@@ -4761,6 +4961,16 @@
         }
       }
     },
+    "Unloaded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargadas"
+          }
+        }
+      }
+    },
     "Until %@": {
       "localizations": {
         "es": {
@@ -5257,26 +5467,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "· Revisado %@"
-          }
-        }
-      }
-    },
-    "Unloaded": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descargadas"
-          }
-        }
-      }
-    },
-    "Loaded": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cargadas"
           }
         }
       }

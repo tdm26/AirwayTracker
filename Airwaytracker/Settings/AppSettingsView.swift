@@ -228,6 +228,9 @@ struct AppSettingsView: View {
             NavigationLink("Privacy Policy") {
                 PrivacyPolicyView()
             }
+            NavigationLink("Data Sources") {
+                DataSourcesView()
+            }
         } header: {
             Text("Privacy")
         } footer: {

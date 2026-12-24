@@ -64,6 +64,9 @@ struct Aircraft: Identifiable, Equatable {
     var headingSource: HeadingSource = .unavailable
     var headingConfidence: HeadingConfidence = .unavailable
     var movementBearingDegrees: Double?
+    /// What the plane's own transponder says; nil when the feed doesn't say.
+    var isOnGround: Bool? = nil
+    var yearBuilt: Int? = nil
     /// When the position was actually measured (fetch time minus the feed's
     /// reported position age). Used to prefer the freshest report across feeds.
     var positionTimestamp: Date? = nil
@@ -336,10 +339,6 @@ private func feetToMeters(_ feet: Double) -> Double {
     feet * 0.3048
 }
 
-private func metersPerSecondToKnots(_ metersPerSecond: Double) -> Double {
-    metersPerSecond * 1.94384
-}
-
 private func normalizedRegistration(_ raw: String?) -> String? {
     raw?
         .uppercased()
@@ -354,46 +353,10 @@ private func distanceMeters(from lhs: CLLocationCoordinate2D,
         .distance(from: CLLocation(latitude: rhs.latitude, longitude: rhs.longitude))
 }
 
-private func boundingBox(center: CLLocationCoordinate2D,
-                         radiusNM: Double)
--> (lamin: Double, lomin: Double, lamax: Double, lomax: Double) {
-    let dLat = radiusNM / 60.0
-    let latRad = center.latitude * .pi / 180
-    let dLon = radiusNM / (60.0 * max(0.2, cos(latRad)))
-
-    return (
-        lamin: center.latitude - dLat,
-        lomin: center.longitude - dLon,
-        lamax: center.latitude + dLat,
-        lomax: center.longitude + dLon
-    )
-}
-
-enum AircraftProviderKind: String {
-    case airplanesLive = "Airplanes.live"
-    case adsbLol = "adsb.lol"
-    case openSky = "OpenSky"
-}
-
 protocol AircraftProvider: Sendable {
-    var kind: AircraftProviderKind { get }
+    var feed: RadarFeed { get }
     func fetch(center: CLLocationCoordinate2D,
                radiusNM: Double) async throws -> [Aircraft]
-}
-
-private let session: URLSession = {
-    let configuration = URLSessionConfiguration.ephemeral
-    configuration.timeoutIntervalForRequest = 8
-    configuration.timeoutIntervalForResource = 8
-    configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-    return URLSession(configuration: configuration)
-}()
-
-private func checkHTTP(_ response: URLResponse) throws {
-    guard let http = response as? HTTPURLResponse else { return }
-    guard (200..<300).contains(http.statusCode) else {
-        throw URLError(.badServerResponse)
-    }
 }
 
 private struct ADSBXResponse: Decodable {
@@ -434,6 +397,7 @@ private struct ADSBXAircraft: Decodable {
     let rr_lat: Double?
     let rr_lon: Double?
     let alt_baro: Double?
+    let isOnGround: Bool?
     let alt_geom: Double?
     let track: Double?
     let true_heading: Double?
@@ -490,6 +454,12 @@ private struct ADSBXAircraft: Decodable {
         rr_lat = container.decodeFlexibleDouble(forKey: .rr_lat)
         rr_lon = container.decodeFlexibleDouble(forKey: .rr_lon)
         alt_baro = container.decodeFlexibleDouble(forKey: .alt_baro)
+        // alt_baro is a number in the air and the word "ground" on the ground.
+        if let text = try? container.decodeIfPresent(String.self, forKey: .alt_baro) {
+            isOnGround = text == "ground" ? true : nil
+        } else {
+            isOnGround = alt_baro == nil ? nil : false
+        }
         alt_geom = container.decodeFlexibleDouble(forKey: .alt_geom)
         track = container.decodeFlexibleDouble(forKey: .track)
         true_heading = container.decodeFlexibleDouble(forKey: .true_heading)
@@ -526,7 +496,7 @@ private extension KeyedDecodingContainer {
 private let maxUsablePositionAge: TimeInterval = 300
 
 private func makeAircraft(from sourceAircraft: ADSBXAircraft,
-                          provider: AircraftProviderKind,
+                          provider: RadarFeed,
                           seenAt: Date) -> Aircraft? {
     guard
         let hex = sourceAircraft.hex?.lowercased(),
@@ -580,182 +550,112 @@ private func makeAircraft(from sourceAircraft: ADSBXAircraft,
         headingChangeDegreesPerSecond: nil
     )
     aircraft.squawk = sourceAircraft.squawk
+    aircraft.isOnGround = sourceAircraft.isOnGround
     aircraft.positionTimestamp = seenAt.addingTimeInterval(-positionAge)
     aircraft.confirmingSources = [provider.rawValue]
     return aircraft
 }
 
-struct AirplanesLiveProvider: AircraftProvider {
-    let kind: AircraftProviderKind = .airplanesLive
+func decodeAircraft(_ data: Data, from feed: RadarFeed) throws -> [Aircraft] {
+    let decoded = try JSONDecoder().decode(ADSBXResponse.self, from: data)
+    let seenAt = Date()
+    return decoded.aircraft.compactMap { makeAircraft(from: $0, provider: feed, seenAt: seenAt) }
+}
+
+struct ADSBFiProvider: AircraftProvider {
+    let feed: RadarFeed = .adsbFi
 
     func fetch(center: CLLocationCoordinate2D,
                radiusNM: Double) async throws -> [Aircraft] {
-        let radius = min(250, max(50, Int(radiusNM.rounded())))
-        let url = URL(string: "https://api.airplanes.live/v2/point/\(center.latitude)/\(center.longitude)/\(radius)")!
-
-        let (data, response) = try await session.data(from: url)
-        try checkHTTP(response)
-
-        let decoded = try JSONDecoder().decode(ADSBXResponse.self, from: data)
-        let seenAt = Date()
-        return decoded.aircraft.compactMap { makeAircraft(from: $0, provider: kind, seenAt: seenAt) }
+        let radius = min(250, max(40, Int(radiusNM.rounded())))
+        let url = URL(string: "https://opendata.adsb.fi/api/v3/lat/\(center.latitude)/lon/\(center.longitude)/dist/\(radius)")!
+        return try decodeAircraft(await RadarFeedGate.shared.data(from: url, feed: feed, isRadar: true), from: feed)
     }
 }
 
 struct ADSBLolProvider: AircraftProvider {
-    let kind: AircraftProviderKind = .adsbLol
+    let feed: RadarFeed = .adsbLol
 
     func fetch(center: CLLocationCoordinate2D,
                radiusNM: Double) async throws -> [Aircraft] {
         let radius = min(250, max(40, Int(radiusNM.rounded())))
         let url = URL(string: "https://api.adsb.lol/v2/point/\(center.latitude)/\(center.longitude)/\(radius)")!
-
-        let (data, response) = try await session.data(from: url)
-        try checkHTTP(response)
-
-        let decoded = try JSONDecoder().decode(ADSBXResponse.self, from: data)
-        let seenAt = Date()
-        return decoded.aircraft.compactMap { makeAircraft(from: $0, provider: kind, seenAt: seenAt) }
-    }
-}
-
-struct OpenSkyProvider: AircraftProvider {
-    let kind: AircraftProviderKind = .openSky
-
-    func fetch(center: CLLocationCoordinate2D,
-               radiusNM: Double) async throws -> [Aircraft] {
-        let box = boundingBox(center: center, radiusNM: radiusNM)
-
-        var components = URLComponents(string: "https://opensky-network.org/api/states/all")!
-        components.queryItems = [
-            .init(name: "lamin", value: "\(box.lamin)"),
-            .init(name: "lomin", value: "\(box.lomin)"),
-            .init(name: "lamax", value: "\(box.lamax)"),
-            .init(name: "lomax", value: "\(box.lomax)")
-        ]
-
-        let (data, response) = try await session.data(from: components.url!)
-        try checkHTTP(response)
-
-        guard
-            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let states = json["states"] as? [[Any?]]
-        else {
-            return []
-        }
-
-        let seenAt = Date()
-
-        return states.compactMap { state in
-            guard
-                let icao = state[0] as? String,
-                let lon = state[5] as? Double,
-                let lat = state[6] as? Double
-            else {
-                return nil
-            }
-
-            let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-
-            // state[3] is when the position was measured (Unix seconds).
-            let positionTime = (state[3] as? Double).map { Date(timeIntervalSince1970: $0) }
-            let positionAge = positionTime.map { max(0, seenAt.timeIntervalSince($0)) }
-            if let positionAge, positionAge > maxUsablePositionAge { return nil }
-
-            // state[13] is geometric altitude, state[7] barometric (both meters).
-            let altitudeMeters = (state.count > 13 ? state[13] as? Double : nil) ?? (state[7] as? Double)
-            // state[11] is vertical rate in m/s.
-            let verticalRateFPM = (state.count > 11 ? state[11] as? Double : nil).map { $0 * 196.850394 }
-
-            var aircraft = Aircraft(
-                icao24: icao.lowercased(),
-                callsign: normalizedCallsign(state[1] as? String),
-                registration: nil,
-                typeCode: nil,
-                typeDescription: nil,
-                operatorName: nil,
-                coordinate: coordinate,
-                realCoordinate: coordinate,
-                altitude: altitudeMeters,
-                heading: state[10] as? Double,
-                trueHeading: nil,
-                navHeading: nil,
-                speedKnots: (state[9] as? Double).map(metersPerSecondToKnots),
-                verticalRateFPM: verticalRateFPM,
-                distanceNauticalMiles: nil,
-                category: nil,
-                emergency: nil,
-                source: kind.rawValue,
-                lastSeen: seenAt,
-                lastPosition: nil,
-                lastPositionAge: positionAge,
-                headingChangeDegreesPerSecond: nil
-            )
-            // state[14] is the transponder code.
-            aircraft.squawk = state.count > 14 ? state[14] as? String : nil
-            aircraft.positionTimestamp = positionTime ?? seenAt
-            aircraft.confirmingSources = [kind.rawValue]
-            return aircraft
-        }
+        return try decodeAircraft(await RadarFeedGate.shared.data(from: url, feed: feed, isRadar: true), from: feed)
     }
 }
 
 /// Finds one plane anywhere in the world, not just inside the radar circle
 /// around BGR. Flight cards use it for inbound flights that are still far
 /// away (e.g. an E175 halfway from DCA), which the shared BGR feed can't see.
-/// Tries the registration first (most exact), then the ICAO hex, then each
-/// possible callsign, on Airplanes.live and then adsb.lol. No API key needed.
+/// The radar ID (worked out from the tail number when we have it) is tried
+/// first because it's exact, then each callsign the flight may be using.
 enum AircraftWorldLookup {
+    /// `origin` guards against a callsign match on the wrong flight: Republic
+    /// flies for three airlines, so the same number can be another route.
     static func find(
         registration: String?,
         hex: String?,
-        callsigns: [String]
+        callsigns: [String],
+        origin: CLLocationCoordinate2D?
     ) async -> Aircraft? {
-        var paths: [String] = []
-        if let reg = registration?
-            .uppercased()
-            .replacingOccurrences(of: " ", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-           !reg.isEmpty, reg != "—" {
-            paths.append("reg/\(reg)")
+        var searches: [(kind: String, value: String)] = []
+        if let hex = AircraftDatabase.shared.hex(registration: registration) ?? hex?.lowercased(), !hex.isEmpty {
+            searches.append(("hex", hex))
         }
-        if let hex = hex?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines), !hex.isEmpty {
-            paths.append("hex/\(hex)")
-        }
-        for callsign in callsigns {
-            let cs = callsign.uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
-            // Only ICAO-style callsigns (AAL123, RPA4420) are broadcast; skip "AA123".
-            guard cs.count >= 4, cs.prefix(3).allSatisfy(\.isLetter) else { continue }
-            paths.append("callsign/\(cs)")
-        }
+        searches += callsigns.map { ("callsign", $0) }
 
-        let feeds: [(base: String, kind: AircraftProviderKind)] = [
-            ("https://api.airplanes.live/v2/", .airplanesLive),
-            ("https://api.adsb.lol/v2/", .adsbLol)
-        ]
-
-        for feed in feeds {
-            for path in paths {
+        for feed in RadarFeed.allowed(isPaidApp: PaidTier.isEnabled) {
+            // adsb.lol counts requests per day, so it only gets the best guesses.
+            for search in feed == .adsbLol ? Array(searches.prefix(2)) : searches {
                 if Task.isCancelled { return nil }
-                guard let url = URL(string: feed.base + path) else { continue }
+                guard let value = search.value.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+                      let url = URL(string: address(feed: feed, kind: search.kind, value: value)) else { continue }
                 do {
-                    let (data, response) = try await session.data(from: url)
-                    try checkHTTP(response)
-                    let decoded = try JSONDecoder().decode(ADSBXResponse.self, from: data)
-                    let seenAt = Date()
-                    let found = decoded.aircraft
-                        .compactMap { makeAircraft(from: $0, provider: feed.kind, seenAt: seenAt) }
+                    let data = try await RadarFeedGate.shared.data(from: url, feed: feed, isRadar: false)
+                    let found = try decodeAircraft(data, from: feed)
+                        .filter { search.kind == "hex" || isOnTheWay($0, from: origin) }
                         // Newest position first, in case a callsign matched two planes.
-                        .sorted { ($0.positionTimestamp ?? .distantPast) > ($1.positionTimestamp ?? .distantPast) }
-                    if let plane = found.first { return plane }
+                        .max { ($0.positionTimestamp ?? .distantPast) < ($1.positionTimestamp ?? .distantPast) }
+                    if let found { return found.filledFromDatabase() }
+                } catch RadarFeedError.badStatus(404) {
+                    continue // not flying right now
                 } catch {
-                    continue
+                    break // this feed is unavailable; try the next one
                 }
-                // Airplanes.live asks for about one request a second.
-                try? await Task.sleep(nanoseconds: 1_100_000_000)
             }
         }
         return nil
+    }
+
+    private static func address(feed: RadarFeed, kind: String, value: String) -> String {
+        switch feed {
+        case .adsbFi: return "https://opendata.adsb.fi/api/v2/\(kind)/\(value)"
+        case .adsbLol: return "https://api.adsb.lol/v2/\(kind)/\(value)"
+        }
+    }
+
+    private static func isOnTheWay(_ aircraft: Aircraft, from origin: CLLocationCoordinate2D?) -> Bool {
+        guard let origin else { return true }
+        let whole = distanceMeters(from: origin, to: .bgr)
+        let viaPlane = distanceMeters(from: origin, to: aircraft.coordinate) + distanceMeters(from: aircraft.coordinate, to: .bgr)
+        return viaPlane <= whole * 1.35 + 150_000
+    }
+}
+
+extension Aircraft {
+    /// Adds what the live feeds leave out: tail, type, build year, and the
+    /// name of the airline really flying it.
+    func filledFromDatabase(_ database: AircraftDatabase = .shared) -> Aircraft {
+        var result = self
+        let record = database.record(hex: icao24)
+        if result.registration == nil { result.registration = normalizedRegistration(record?.registration) }
+        if result.typeCode == nil { result.typeCode = record?.typeCode }
+        if result.typeDescription == nil { result.typeDescription = record?.typeName }
+        result.yearBuilt = record?.yearBuilt
+        // The callsign names the airline; the feeds name the owner, which for
+        // a leased jet is a bank.
+        result.operatorName = database.airlineName(callsign: callsign) ?? result.operatorName ?? record?.operatorName
+        return result
     }
 }
 
@@ -775,16 +675,21 @@ final class AircraftDataFetcher: ObservableObject {
     @Published var lastError: String?
     @Published var lastRefresh: Date?
 
-    private let providers: [AircraftProvider] = [
-        AirplanesLiveProvider(),
-        ADSBLolProvider(),
-        OpenSkyProvider()
-    ]
+    private let providers: [AircraftProvider] = {
+        let allowed = RadarFeed.allowed(isPaidApp: PaidTier.isEnabled)
+        let all: [AircraftProvider] = [ADSBFiProvider(), ADSBLolProvider()]
+        return all.filter { allowed.contains($0.feed) }
+    }()
     private let providerPriority: [String: Int] = [
-        AircraftProviderKind.airplanesLive.rawValue: 0,
-        AircraftProviderKind.adsbLol.rawValue: 1,
-        AircraftProviderKind.openSky.rawValue: 2
+        RadarFeed.adsbFi.rawValue: 0,
+        RadarFeed.adsbLol.rawValue: 1
     ]
+    /// Each feed's latest answer. A feed that's only asked now and then still
+    /// confirms positions in between.
+    private var latestBatches: [RadarFeed: (planes: [Aircraft], at: Date)] = [:]
+    private var lastAsked: [RadarFeed: Date] = [:]
+    private var mainFeedWorking = true
+    private let batchLifetime: TimeInterval = 75
     private let staleAircraftTTL: TimeInterval = 150
     // Enough points to keep the whole path flown while the app watches, so
     // turns and circles stay on the map like footprints in snow.
@@ -822,6 +727,9 @@ final class AircraftDataFetcher: ObservableObject {
         self.refreshInterval = refreshInterval
         self.pausesWithoutConsumers = pausesWithoutConsumers
         self.animatesMotion = animatesMotion
+
+        // Read the aircraft database off the main thread, before it's needed.
+        Task.detached(priority: .utility) { _ = AircraftDatabase.shared.count }
 
         Task { @MainActor [weak self] in
             // A feed that waits for a screen starts in beginUpdates() instead.
@@ -901,6 +809,9 @@ final class AircraftDataFetcher: ObservableObject {
 
         guard movedEnough || resizedEnough else { return false }
 
+        // The old answers are for somewhere else.
+        latestBatches = [:]
+        lastAsked = [:]
         self.center = center
         self.radiusNM = radiusNM
         fetchNow()
@@ -952,50 +863,51 @@ final class AircraftDataFetcher: ObservableObject {
         var failures: [String] = []
         var batches: [[Aircraft]] = []
 
-        // Ask every feed at the same time instead of one after another.
-        let queryCenter = center
-        let queryRadius = radiusNM
-        let retries = retryCount
-        let providers = self.providers
-        let results = await withTaskGroup(of: (AircraftProviderKind, Result<[Aircraft], Error>).self) { group in
-            for provider in providers {
-                group.addTask {
-                    do {
-                        let planes = try await AircraftDataFetcher.fetch(
-                            provider: provider,
-                            center: queryCenter,
-                            radiusNM: queryRadius,
-                            retryCount: retries
-                        )
-                        return (provider.kind, .success(planes))
-                    } catch {
-                        return (provider.kind, .failure(error))
-                    }
-                }
-            }
-
-            var collected: [(AircraftProviderKind, Result<[Aircraft], Error>)] = []
-            for await result in group {
-                collected.append(result)
-            }
-            return collected
+        // Ask every feed that's due, at the same time.
+        let mainFeed = providers.first?.feed
+        var due: [AircraftProvider] = []
+        for provider in providers where await isDue(provider.feed, now: refreshStart) {
+            due.append(provider)
         }
-
+        var results = await ask(due)
         if Task.isCancelled { return }
 
-        for (kind, result) in results.sorted(by: {
+        if let mainFeed, let answer = results.first(where: { $0.0 == mainFeed }) {
+            if case .success = answer.1 { mainFeedWorking = true } else { mainFeedWorking = false }
+        }
+        // The main feed just failed: don't wait a round to try the other one.
+        if !mainFeedWorking {
+            let asked = Set(due.map(\.feed))
+            var backups: [AircraftProvider] = []
+            for provider in providers where !asked.contains(provider.feed) {
+                if await isDue(provider.feed, now: refreshStart) { backups.append(provider) }
+            }
+            results += await ask(backups)
+            if Task.isCancelled { return }
+        }
+
+        for (feed, result) in results.sorted(by: {
             providerPriority[$0.0.rawValue, default: Int.max] < providerPriority[$1.0.rawValue, default: Int.max]
         }) {
             switch result {
             case .success(let planes):
-                successes.append("\(kind.rawValue) \(planes.count)")
-                batches.append(planes)
+                latestBatches[feed] = (planes, refreshStart)
             case .failure(let error):
-                failures.append("\(kind.rawValue): \(error.localizedDescription)")
+                failures.append("\(feed.rawValue): \(error.localizedDescription)")
             }
         }
 
-        let merged = crossCheckedMerge(batches)
+        // Nothing was due this time, so keep what's on screen.
+        if results.isEmpty { return }
+
+        latestBatches = latestBatches.filter { refreshStart.timeIntervalSince($0.value.at) <= batchLifetime }
+        for provider in providers {
+            guard let batch = latestBatches[provider.feed] else { continue }
+            successes.append("\(provider.feed.rawValue) \(batch.planes.count)")
+            batches.append(batch.planes)
+        }
+
+        let merged = crossCheckedMerge(batches).mapValues { $0.filledFromDatabase() }
 
         if merged.isEmpty {
             pruneStaleAircraft(reference: refreshStart)
@@ -1022,6 +934,10 @@ final class AircraftDataFetcher: ObservableObject {
         }
 
         for aircraft in resolvedAircraft.values {
+            // The minute-old double-check must not pull a plane back to where it was.
+            if let shown = lastKnown[aircraft.icao24]?.positionTimestamp,
+               let measured = aircraft.positionTimestamp,
+               measured < shown.addingTimeInterval(-1) { continue }
             lastKnown[aircraft.icao24] = aircraft
             logHeadingIfNeeded(aircraft)
         }
@@ -1030,17 +946,71 @@ final class AircraftDataFetcher: ObservableObject {
         updateTrails(with: Array(lastKnown.values))
         motionSmoother.ingest(
             snapshot: Array(lastKnown.values),
-            at: refreshStart,
-            interpolationInterval: refreshInterval
+            at: Date(),
+            interpolationInterval: await secondsToNextAnswer()
         )
 
-        publishSmoothedAircrafts(reference: refreshStart)
+        publishSmoothedAircrafts()
         EmergencyAlertCenter.shared.check(Array(resolvedAircraft.values))
         lastSource = successes.joined(separator: " • ")
         lastError = failures.isEmpty ? nil : "Fallback active: \(failures.joined(separator: " | "))"
         lastRefresh = refreshStart
 
         log("refresh complete; active aircraft=\(aircrafts.count); sources=\(lastSource)")
+    }
+
+    private func isDue(_ feed: RadarFeed, now: Date) async -> Bool {
+        guard let asked = lastAsked[feed] else { return true }
+        let interval = RadarPacing.interval(
+            for: feed,
+            mainFeedWorking: mainFeedWorking && providers.first?.feed != feed,
+            usedToday: await RadarFeedGate.shared.usedToday(feed),
+            refreshInterval: refreshInterval
+        )
+        // The timer isn't exact; half a second early still counts.
+        return now.timeIntervalSince(asked) >= interval - 0.5
+    }
+
+    /// How long planes have to glide before the next real position arrives.
+    private func secondsToNextAnswer() async -> TimeInterval {
+        guard !mainFeedWorking || providers.first?.feed == .adsbLol else { return refreshInterval }
+        return RadarPacing.interval(
+            for: .adsbLol,
+            mainFeedWorking: false,
+            usedToday: await RadarFeedGate.shared.usedToday(.adsbLol),
+            refreshInterval: refreshInterval
+        )
+    }
+
+    private func ask(_ providers: [AircraftProvider]) async -> [(RadarFeed, Result<[Aircraft], Error>)] {
+        let queryCenter = center
+        let queryRadius = radiusNM
+        let retries = retryCount
+        for provider in providers { lastAsked[provider.feed] = Date() }
+
+        return await withTaskGroup(of: (RadarFeed, Result<[Aircraft], Error>).self) { group in
+            for provider in providers {
+                group.addTask {
+                    do {
+                        let planes = try await AircraftDataFetcher.fetch(
+                            provider: provider,
+                            center: queryCenter,
+                            radiusNM: queryRadius,
+                            retryCount: retries
+                        )
+                        return (provider.feed, .success(planes))
+                    } catch {
+                        return (provider.feed, .failure(error))
+                    }
+                }
+            }
+
+            var collected: [(RadarFeed, Result<[Aircraft], Error>)] = []
+            for await result in group {
+                collected.append(result)
+            }
+            return collected
+        }
     }
 
     nonisolated private static func fetch(
@@ -1057,9 +1027,10 @@ final class AircraftDataFetcher: ObservableObject {
                 return try await provider.fetch(center: center, radiusNM: radiusNM)
             } catch {
                 lastFailure = error
-                if error is CancellationError { break }
+                // The feed answered no; asking again right away only makes it worse.
+                if error is CancellationError || error is RadarFeedError { break }
                 if attempt < retryCount {
-                    print("[Radar] \(provider.kind.rawValue) retry \(attempt + 1) after error: \(error.localizedDescription)")
+                    print("[Radar] \(provider.feed.rawValue) retry \(attempt + 1) after error: \(error.localizedDescription)")
                     try? await Task.sleep(for: .milliseconds(350))
                 }
             }
@@ -1129,6 +1100,7 @@ final class AircraftDataFetcher: ObservableObject {
 
             // Kinematics only from feeds whose position agreed with ours.
             guard positionsAgree(primary, other) else { continue }
+            if result.isOnGround == nil { result.isOnGround = other.isOnGround }
             if result.altitude == nil { result.altitude = other.altitude }
             if result.speedKnots == nil { result.speedKnots = other.speedKnots }
             if result.verticalRateFPM == nil { result.verticalRateFPM = other.verticalRateFPM }
@@ -1262,26 +1234,19 @@ final class AircraftDataFetcher: ObservableObject {
     private func logHeadingIfNeeded(_ aircraft: Aircraft) {
         guard let heading = aircraft.displayHeading else { return }
 
-        let calibration = aircraft.renderAsset?.visualCalibration ?? .default2D
-        let finalRotation = AircraftVisualCalibrationStore.displayRotationDegrees(
-            headingDegrees: heading,
-            calibration: calibration
-        )
         let callsign = aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased()
         let type = aircraft.typeCode ?? aircraft.typeDescription ?? "unknown"
         let speed = aircraft.speedKnots.map { "\(Int(round($0)))kt" } ?? "unknown"
         let signature = [
             "\(Int(round(heading)))",
             aircraft.headingSource.rawValue,
-            "\(Int(round(calibration.noseDirectionAtZeroDegrees)))",
-            "\(Int(round(finalRotation)))",
             speed
         ].joined(separator: "|")
 
         guard headingLogSignatures[aircraft.icao24] != signature else { return }
         headingLogSignatures[aircraft.icao24] = signature
 
-        print("[AircraftHeading] flight=\(callsign) type=\(type) rawHeading=\(Int(round(heading))) source=\(aircraft.headingSource.rawValue) calibrationNose=\(Int(round(calibration.noseDirectionAtZeroDegrees))) correction=\(Int(round(calibration.extraYawCorrectionDegrees))) finalRotation=\(Int(round(finalRotation))) speed=\(speed)")
+        print("[AircraftHeading] flight=\(callsign) type=\(type) rawHeading=\(Int(round(heading))) source=\(aircraft.headingSource.rawValue) speed=\(speed)")
 
         if let movementBearing = aircraft.movementBearingDegrees {
             let delta = abs(AircraftHeadingResolver.shortestAngleDelta(from: movementBearing, to: heading))
