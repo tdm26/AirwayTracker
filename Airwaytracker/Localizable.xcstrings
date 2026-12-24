@@ -7520,6 +7520,386 @@
           }
         }
       }
+    },
+    "Good morning": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buenos días"
+          }
+        }
+      }
+    },
+    "Good afternoon": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buenas tardes"
+          }
+        }
+      }
+    },
+    "Good evening": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buenas noches"
+          }
+        }
+      }
+    },
+    "Good morning, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buenos días, %@"
+          }
+        }
+      }
+    },
+    "Good afternoon, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buenas tardes, %@"
+          }
+        }
+      }
+    },
+    "Good evening, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buenas noches, %@"
+          }
+        }
+      }
+    },
+    "Read a tag number": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lee un número de etiqueta"
+          }
+        }
+      }
+    },
+    "Gate timers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cronómetros por puerta"
+          }
+        }
+      }
+    },
+    "Only your arrivals": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo tus llegadas"
+          }
+        }
+      }
+    },
+    "%@ so far, %@ left": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hasta ahora, quedan %2$@"
+          }
+        }
+      }
+    },
+    "%@ so far, %@ over": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hasta ahora, %2$@ de más"
+          }
+        }
+      }
+    },
+    "Next: %@ from %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximo: %1$@ desde %2$@"
+          }
+        }
+      }
+    },
+    "At gate %@ · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En puerta %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Lands %@ · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aterriza %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "No more arrivals this shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay más llegadas en este turno"
+          }
+        }
+      }
+    },
+    "Edit name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar nombre"
+          }
+        }
+      }
+    },
+    "Your name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu nombre"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre"
+          }
+        }
+      }
+    },
+    "The app greets you with this name, and people you share flights with see it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La app te saluda con este nombre, y lo ven las personas con quienes compartes vuelos."
+          }
+        }
+      }
+    },
+    "Feet (ft)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pies (ft)"
+          }
+        }
+      }
+    },
+    "Meters (m)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metros (m)"
+          }
+        }
+      }
+    },
+    "Knots (kt)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nudos (kt)"
+          }
+        }
+      }
+    },
+    "Miles per hour (mph)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Millas por hora (mph)"
+          }
+        }
+      }
+    },
+    "Kilometers per hour (km/h)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilómetros por hora (km/h)"
+          }
+        }
+      }
+    },
+    "Nautical miles (nm)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Millas náuticas (nm)"
+          }
+        }
+      }
+    },
+    "Miles (mi)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Millas (mi)"
+          }
+        }
+      }
+    },
+    "Kilometers (km)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilómetros (km)"
+          }
+        }
+      }
+    },
+    "Fahrenheit (°F)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fahrenheit (°F)"
+          }
+        }
+      }
+    },
+    "Celsius (°C)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celsius (°C)"
+          }
+        }
+      }
+    },
+    "Aviation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviación"
+          }
+        }
+      }
+    },
+    "US everyday": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uso diario en EE. UU."
+          }
+        }
+      }
+    },
+    "Metric": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Métrico"
+          }
+        }
+      }
+    },
+    "Feet, knots, nautical miles, °F": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pies, nudos, millas náuticas, °F"
+          }
+        }
+      }
+    },
+    "Feet, mph, miles, °F": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pies, mph, millas, °F"
+          }
+        }
+      }
+    },
+    "Meters, km/h, kilometers, °C": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metros, km/h, kilómetros, °C"
+          }
+        }
+      }
+    },
+    "Made for the ramp": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hecha para la rampa"
+          }
+        }
+      }
+    },
+    "Your shift, turn timers and bag tags.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu turno, cronómetros de escala y etiquetas de equipaje."
+          }
+        }
+      }
+    },
+    "Account deleted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta eliminada"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

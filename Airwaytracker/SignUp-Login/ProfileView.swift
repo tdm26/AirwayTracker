@@ -15,6 +15,9 @@ struct ProfileView: View {
     @Binding var isLoggedIn: Bool
     @State private var displayName: String = ""
     @State private var isNavigatingDeeper = false
+    @State private var isEditingName = false
+    @State private var newName = ""
+    @State private var nameError: String?
 
     var body: some View {
         ZStack {
@@ -46,8 +49,25 @@ struct ProfileView: View {
                         }
 
                         Spacer()
+
+                        Button {
+                            newName = Auth.auth().currentUser?.displayName ?? ""
+                            isEditingName = true
+                        } label: {
+                            Image(systemName: "pencil")
+                                .font(.headline)
+                                .foregroundStyle(AppTheme.accent)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Edit name")
                     }
                     .glassCard()
+
+                    if let nameError {
+                        InlineNotice(text: nameError)
+                    }
 
                     // Menu items
                     VStack(spacing: 0) {
@@ -126,7 +146,7 @@ struct ProfileView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if let user = Auth.auth().currentUser {
-                if let name = user.displayName {
+                if let name = user.displayName, !name.isEmpty {
                     displayName = name
                 } else if let email = user.email {
                     displayName = String(email.split(separator: "@").first ?? "")
@@ -136,6 +156,28 @@ struct ProfileView: View {
             }
         }
         .navigationBarBackButtonHidden(isNavigatingDeeper)
+        .alert("Your name", isPresented: $isEditingName) {
+            TextField("Name", text: $newName)
+                .textContentType(.givenName)
+            Button("Save") { Task { await saveName() } }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("The app greets you with this name, and people you share flights with see it.")
+        }
+    }
+
+    private func saveName() async {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let user = Auth.auth().currentUser else { return }
+        let request = user.createProfileChangeRequest()
+        request.displayName = name
+        do {
+            try await request.commitChanges()
+            displayName = name
+            nameError = nil
+        } catch {
+            nameError = SignInMessages.text(for: error)
+        }
     }
 
     /// "JD" for "Jane Doe", "J" for "jane".

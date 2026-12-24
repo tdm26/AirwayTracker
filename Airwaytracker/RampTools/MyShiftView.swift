@@ -212,7 +212,7 @@ struct MyShiftView: View {
     }
 
     /// "" today, "Mon " on another day.
-    private static func dayPrefix(_ date: Date, now: Date) -> String {
+    static func dayPrefix(_ date: Date, now: Date) -> String {
         let calendar = RampShift.bangorCalendar
         guard !calendar.isDate(date, inSameDayAs: now) else { return "" }
         return calendar.shortStandaloneWeekdaySymbols[calendar.component(.weekday, from: date) - 1] + " "

@@ -147,16 +147,16 @@ struct AppSettingsView: View {
     private var unitsSection: some View {
         Section("Units") {
             Picker("Altitude", selection: $altitudeUnit) {
-                ForEach(AltitudeUnit.allCases) { Text($0.label).tag($0) }
+                ForEach(AltitudeUnit.allCases) { Text(localizing: $0.label).tag($0) }
             }
             Picker("Speed", selection: $speedUnit) {
-                ForEach(SpeedUnit.allCases) { Text($0.label).tag($0) }
+                ForEach(SpeedUnit.allCases) { Text(localizing: $0.label).tag($0) }
             }
             Picker("Distance", selection: $distanceUnit) {
-                ForEach(DistanceUnit.allCases) { Text($0.label).tag($0) }
+                ForEach(DistanceUnit.allCases) { Text(localizing: $0.label).tag($0) }
             }
             Picker("Temperature", selection: $temperatureUnit) {
-                ForEach(TemperatureUnit.allCases) { Text($0.label).tag($0) }
+                ForEach(TemperatureUnit.allCases) { Text(localizing: $0.label).tag($0) }
             }
         }
     }
@@ -243,7 +243,7 @@ struct AppSettingsView: View {
             Button("Reset Password") {
                 guard let email = Auth.auth().currentUser?.email else { return }
                 Auth.auth().sendPasswordReset(withEmail: email) { error in
-                    accountStatus = error.map { "Error: \($0.localizedDescription)" }
+                    accountStatus = error.map { SignInMessages.text(for: $0) }
                         ?? "Password reset email sent to \(email)"
                 }
             }
@@ -257,7 +257,7 @@ struct AppSettingsView: View {
             }
 
             if let status = accountStatus {
-                Text(status)
+                Text(localizing: status)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -291,7 +291,7 @@ struct AppSettingsView: View {
                 }
 
                 if let status = accountStatus {
-                    Text(status)
+                    Text(localizing: status)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -334,7 +334,7 @@ struct AppSettingsView: View {
             accountStatus = "Account deleted"
             showPasswordPrompt = false
         } catch {
-            accountStatus = "Error: \(error.localizedDescription)"
+            accountStatus = SignInMessages.text(for: error)
         }
     }
 

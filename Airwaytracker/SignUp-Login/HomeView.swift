@@ -217,6 +217,13 @@ struct HomeView: View {
         }
         .appearAnimation(order: 1)
 
+        // Your turn or your next aircraft. Stays put once a shift is set: a link
+        // that disappears would close the screen it opened.
+        if let shift = turnaroundStore.shift {
+            homeLink(.myShift) { ShiftNowCard(shift: shift) }
+                .appearAnimation(order: 2)
+        }
+
         // Search any flight in the world, not just BGR's.
         homeLink(.search) {
             HStack(spacing: 10) {
@@ -312,7 +319,7 @@ struct HomeView: View {
                 homeLink(.bagTag) {
                     FeatureCardView(
                         title: "Bag Tag",
-                        subtitle: "Scan & view",
+                        subtitle: "Read a tag number",
                         icon: "barcode.viewfinder",
                         color: AppTheme.positive
                     )
@@ -475,15 +482,14 @@ struct HomeView: View {
         .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
     }
 
-    private var greetingTitle: String {
+    private var greetingTitle: LocalizedStringKey {
         let hour = Calendar.current.component(.hour, from: Date())
-        let part: String
         switch hour {
-        case 5..<12: part = "Good morning"
-        case 12..<17: part = "Good afternoon"
-        default: part = "Good evening"
+        // Early shifts start at 4, which is no one's evening.
+        case 3..<12: return displayName.isEmpty ? "Good morning" : "Good morning, \(displayName)"
+        case 12..<17: return displayName.isEmpty ? "Good afternoon" : "Good afternoon, \(displayName)"
+        default: return displayName.isEmpty ? "Good evening" : "Good evening, \(displayName)"
         }
-        return displayName.isEmpty ? part : "\(part), \(displayName)"
     }
 
     // MARK: - Next arrival (BGR card)
@@ -497,7 +503,7 @@ struct HomeView: View {
     }()
 
     /// "AA 4420 from Washington, DC · 3:54P" for the next American arrival
-    /// that hasn't landed yet.
+    /// that hasn't landed yet, with the new time if it's delayed.
     private var nextArrivalText: String? {
         let now = Date()
         var calendar = Calendar(identifier: .gregorian)
@@ -522,7 +528,9 @@ struct HomeView: View {
 
         guard let next else { return nil }
         let city = next.city.components(separatedBy: " (").first ?? next.city
-        return "AA \(next.flightNumber) from \(city) · \(next.time)"
+        let remark = next.remarks.trimmingCharacters(in: .whitespaces)
+        let isRevised = remark.contains(":") && Self.boardTimeFormatter.date(from: remark.uppercased()) != nil
+        return "AA \(next.flightNumber) from \(city) · \(isRevised ? remark : next.time)"
     }
 
     private var sharedFlightsSubtitle: String {

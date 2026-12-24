@@ -86,6 +86,7 @@ struct OnboardingView: View {
             feature("list.bullet.rectangle.fill", "Arrivals and departures", "Today's board with gates, delays and countdowns.")
             feature("map.fill", "Live map", "See planes moving in real time, in 3D.")
             feature("bell.badge.fill", "Alerts", "Know when a flight takes off, lands or is delayed.")
+            feature("person.badge.clock.fill", "Made for the ramp", "Your shift, turn timers and bag tags.")
             feature("wifi.slash", "Works on bad signal", "The last board and weather stay on your phone.")
         }
     }
@@ -136,10 +137,10 @@ struct OnboardingView: View {
                             .font(.title3)
                             .foregroundStyle(unitPreset == preset ? AppTheme.accent : AppTheme.secondaryText)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(preset.title)
+                            Text(localizing: preset.title)
                                 .font(.headline)
                                 .foregroundStyle(.white)
-                            Text(preset.detail)
+                            Text(localizing: preset.detail)
                                 .font(.subheadline)
                                 .foregroundStyle(AppTheme.secondaryText)
                         }

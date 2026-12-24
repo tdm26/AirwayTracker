@@ -174,6 +174,7 @@
 		DA2AF64C214C63DFCB75D9D2 /* TurnChecklistSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4422B427DAFA3B6D89B7B07 /* TurnChecklistSheet.swift */; };
 		CE977BA24470EC1160216855 /* BackgroundRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CA000695A09B7FDAC115595 /* BackgroundRefresh.swift */; };
 		070351B185A0C277261D3A4A /* RampWeatherCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D513CC4CD26534A918CF8003 /* RampWeatherCard.swift */; };
+		4FAFFF87864C905AA5F2E1CC /* ShiftNowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 960B88EEEAD4C3E2956C9E86 /* ShiftNowCard.swift */; };
 		ABB016E933AD55B03BA03939 /* RampWeatherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11A6FF8D458F4B7FF8BF16C /* RampWeatherService.swift */; };
 		88C152A2D74D98676D13CFCD /* RampWeatherLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EA33BEC91D24BFC279EADC6 /* RampWeatherLogic.swift */; };
 		A7B5E0D1C2F300000000A00C /* TurnaroundStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A00B /* TurnaroundStore.swift */; };
@@ -385,6 +386,7 @@
 		C4422B427DAFA3B6D89B7B07 /* TurnChecklistSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnChecklistSheet.swift; sourceTree = "<group>"; };
 		3CA000695A09B7FDAC115595 /* BackgroundRefresh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundRefresh.swift; sourceTree = "<group>"; };
 		D513CC4CD26534A918CF8003 /* RampWeatherCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampWeatherCard.swift; sourceTree = "<group>"; };
+		960B88EEEAD4C3E2956C9E86 /* ShiftNowCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShiftNowCard.swift; sourceTree = "<group>"; };
 		B11A6FF8D458F4B7FF8BF16C /* RampWeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampWeatherService.swift; sourceTree = "<group>"; };
 		9EA33BEC91D24BFC279EADC6 /* RampWeatherLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampWeatherLogic.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A00B /* TurnaroundStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnaroundStore.swift; sourceTree = "<group>"; };
@@ -912,6 +914,7 @@
 				C4422B427DAFA3B6D89B7B07 /* TurnChecklistSheet.swift */,
 				3CA000695A09B7FDAC115595 /* BackgroundRefresh.swift */,
 				D513CC4CD26534A918CF8003 /* RampWeatherCard.swift */,
+				960B88EEEAD4C3E2956C9E86 /* ShiftNowCard.swift */,
 				B11A6FF8D458F4B7FF8BF16C /* RampWeatherService.swift */,
 				9EA33BEC91D24BFC279EADC6 /* RampWeatherLogic.swift */,
 				A7B5E0D1C2F300000000A00B /* TurnaroundStore.swift */,
@@ -1108,6 +1111,7 @@
 				DA2AF64C214C63DFCB75D9D2 /* TurnChecklistSheet.swift in Sources */,
 				CE977BA24470EC1160216855 /* BackgroundRefresh.swift in Sources */,
 				070351B185A0C277261D3A4A /* RampWeatherCard.swift in Sources */,
+				4FAFFF87864C905AA5F2E1CC /* ShiftNowCard.swift in Sources */,
 				ABB016E933AD55B03BA03939 /* RampWeatherService.swift in Sources */,
 				88C152A2D74D98676D13CFCD /* RampWeatherLogic.swift in Sources */,
 				A7B5E0D1C2F300000000A00C /* TurnaroundStore.swift in Sources */,
