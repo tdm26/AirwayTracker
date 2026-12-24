@@ -84,6 +84,14 @@ final class TurnaroundStore: ObservableObject {
         reload()
     }
 
+    /// Change one saved turn. Starts from the newest saved copy, so ticking a
+    /// step can't undo an off-block done from the widget or Siri.
+    func modify(_ id: UUID, _ change: (inout TurnaroundRecord) -> Void) {
+        guard var record = TurnaroundShared.load().first(where: { $0.id == id }) else { return }
+        change(&record)
+        update(record)
+    }
+
     func delete(_ record: TurnaroundRecord) {
         TurnaroundShared.delete(id: record.id)
         reload()

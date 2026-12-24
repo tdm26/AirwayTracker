@@ -163,8 +163,16 @@ struct ShiftSummary {
         if !gatesWorked.isEmpty {
             lines.append("Gates: \(gatesWorked.joined(separator: ", "))")
         }
+        let bagsOff = turns.compactMap(\.bagsOff).reduce(0, +)
+        let bagsOn = turns.compactMap(\.bagsOn).reduce(0, +)
+        if bagsOff + bagsOn > 0 {
+            lines.append("Bags: \(bagsOff) off, \(bagsOn) on")
+        }
         for turn in turns {
             lines.append("• " + Self.turnLine(turn))
+            if let note = turn.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
+                lines.append("   Note: \(note)")
+            }
         }
         return lines.joined(separator: "\n")
     }

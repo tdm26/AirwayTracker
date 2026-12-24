@@ -221,6 +221,16 @@
         }
       }
     },
+    "A reminder only. Your airline's procedures come first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo es un recordatorio. Los procedimientos de tu aerolínea van primero."
+          }
+        }
+      }
+    },
     "AIRBORNE": {
       "localizations": {
         "es": {
@@ -781,6 +791,36 @@
         }
       }
     },
+    "Bags and notes are included in your shift summary.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las maletas y notas se incluyen en el resumen del turno."
+          }
+        }
+      }
+    },
+    "Bags loaded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maletas cargadas"
+          }
+        }
+      }
+    },
+    "Bags off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maletas descargadas"
+          }
+        }
+      }
+    },
     "Bangor Int’l Airport • BGR": {
       "localizations": {
         "es": {
@@ -861,6 +901,16 @@
         }
       }
     },
+    "Cargo doors closed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puertas de carga cerradas"
+          }
+        }
+      }
+    },
     "Category": {
       "localizations": {
         "es": {
@@ -917,6 +967,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revisa los límites de tu estación para cargadores, escaleras y elevadores. Asegura todo el equipo y calza los carros."
+          }
+        }
+      }
+    },
+    "Checklist and bags": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista y maletas"
+          }
+        }
+      }
+    },
+    "Checklist done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista completa"
+          }
+        }
+      }
+    },
+    "Chocks in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calzos puestos"
           }
         }
       }
@@ -1017,6 +1097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Viene de"
+          }
+        }
+      }
+    },
+    "Cones out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conos colocados"
           }
         }
       }
@@ -1981,6 +2071,16 @@
         }
       }
     },
+    "Fueled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combustible cargado"
+          }
+        }
+      }
+    },
     "Full city name": {
       "localizations": {
         "es": {
@@ -2047,6 +2147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "¡Entendido!"
+          }
+        }
+      }
+    },
+    "Ground power on": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Energía en tierra conectada"
           }
         }
       }
@@ -2277,6 +2387,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Última actualización: %@"
+          }
+        }
+      }
+    },
+    "Late fuel, gate-checked bags…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combustible tarde, maletas en puerta…"
+          }
+        }
+      }
+    },
+    "Lavatory serviced": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baño atendido"
           }
         }
       }
@@ -2701,6 +2831,16 @@
         }
       }
     },
+    "Note": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota"
+          }
+        }
+      }
+    },
     "Notes": {
       "localizations": {
         "es": {
@@ -2801,12 +2941,32 @@
         }
       }
     },
+    "Off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargadas"
+          }
+        }
+      }
+    },
     "Offline Data": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Datos sin conexión"
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargadas"
           }
         }
       }
@@ -4351,6 +4511,16 @@
         }
       }
     },
+    "This turn was removed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno se eliminó."
+          }
+        }
+      }
+    },
     "Thunder possible from %@": {
       "localizations": {
         "es": {
@@ -4747,6 +4917,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "DESPEGÓ"
+          }
+        }
+      }
+    },
+    "Walkaround and FOD check": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspección exterior y de objetos sueltos"
+          }
+        }
+      }
+    },
+    "Water filled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agua cargada"
           }
         }
       }

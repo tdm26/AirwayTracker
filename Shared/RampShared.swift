@@ -36,6 +36,14 @@ struct TurnaroundRecord: Codable, Identifiable, Hashable {
     var offBlock: Date?
     /// How long this turn should take, in minutes.
     var targetMinutes: Int
+    /// Checklist steps ticked off (TurnStep raw value) and when. Optional so
+    /// turns saved before the checklist existed still load.
+    var steps: [String: Date]?
+    /// Bags counted off the inbound flight and onto the outbound one.
+    var bagsOff: Int?
+    var bagsOn: Int?
+    /// "Late fuel truck", "gate-checked stroller at door"...
+    var note: String?
 
     var isActive: Bool { offBlock == nil }
 
@@ -176,6 +184,61 @@ enum TurnaroundShared {
             value = String(value.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return value.uppercased()
+    }
+}
+
+// MARK: - Turn checklist
+
+/// The ground work of a regional jet turn, in the usual order. A memory aid
+/// only: the airline's own procedures decide what has to be done.
+enum TurnStep: String, CaseIterable, Identifiable {
+    case chocks, cones, groundPower, bagsOff, lavatory, water, fuel, bagsOn, walkaround, doorsClosed
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .chocks: return "Chocks in"
+        case .cones: return "Cones out"
+        case .groundPower: return "Ground power on"
+        case .bagsOff: return "Bags off"
+        case .lavatory: return "Lavatory serviced"
+        case .water: return "Water filled"
+        case .fuel: return "Fueled"
+        case .bagsOn: return "Bags loaded"
+        case .walkaround: return "Walkaround and FOD check"
+        case .doorsClosed: return "Cargo doors closed"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .chocks: return "square.split.bottomrightquarter.fill"
+        case .cones: return "cone.fill"
+        case .groundPower: return "bolt.fill"
+        case .bagsOff: return "suitcase.fill"
+        case .lavatory: return "toilet.fill"
+        case .water: return "drop.fill"
+        case .fuel: return "fuelpump.fill"
+        case .bagsOn: return "suitcase.rolling.fill"
+        case .walkaround: return "figure.walk"
+        case .doorsClosed: return "door.left.hand.closed"
+        }
+    }
+}
+
+extension TurnaroundRecord {
+    func isDone(_ step: TurnStep) -> Bool { steps?[step.rawValue] != nil }
+
+    var stepsDone: Int { TurnStep.allCases.filter(isDone).count }
+
+    /// The first step not ticked yet.
+    var nextStep: TurnStep? { TurnStep.allCases.first { !isDone($0) } }
+
+    mutating func toggle(_ step: TurnStep, at date: Date = Date()) {
+        var all = steps ?? [:]
+        if all[step.rawValue] == nil { all[step.rawValue] = date } else { all[step.rawValue] = nil }
+        steps = all
     }
 }
 

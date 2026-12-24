@@ -17,6 +17,7 @@ struct TurnaroundView: View {
     @State private var showOtherGate = false
     @State private var otherGate = ""
     @State private var editing: TurnaroundRecord?
+    @State private var checklist: TurnaroundRecord?
 
     private var arrivals: [RampArrival] { RampBoard.arrivals(from: fetcher) }
     private var departures: [RampDeparture] { RampBoard.departures(from: fetcher) }
@@ -36,6 +37,7 @@ struct TurnaroundView: View {
                                 ActiveTurnCard(
                                     record: record,
                                     onOffBlock: { store.finish(record) },
+                                    onChecklist: { checklist = record },
                                     onEdit: { editing = record },
                                     onCancel: { store.delete(record) }
                                 )
@@ -74,6 +76,9 @@ struct TurnaroundView: View {
                 otherGate = ""
             }
             Button("Cancel", role: .cancel) { otherGate = "" }
+        }
+        .sheet(item: $checklist) { record in
+            TurnChecklistSheet(recordID: record.id)
         }
         .sheet(item: $editing) { record in
             EditTurnSheet(record: record) { updated in
@@ -180,6 +185,7 @@ struct TurnaroundView: View {
                 ForEach(store.finishedToday) { record in
                     FinishedTurnRow(record: record)
                         .contextMenu {
+                            Button("Checklist and bags") { checklist = record }
                             Button("Edit times") { editing = record }
                             Button("Delete", role: .destructive) { store.delete(record) }
                         }
@@ -198,6 +204,7 @@ struct TurnaroundView: View {
 private struct ActiveTurnCard: View {
     let record: TurnaroundRecord
     let onOffBlock: () -> Void
+    let onChecklist: () -> Void
     let onEdit: () -> Void
     let onCancel: () -> Void
 
@@ -258,6 +265,32 @@ private struct ActiveTurnCard: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(left >= 0 ? AppTheme.secondaryText : AppTheme.danger)
                 }
+
+                Button(action: onChecklist) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "checklist")
+                            .foregroundStyle(AppTheme.accent)
+                        if let next = record.nextStep {
+                            Text("Next: \(Text(localizing: next.title))")
+                        } else {
+                            Text("Checklist done")
+                        }
+                        Spacer()
+                        Text(verbatim: "\(record.stepsDone)/\(TurnStep.allCases.count)")
+                            .monospacedDigit()
+                            .foregroundStyle(AppTheme.secondaryText)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(AppTheme.tertiaryText)
+                            .accessibilityHidden(true)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.primaryText)
+                    .padding(12)
+                    .background(AppTheme.subtleFill, in: RoundedRectangle(cornerRadius: AppTheme.Radius.control, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
 
                 Button(action: onOffBlock) {
                     Label("Off block", systemImage: "arrow.uturn.backward.circle.fill")
