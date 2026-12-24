@@ -21,9 +21,15 @@ on:
       - "**/*.entitlements"
       - ".github/workflows/ios-build.yml"
   workflow_dispatch:
+    inputs:
+      ignore_limit:
+        description: "Build even if the free Mac minutes look used up (this can cost money)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ios-build-${{ github.ref }}
@@ -44,8 +50,42 @@ jobs:
       - name: Parse every Swift file
         run: find Airwaytracker FlightLiveActivityExtension AirwaytrackerWatch Shared -name '*.swift' -print0 | xargs -0 swiftc -parse
 
+  mac-minutes:
+    # Free Mac minutes ran out fast in December 2026. This adds up what this
+    # workflow used in the last 31 days and skips the Mac build near the limit,
+    # because GitHub charges for more when a card is on file.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ok: ${{ steps.count.outputs.ok }}
+    steps:
+      - id: count
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIMIT: 165
+        run: |
+          set -euo pipefail
+          since=$(date -u -d '31 days ago' +%Y-%m-%d)
+          repo="repos/$GITHUB_REPOSITORY/actions"
+          ids=$(gh api --paginate "$repo/workflows/ios-build.yml/runs?per_page=100&created=>=$since" --jq '.workflow_runs[].id')
+          used=0
+          for id in $ids; do
+            minutes=$(gh api "$repo/runs/$id/jobs?filter=all&per_page=100" --jq '[.jobs[]
+              | select((.labels | index("macos-26")) and .completed_at != null and .conclusion != "skipped")
+              | (((.completed_at | fromdate) - (.started_at | fromdate)) / 60 | ceil)] | add // 0')
+            used=$((used + minutes))
+          done
+          echo "Mac minutes used in the last 31 days: $used of $LIMIT"
+          if [ "$used" -lt "$LIMIT" ] || [ "${{ inputs.ignore_limit }}" = "true" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Mac build skipped: $used Mac minutes used in the last 31 days (limit $LIMIT)."
+          fi
+
   build:
-    needs: syntax
+    needs: [syntax, mac-minutes]
+    if: needs.mac-minutes.outputs.ok == 'true'
     runs-on: macos-26
     timeout-minutes: 35
     steps:
