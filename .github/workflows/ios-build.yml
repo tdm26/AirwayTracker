@@ -1,0 +1,90 @@
+name: iOS build
+
+# Compiles the iPhone app, its widgets and the Watch app on a GitHub Mac.
+#
+# Mac minutes are scarce: a private repository on the free plan gets about 190
+# a month. So this does NOT run on every push. It runs when:
+#   - a branch named ci/<anything> is pushed (check there, then merge to main), or
+#   - someone presses "Run workflow" on the Actions tab.
+on:
+  push:
+    branches: ["ci/**"]
+    paths:
+      - "**/*.swift"
+      - "**/*.pbxproj"
+      - "**/Package.resolved"
+      - "**/*.xcstrings"
+      - "**/*.xcassets/**"
+      - "**/*.plist"
+      - "**/*.entitlements"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+  DERIVED: ${{ github.workspace }}/DerivedData
+
+jobs:
+  syntax:
+    # Cheap Linux check first, so a typo never costs Mac minutes.
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse every Swift file
+        run: find Airwaytracker FlightLiveActivityExtension AirwaytrackerWatch Shared -name '*.swift' -print0 | xargs -0 swiftc -parse
+
+  build:
+    needs: syntax
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore built packages
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: DerivedData
+          key: derived-xc26.2-v1-${{ hashFiles('**/Package.resolved') }}
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Airwaytracker.xcodeproj \
+            -scheme Airwaytracker \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$DERIVED" \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -skipPackagePluginValidation -skipMacroValidation \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            > build.log 2>&1 || status=$?
+          echo "::group::Last lines of the build log"
+          tail -40 build.log
+          echo "::endgroup::"
+          echo "=== ERRORS ==="
+          grep -E '(error|fatal error):' build.log | sort -u | head -300 || true
+          echo "=== WARNINGS IN OUR CODE ==="
+          grep -E "$GITHUB_WORKSPACE/(Airwaytracker|FlightLive|Shared).*warning:" build.log | sort -u | head -150 || true
+          exit ${status:-0}
+
+      - name: Save built packages
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: DerivedData
+          key: ${{ steps.cache.outputs.cache-primary-key }}
