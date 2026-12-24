@@ -28,6 +28,8 @@ struct FlightSearchDetailView: View {
         _flight = State(initialValue: flight)
     }
 
+    @State private var mapAngle = MapCameraAngle()
+
     init(query: FlightNumberQuery, date: Date, flightId: String? = nil) {
         self.query = query
         self.date = date
@@ -186,10 +188,14 @@ struct FlightSearchDetailView: View {
                 span: MKCoordinateSpan(latitudeDelta: 6, longitudeDelta: 6)
             ))) {
                 Annotation(flight.title, coordinate: position) {
-                    artwork(flight)
-                        .frame(width: 72, height: 72)
+                    mapArtwork(flight)
+                        .frame(width: 56, height: 56)
                         .shadow(color: .black.opacity(0.3), radius: 3, x: 0, y: 2)
                 }
+            }
+            .onMapCameraChange(frequency: .continuous) { context in
+                let next = mapAngle.following(context.camera)
+                if next != mapAngle { mapAngle = next }
             }
             .frame(height: 200)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -200,6 +206,20 @@ struct FlightSearchDetailView: View {
             }
         }
         .glassCard()
+    }
+
+    /// From above and pointing the way it flies, like on every other map.
+    /// Without a known direction it is the same side view as in the card.
+    private func mapArtwork(_ flight: FlightStatsFlight) -> AircraftSpriteView {
+        var picture = artwork(flight)
+        if let heading = flight.lastHeadingDegrees {
+            picture = AircraftSpriteView(
+                model: picture.model,
+                headingDegrees: heading - mapAngle.heading,
+                camera: .map(pitchDegrees: mapAngle.pitch)
+            )
+        }
+        return picture
     }
 
     /// This type of plane in the airline's colors.

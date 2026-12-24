@@ -21,6 +21,25 @@ enum AircraftBodyStyle: String, Hashable, CaseIterable {
     case lightProp        // Cessna, Piper, Cirrus, helicopters
 }
 
+/// How far the map is zoomed in, as meters of ground per screen point.
+enum PlaneMapZoom {
+    /// Apple's map camera sees 30 degrees from top to bottom, so its distance
+    /// gives the scale at the middle of the map, tilted or not. Snapped to
+    /// steps of about 19%, so planes don't redraw on every frame of a pinch.
+    static func metersPerPoint(cameraDistance: Double, viewHeight: Double) -> Double {
+        guard cameraDistance.isFinite, cameraDistance > 0, viewHeight > 0 else { return 1 }
+        let exact = 2 * tan(15 * Double.pi / 180) * cameraDistance / viewHeight
+        return pow(2, (log2(exact) * 4).rounded() / 4)
+    }
+
+    /// Full size up to a county on screen, down to 60% for several states.
+    static func scale(metersPerPoint: Double) -> Double {
+        let near = 120.0, far = 700.0
+        let amount = log(max(metersPerPoint, 0.01) / near) / log(far / near)
+        return 1 - 0.4 * min(max(amount, 0), 1)
+    }
+}
+
 enum AircraftShape: String, Hashable, CaseIterable, Identifiable {
     // Regional jets
     case e145, crj700, crj900, e175, e190
@@ -87,6 +106,17 @@ enum AircraftShape: String, Hashable, CaseIterable, Identifiable {
     /// Cessna can still be seen and an A380 doesn't cover its neighbors.
     var displayScale: Double {
         min(1.28, max(0.68, pow(meters / 38, 0.33)))
+    }
+
+    /// Width of the picture on the map, in points. Zoomed out it shrinks so
+    /// planes don't cover each other and half the state; zoomed in on an
+    /// airport it grows to the plane's true size, so it fits its gate and
+    /// runway. `base` is the size of an A320 at a normal zoom.
+    func mapSide(base: Double, metersPerPoint: Double) -> Double {
+        let usual = base * displayScale * PlaneMapZoom.scale(metersPerPoint: metersPerPoint)
+        // The plane fills 93% of its picture.
+        let trueSize = meters / 0.93 / max(metersPerPoint, 0.01)
+        return max(usual, min(trueSize, 170)).rounded()
     }
 
     var name: String {

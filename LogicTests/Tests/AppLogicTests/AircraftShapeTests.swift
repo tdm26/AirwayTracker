@@ -34,6 +34,30 @@ final class AircraftShapeTests: XCTestCase {
         XCTAssertEqual(shape("L159", "AERO L-159 Albatros 2"), .fighter)
     }
 
+    func testMapScaleMatchesAppleMaps() {
+        // Measured on a build check picture: 60 km up, 874 points tall, 6 km was 162 points.
+        XCTAssertEqual(PlaneMapZoom.metersPerPoint(cameraDistance: 60_000, viewHeight: 874), 37, accuracy: 4)
+        XCTAssertEqual(PlaneMapZoom.metersPerPoint(cameraDistance: 0, viewHeight: 874), 1)
+        XCTAssertEqual(PlaneMapZoom.metersPerPoint(cameraDistance: 1_000, viewHeight: 0), 1)
+    }
+
+    func testPlanesFitTheMapAtEveryZoom() {
+        for shape in AircraftShape.allCases {
+            var last = Double.infinity
+            for step in stride(from: -4.0, through: 14, by: 0.25) {
+                let side = shape.mapSide(base: 66, metersPerPoint: pow(2, step))
+                XCTAssertLessThanOrEqual(side, last, "\(shape) must not grow while zooming out")
+                XCTAssertTrue((26...170).contains(side), "\(shape) is \(side) points wide")
+                last = side
+            }
+        }
+        // County view: the usual size. Whole region: smaller.
+        XCTAssertEqual(AircraftShape.a320.mapSide(base: 66, metersPerPoint: 37), 66)
+        XCTAssertEqual(AircraftShape.a320.mapSide(base: 66, metersPerPoint: 2_000), 40)
+        // At the gate an E175 is as long as the real one: 31.7 m.
+        XCTAssertEqual(AircraftShape.e175.mapSide(base: 66, metersPerPoint: 0.3) * 0.93 * 0.3, 31.7, accuracy: 0.5)
+    }
+
     /// The Lock Screen shows no plane sooner than the wrong one.
     func testUnknownTypesStayUnknown() {
         XCTAssertNil(AircraftShape.known(typeCode: "", typeDescription: ""))

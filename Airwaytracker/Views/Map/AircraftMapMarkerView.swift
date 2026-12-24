@@ -16,12 +16,17 @@ struct AircraftMapMarkerView: View {
     let mapPitchDegrees: Double
     let isSelected: Bool
     let prefers3D: Bool
+    /// Map scale, from PlaneMapZoom.
+    let metersPerPoint: Double
+    /// Satellite pictures are dark and busy; planes get a light edge there.
+    let isOnImagery: Bool
     /// "PHL → BGR" for the selected plane, when the route is known.
     var routeText: String? = nil
     /// Two `Aircraft` count as equal when they are the same plane, wherever it
     /// is, so SwiftUI could skip redrawing one that only turned or climbed.
     /// These values change with it.
     private let motion: [Double?]
+    @Environment(\.colorScheme) private var colorScheme
 
     init(
         aircraft: Aircraft,
@@ -30,6 +35,8 @@ struct AircraftMapMarkerView: View {
         mapPitchDegrees: Double,
         isSelected: Bool,
         prefers3D: Bool,
+        metersPerPoint: Double,
+        isOnImagery: Bool = false,
         routeText: String? = nil
     ) {
         self.aircraft = aircraft
@@ -38,6 +45,8 @@ struct AircraftMapMarkerView: View {
         self.mapPitchDegrees = mapPitchDegrees
         self.isSelected = isSelected
         self.prefers3D = prefers3D
+        self.metersPerPoint = metersPerPoint
+        self.isOnImagery = isOnImagery
         self.routeText = routeText
         motion = [
             aircraft.displayHeading, aircraft.altitude, aircraft.speedKnots,
@@ -46,8 +55,9 @@ struct AircraftMapMarkerView: View {
     }
 
     var body: some View {
-        let side = Self.planeSide(for: aircraft, isSelected: isSelected, prefers3D: prefers3D)
-        let lift = Self.liftHeight(for: aircraft, phase: phase, mapPitchDegrees: mapPitchDegrees, prefers3D: prefers3D)
+        let zoomScale = PlaneMapZoom.scale(metersPerPoint: metersPerPoint)
+        let side = planeSide(zoomScale: zoomScale)
+        let lift = Self.liftHeight(for: aircraft, phase: phase, mapPitchDegrees: mapPitchDegrees, prefers3D: prefers3D, zoomScale: zoomScale)
 
         ZStack {
             if prefers3D {
@@ -57,11 +67,13 @@ struct AircraftMapMarkerView: View {
             plane(side: side)
                 .overlay(alignment: .topTrailing) {
                     phaseBadge
+                        .scaleEffect(isSelected ? CGFloat(1) : CGFloat(max(0.75, zoomScale)))
                         .offset(x: prefers3D ? -side * 0.08 : 4, y: prefers3D ? side * 0.1 : -4)
                 }
                 .offset(y: -lift)
         }
-        .frame(width: side, height: side + lift * 2)
+        // Small planes stay easy to tap.
+        .frame(width: max(side, 40), height: max(side, 40) + lift * 2)
         .overlay(alignment: .bottom) {
             if isSelected {
                 selectedLabel
@@ -100,12 +112,14 @@ struct AircraftMapMarkerView: View {
                     gearDown: phase.gearDown
                 )
                 .frame(width: side, height: side)
+                .shadow(color: .white.opacity(needsLightEdge ? 0.75 : 0), radius: needsLightEdge ? 1.5 : 0)
             } else {
                 AircraftBadgeView(
                     aircraft: aircraft,
                     mapHeadingDegrees: mapHeadingDegrees,
                     isSelected: isSelected
                 )
+                .scaleEffect(isSelected ? CGFloat(1) : CGFloat(PlaneMapZoom.scale(metersPerPoint: metersPerPoint)))
             }
         }
         .frame(width: side, height: side)
@@ -180,6 +194,8 @@ struct AircraftMapMarkerView: View {
 
     // MARK: Values
 
+    private var needsLightEdge: Bool { isOnImagery || colorScheme == .dark }
+
     private var callsignText: String {
         aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased()
     }
@@ -194,20 +210,21 @@ struct AircraftMapMarkerView: View {
         aircraft.displayHeading ?? 0
     }
 
-    private static func planeSide(for aircraft: Aircraft, isSelected: Bool, prefers3D: Bool) -> CGFloat {
-        guard prefers3D else { return isSelected ? 58 : 48 }
-        let base: CGFloat = isSelected ? 84 : 66
-        return (base * CGFloat(aircraft.shape.displayScale)).rounded()
+    private func planeSide(zoomScale: Double) -> CGFloat {
+        guard prefers3D else { return isSelected ? 58 : 48 * CGFloat(zoomScale) }
+        // The plane you picked stays big at every zoom.
+        let side = aircraft.shape.mapSide(base: isSelected ? 84 : 66, metersPerPoint: isSelected ? min(metersPerPoint, 120) : metersPerPoint)
+        return CGFloat(side)
     }
 
     /// How far the plane floats above its ground shadow: none when the map
     /// is flat or the plane is on the ground, more the higher it flies.
-    private static func liftHeight(for aircraft: Aircraft, phase: AircraftMapPhase, mapPitchDegrees: Double, prefers3D: Bool) -> CGFloat {
+    private static func liftHeight(for aircraft: Aircraft, phase: AircraftMapPhase, mapPitchDegrees: Double, prefers3D: Bool, zoomScale: Double) -> CGFloat {
         guard prefers3D, phase.isAirborne else { return 0 }
         let altitudeFraction: Double = min(max((aircraft.altitudeFeet ?? 0) / 35_000, 0), 1)
         let tilt: Double = sin(min(75, max(0, mapPitchDegrees)) * .pi / 180)
         // Round so small camera moves don't relayout every marker.
-        let lift: Double = ((6 + 26 * altitudeFraction) * tilt / 2).rounded() * 2
+        let lift: Double = ((6 + 26 * altitudeFraction) * tilt * zoomScale / 2).rounded() * 2
         return CGFloat(lift)
     }
 }
@@ -216,10 +233,16 @@ struct AircraftMapMarkerView: View {
 /// Made-up planes around Bangor on a real map, for the build check's pictures.
 struct AircraftMarkerSampleView: View {
     let tilt: Double
-    @State private var camera = MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: 44.8074, longitude: -68.8281), distance: 60_000)
+    let distance: Double
+    let isOnImagery: Bool
+    @State private var camera: MapCamera
+    @State private var mapHeight: Double = 800
 
-    init(tilt: Double) {
+    init(tilt: Double, distance: Double = 60_000, isOnImagery: Bool = false) {
         self.tilt = tilt
+        self.distance = distance
+        self.isOnImagery = isOnImagery
+        _camera = State(initialValue: MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: 44.8074, longitude: -68.8281), distance: distance))
         RegionalPartners.shared.update(board: [("AA", "4412")])
     }
 
@@ -239,7 +262,7 @@ struct AircraftMarkerSampleView: View {
 
     var body: some View {
         let center = CLLocationCoordinate2D(latitude: 44.8074, longitude: -68.8281)
-        Map(initialPosition: .camera(MapCamera(centerCoordinate: center, distance: 60_000, heading: 0, pitch: tilt))) {
+        Map(initialPosition: .camera(MapCamera(centerCoordinate: center, distance: distance, heading: 0, pitch: tilt))) {
             ForEach(Self.samples, id: \.0) { sample in
                 let plane = Aircraft(
                     icao24: sample.0,
@@ -262,12 +285,16 @@ struct AircraftMarkerSampleView: View {
                         mapPitchDegrees: camera.pitch,
                         isSelected: sample.0 == "RPA4412",
                         prefers3D: true,
+                        metersPerPoint: PlaneMapZoom.metersPerPoint(cameraDistance: camera.distance, viewHeight: mapHeight),
+                        isOnImagery: isOnImagery,
                         routeText: sample.0 == "RPA4412" ? "BGR → DCA" : nil
                     )
                 }
             }
         }
+        .mapStyle(isOnImagery ? .imagery : .standard)
         .onMapCameraChange(frequency: .continuous) { camera = $0.camera }
+        .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { mapHeight = $0 }
     }
 }
 #endif

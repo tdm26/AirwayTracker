@@ -72,6 +72,8 @@ struct FlightStatsFlight: Identifiable, Hashable {
     let hasDeparted: Bool
     let codeshares: [String]
     let lastPosition: CLLocationCoordinate2D?
+    /// Which way it was flying, from its last two positions.
+    let lastHeadingDegrees: Double?
     let lastAltitudeFeet: Int?
     let lastUpdatedText: String?
     /// The date it was searched for, used to refresh it.
@@ -351,12 +353,23 @@ enum FlightStatsClient {
         let positional = raw["positional"] as? [String: Any]
         let track = positional?["flexTrack"] as? [String: Any]
         // FlightStats lists the newest position first.
-        let newest = (track?["positions"] as? [[String: Any]])?.first
+        let positions = track?["positions"] as? [[String: Any]] ?? []
+        let newest = positions.first
 
-        var position: CLLocationCoordinate2D?
-        if let lat = (newest?["lat"] as? NSNumber)?.doubleValue,
-           let lon = (newest?["lon"] as? NSNumber)?.doubleValue {
-            position = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+        func coordinate(_ raw: [String: Any]) -> CLLocationCoordinate2D? {
+            guard let lat = (raw["lat"] as? NSNumber)?.doubleValue,
+                  let lon = (raw["lon"] as? NSNumber)?.doubleValue else { return nil }
+            return CLLocationCoordinate2D(latitude: lat, longitude: lon)
+        }
+        let position = newest.flatMap(coordinate)
+        // The next older position that isn't the same spot.
+        let earlier = positions.dropFirst().lazy.compactMap(coordinate).first {
+            guard let position else { return false }
+            return abs($0.latitude - position.latitude) + abs($0.longitude - position.longitude) > 0.005
+        }
+        var heading: Double?
+        if let position, let earlier {
+            heading = AircraftHeadingResolver.bearingDegrees(from: earlier, to: position)
         }
 
         func minutes(_ key: String) -> Int {
@@ -396,6 +409,7 @@ enum FlightStatsClient {
             hasDeparted: (note?["hasDepartedRunway"] as? Bool) ?? (note?["hasDepartedGate"] as? Bool) ?? false,
             codeshares: codeshares,
             lastPosition: position,
+            lastHeadingDegrees: heading,
             lastAltitudeFeet: (newest?["altitudeFt"] as? NSNumber)?.intValue,
             lastUpdatedText: string(status?["lastUpdatedText"]),
             searchDate: searchDate

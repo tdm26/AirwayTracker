@@ -151,7 +151,7 @@ jobs:
             xcrun simctl spawn "$phone" launchctl list | grep -q "$bundle" || echo "::error::$name crashed"
           }
           shoot firstLaunch 12
-          for screen in home myShift board map turnarounds search status bagTag aircraft planesTilted planesFlat login; do
+          for screen in home myShift board map turnarounds search status bagTag aircraft planesTilted planesFlat planesFar planesGate login; do
             shoot "$screen" 10 -screenshot "$screen"
           done
           xcrun simctl ui "$phone" appearance dark
