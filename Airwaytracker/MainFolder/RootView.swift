@@ -130,6 +130,10 @@ enum ScreenshotMode {
         case "status": NavigationStack { AirportStatusView() }
         case "bagTag": NavigationStack { BagTagView() }
         case "aircraft": NavigationStack { AircraftArtworkView() }
+        #if DEBUG
+        case "planesTilted": AircraftMarkerSampleView(tilt: 55)
+        case "planesFlat": AircraftMarkerSampleView(tilt: 0)
+        #endif
         default: Text(verbatim: "Unknown screen: \(screen)")
         }
     }
