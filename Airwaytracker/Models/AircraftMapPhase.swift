@@ -208,7 +208,11 @@ extension Aircraft {
         let shape = self.shape
         return AircraftModelDescriptor(
             shape: shape,
-            livery: AircraftLivery.resolve(callsign: callsign, operatorName: operatorName, shape: shape)
+            livery: AircraftLivery.resolve(
+                callsign: RegionalPartners.shared.airline(callsign: callsign) ?? callsign,
+                operatorName: operatorName,
+                shape: shape
+            )
         )
     }
 }

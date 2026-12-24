@@ -135,8 +135,8 @@ final class FlightFetcher: ObservableObject {
     /// shows the board Home already has.
     static let shared = FlightFetcher()
 
-    @Published var arrivals: [Flight] = []
-    @Published var departures: [Flight] = []
+    @Published var arrivals: [Flight] = [] { didSet { noteRegionalPartners() } }
+    @Published var departures: [Flight] = [] { didSet { noteRegionalPartners() } }
     @Published var lastUpdated: Date? = nil
     @Published private(set) var lastFetchError: String?
     @Published private(set) var diagnostics: [String] = []
@@ -164,6 +164,13 @@ final class FlightFetcher: ObservableObject {
         calendar.timeZone = airportTimeZone
         return calendar
     }()
+
+    /// Lets the map paint Republic and SkyWest planes for the right airline.
+    private func noteRegionalPartners() {
+        RegionalPartners.shared.update(board: (arrivals + departures).map {
+            (AirlineCodes.short(for: $0.airline), $0.flightNumber)
+        })
+    }
 
     init() {
         restoreScheduleCaches()

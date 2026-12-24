@@ -87,4 +87,17 @@ final class RadarLimitTests: XCTestCase {
         XCTAssertTrue(RadioCallsigns.candidates(boardCode: "DL", flightNumber: "5123").contains("EDV5123"))
         XCTAssertEqual(RadioCallsigns.candidates(boardCode: "MX", flightNumber: "123"), ["MXY123"])
     }
+
+    func testBoardTellsWhoARegionalFlightIsPaintedFor() {
+        let partners = RegionalPartners()
+        partners.update(board: [("AA", "4412"), ("DL", "5700"), ("UA", "3500"), ("AA", "3500"), ("G4", "10")])
+        XCTAssertEqual(partners.airline(callsign: "RPA4412"), "AAL")
+        XCTAssertEqual(partners.airline(callsign: "SKW5700 "), "DAL")
+        XCTAssertNil(partners.airline(callsign: "RPA3500"), "two airlines use this number")
+        XCTAssertNil(partners.airline(callsign: "RPA9999"))
+        XCTAssertNil(partners.airline(callsign: "JIA4412"), "PSA only flies for American")
+        XCTAssertNil(partners.airline(callsign: nil))
+        partners.update(board: [])
+        XCTAssertNil(partners.airline(callsign: "RPA4412"))
+    }
 }

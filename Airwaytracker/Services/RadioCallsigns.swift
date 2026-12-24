@@ -30,3 +30,38 @@ enum RadioCallsigns {
         return (operators[boardCode] ?? [boardCode]).map { $0 + number }
     }
 }
+
+/// Republic and SkyWest fly for American, Delta and United alike, so their
+/// callsigns don't say whose colors the plane wears. The flight board does:
+/// when it lists American 4412, "RPA4412" is painted for American.
+final class RegionalPartners: @unchecked Sendable {
+    static let shared = RegionalPartners()
+
+    private static let regionals: Set<String> = ["RPA", "SKW", "AWI", "ASH"]
+    private static let painted = ["AA": "AAL", "DL": "DAL", "UA": "UAL"]
+
+    private let lock = NSLock()
+    private var airlines: [String: String] = [:]
+
+    /// Every flight on the board, arrivals and departures together.
+    func update(board: [(boardCode: String, flightNumber: String)]) {
+        var found: [String: Set<String>] = [:]
+        for flight in board {
+            guard let airline = Self.painted[flight.boardCode] else { continue }
+            for callsign in RadioCallsigns.candidates(boardCode: flight.boardCode, flightNumber: flight.flightNumber)
+            where Self.regionals.contains(String(callsign.prefix(3))) {
+                found[callsign, default: []].insert(airline)
+            }
+        }
+        // Two airlines using the same number: better gray than wrong.
+        let sure = found.compactMapValues { $0.count == 1 ? $0.first : nil }
+        lock.withLock { airlines = sure }
+    }
+
+    /// Radio code of the airline a regional flight is painted for, like "AAL".
+    func airline(callsign: String?) -> String? {
+        guard let callsign else { return nil }
+        let key = callsign.uppercased().filter { !$0.isWhitespace }
+        return lock.withLock { airlines[key] }
+    }
+}

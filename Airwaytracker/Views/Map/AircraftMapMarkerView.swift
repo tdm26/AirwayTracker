@@ -218,6 +218,11 @@ struct AircraftMarkerSampleView: View {
     let tilt: Double
     @State private var camera = MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: 44.8074, longitude: -68.8281), distance: 60_000)
 
+    init(tilt: Double) {
+        self.tilt = tilt
+        RegionalPartners.shared.update(board: [("AA", "4412")])
+    }
+
     /// Callsign, type, km east, km north, heading, feet, knots, feet per minute, degrees per second.
     private static let samples: [(String, String, Double, Double, Double, Double, Double, Double, Double)] = [
         ("PDT5835", "E145", 0, 0, 330, 0, 0, 0, 0),
