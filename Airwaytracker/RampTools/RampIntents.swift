@@ -33,10 +33,14 @@ enum RampBoardLoader {
         let fetcher = cached ?? FlightFetcher.shared
         cached = fetcher
         let before = fetcher.lastUpdated
+        // An error left over from an earlier try must not end the wait at once.
+        let earlierError = fetcher.lastFetchError
         fetcher.fetchBGR()
 
         let deadline = Date().addingTimeInterval(timeout)
-        while fetcher.lastUpdated == before, fetcher.lastFetchError == nil, Date() < deadline {
+        while fetcher.lastUpdated == before,
+              fetcher.lastFetchError == nil || fetcher.lastFetchError == earlierError,
+              Date() < deadline {
             try? await Task.sleep(nanoseconds: 250_000_000)
         }
         return fetcher
@@ -248,6 +252,34 @@ struct MyShiftIntent: AppIntent {
     }
 }
 
+// MARK: - "How's the ramp?"
+
+struct RampConditionsIntent: AppIntent {
+    static var title: LocalizedStringResource = "Ramp Conditions"
+    static var description = IntentDescription("Weather warnings, wind chill and what to watch out for on the Bangor ramp.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        async let status: Void = AirportDelayService.shared.refresh()
+        async let forecast: Void = RampWeatherService.shared.refresh()
+        _ = await (status, forecast)
+
+        var parts = RampWeatherService.shared.alerts.prefix(2).map { "There's a \($0.event)." }
+        guard let metar = AirportDelayService.shared.bangor?.metar, let temperature = metar.temperatureF else {
+            parts.append("I couldn't load the airport weather right now.")
+            return .result(dialog: "\(parts.joined(separator: " "))")
+        }
+        parts.append("It's \(Units.temperature(fahrenheit: temperature)) at Bangor.")
+        let advisories = RampWeatherLogic.advisories(for: metar.rampInput)
+        if advisories.isEmpty {
+            parts.append("Nothing else to watch out for.")
+        } else {
+            parts += advisories.prefix(3).map { "\($0.title)." }
+        }
+        return .result(dialog: "\(parts.joined(separator: " "))")
+    }
+}
+
 // MARK: - Turnarounds by voice
 
 struct StartTurnaroundIntent: AppIntent {
@@ -381,6 +413,15 @@ struct AirwayShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "My Shift",
             systemImageName: "person.badge.clock"
+        )
+        AppShortcut(
+            intent: RampConditionsIntent(),
+            phrases: [
+                "Ramp conditions in \(.applicationName)",
+                "How's the ramp in \(.applicationName)"
+            ],
+            shortTitle: "Ramp Conditions",
+            systemImageName: "thermometer.snowflake"
         )
         AppShortcut(
             intent: StartTurnaroundIntent(),

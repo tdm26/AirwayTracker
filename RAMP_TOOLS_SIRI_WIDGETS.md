@@ -13,12 +13,17 @@ App Group), and needs no new paid service, server or entitlement.
 - Once a flight is on final, landed or taxiing, an **On block · start turn**
   button starts that gate's turnaround timer.
 
+- **Ramp conditions** at the top: National Weather Service warnings, wind chill, wind,
+  ice and lightning from the airport report, and the forecast for your shift.
+  You get one notification per warning that touches your shift (switch in Shift settings).
+
 ## Turnarounds (Home → Turnarounds)
 
 - One timer per gate: **On block** when the aircraft parks, **Off block** at pushback.
 - Shows elapsed time against your target (default 40 minutes; change it at the top),
   turning orange at 80% and red when over.
 - Picks up the next departure out of the same gate and shows the time left before it's due.
+- Tap the checklist on a running turn to tick off steps, count bags and add a note.
 - Change the on-block time if you forgot to tap it, or cancel a turn.
 - Today's finished turns are listed with their time and how far over/under target.
 
@@ -31,6 +36,7 @@ No setup. Say "Hey Siri" and then:
 | "When does AA 4420 land in Airwaytracker?" | Landing time, minutes to go, and the gate |
 | "Next arrival in Airwaytracker" | The next flight landing at BGR |
 | "What's on my shift in Airwaytracker?" | Arrivals left on your shift and the next one |
+| "Ramp conditions in Airwaytracker" | Weather warnings, temperature and what to watch out for |
 | "On block in Airwaytracker" | Asks which gate, then starts the turn |
 | "Off block in Airwaytracker" | Ends the running turn and says how long it took |
 
