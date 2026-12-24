@@ -114,11 +114,14 @@ struct RadarArrivalMemory: Equatable {
     private(set) var landedAt: Date?
     private var expected: (landing: Date, seenAt: Date, distanceNM: Double)?
     private var waiting: (landing: Date, seenAt: Date)?
+    private var lowest: (feet: Double, seenAt: Date)?
+    private var wentAroundAt: Date?
     private var earlierTrip: (landsAtOrigin: Date, seenAt: Date)?
 
     static func == (lhs: RadarArrivalMemory, rhs: RadarArrivalMemory) -> Bool {
         lhs.landedAt == rhs.landedAt
             && lhs.expected?.landing == rhs.expected?.landing
+            && lhs.wentAroundAt == rhs.wentAroundAt
             && lhs.waiting?.landing == rhs.waiting?.landing
             && lhs.earlierTrip?.landsAtOrigin == rhs.earlierTrip?.landsAtOrigin
     }
@@ -169,6 +172,26 @@ struct RadarArrivalMemory: Equatable {
         let landsAtOrigin = now.addingTimeInterval(timeToOrigin)
         earlierTrip = (landsAtOrigin, now)
         waiting = (landsAtOrigin.addingTimeInterval(Self.quickTurn + taxiOut + flightTime), now)
+    }
+
+    /// Watches the last miles for a plane that came down to land and climbed
+    /// away again.
+    mutating func noteHeight(feetAboveField: Double, distanceNM: Double, now: Date) {
+        guard landedAt == nil else { return }
+        if let lowest, now.timeIntervalSince(lowest.seenAt) <= 5 * 60, feetAboveField >= lowest.feet + 700 {
+            wentAroundAt = now
+            self.lowest = nil
+        } else if distanceNM <= 4, feetAboveField < 1_500 {
+            if feetAboveField <= lowest?.feet ?? .infinity || now.timeIntervalSince(lowest?.seenAt ?? now) > 5 * 60 {
+                lowest = (feetAboveField, now)
+            }
+        }
+    }
+
+    /// Broke off its landing and hasn't landed yet.
+    func isGoingAround(now: Date) -> Bool {
+        guard landedAt == nil, let wentAroundAt else { return false }
+        return now.timeIntervalSince(wentAroundAt) <= 40 * 60
     }
 
     /// When the plane lands at the origin, while it's still on its way there.

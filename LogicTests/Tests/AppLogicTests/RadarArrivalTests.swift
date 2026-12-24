@@ -137,3 +137,34 @@ final class ApproachPathTests: XCTestCase {
         XCTAssertEqual(LandingEstimate.finalSpeed(runwayCourse: 134, windDirection: nil, windKnots: nil), 150)
     }
 }
+
+final class GoAroundTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    /// Seconds, miles from the airport, feet above the field.
+    private func fly(_ track: [(Double, Double, Double)]) -> RadarArrivalMemory {
+        var memory = RadarArrivalMemory()
+        for (seconds, miles, feet) in track {
+            memory.noteHeight(feetAboveField: feet, distanceNM: miles, now: now.addingTimeInterval(seconds))
+        }
+        return memory
+    }
+
+    func testRecordedGoAroundAtBangorIsNoticed() {
+        // Delta 5151 from New York on December 24, 2026.
+        var memory = fly([(0, 5.6, 1_533), (46, 4.3, 1_133), (90, 2.9, 658), (136, 1.5, 183), (181, 0.2, 2_433)])
+        XCTAssertTrue(memory.isGoingAround(now: now.addingTimeInterval(200)))
+        _ = memory.noteLanded(speedKnots: 90, published: nil, now: now.addingTimeInterval(1_200))
+        XCTAssertFalse(memory.isGoingAround(now: now.addingTimeInterval(1_201)))
+    }
+
+    func testNormalLandingIsNotAGoAround() {
+        let memory = fly([(0, 5.6, 1_533), (46, 4.3, 1_133), (90, 2.9, 658), (136, 1.5, 183), (170, 0.3, 0)])
+        XCTAssertFalse(memory.isGoingAround(now: now.addingTimeInterval(200)))
+    }
+
+    func testDepartureLongAfterAnUnseenLandingIsNotAGoAround() {
+        let memory = fly([(0, 1.5, 183), (2_400, 2, 1_800)])
+        XCTAssertFalse(memory.isGoingAround(now: now.addingTimeInterval(2_410)))
+    }
+}

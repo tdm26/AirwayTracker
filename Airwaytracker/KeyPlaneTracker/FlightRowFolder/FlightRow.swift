@@ -462,6 +462,16 @@ struct FlightRow: View {
                     .padding(.bottom, isExpanded ? 4 : 14)
             }
 
+            // ───────────── WENT AROUND ─────────────
+            if flight.isArrival, RadarArrivalLog.shared[vm.trackID].isGoingAround(now: now) {
+                Label("Broke off its landing, coming around again", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.warning)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
+                    .padding(.bottom, isExpanded ? 4 : 14)
+            }
+
             // ───────────── PLANE STILL ON ITS EARLIER TRIP ─────────────
             if flight.isArrival, ramp?.stage == .scheduled,
                let landsAtOrigin = RadarArrivalLog.shared[vm.trackID].landsAtOrigin(now: now) {
@@ -1471,6 +1481,13 @@ struct FlightRow: View {
                 distanceNM: remainingDistanceNM,
                 now: now
             )
+            if let altitude = aircraft.altitude {
+                memory.noteHeight(
+                    feetAboveField: metersToFeet(altitude) - 192,
+                    distanceNM: remainingDistanceNM,
+                    now: now
+                )
+            }
         }
         RadarArrivalLog.shared[vm.trackID] = memory
         // It already landed here; this is the same plane leaving again.
