@@ -153,6 +153,21 @@ enum AircraftShape: String, Hashable, CaseIterable, Identifiable {
     /// From the ICAO type code ("B738") if known, else words in the
     /// description ("BOEING 737-800"), else the ADS-B size category.
     static func resolve(typeCode: String?, typeDescription: String?, category: String? = nil) -> AircraftShape {
+        if let shape = known(typeCode: typeCode, typeDescription: typeDescription) { return shape }
+
+        switch (category ?? "").uppercased() {
+        case "A1": return .lightLow
+        case "A2": return .bizjet
+        case "A4": return .b757
+        case "A5": return .b777
+        case "A6": return .fighter
+        case "A7": return .helicopter
+        default:   return .a320
+        }
+    }
+
+    /// Only from the type code or description; nil when neither says enough.
+    static func known(typeCode: String?, typeDescription: String?) -> AircraftShape? {
         let code = (typeCode ?? "").uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
         if let shape = codes[code] { return shape }
         // Longest match first, so "C25" (Citation) wins over "C2" (Cessna 2xx).
@@ -167,15 +182,7 @@ enum AircraftShape: String, Hashable, CaseIterable, Identifiable {
             return match.1
         }
 
-        switch (category ?? "").uppercased() {
-        case "A1": return .lightLow
-        case "A2": return .bizjet
-        case "A4": return .b757
-        case "A5": return .b777
-        case "A6": return .fighter
-        case "A7": return .helicopter
-        default:   return .a320
-        }
+        return nil
     }
 
     private static let codes: [String: AircraftShape] = {

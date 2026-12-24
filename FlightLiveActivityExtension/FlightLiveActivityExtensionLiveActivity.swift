@@ -18,6 +18,29 @@ private struct InfoChip: View {
     }
 }
 
+/// The flight's plane from the side, in its airline's colors. Shows nothing
+/// when the type isn't known. Made by tools/aircraft_sprites/pack_sprites.py.
+struct FlightPlanePicture: View {
+    let attributes: FlightAttributes
+
+    var body: some View {
+        if let type = attributes.aircraftType,
+           let shape = AircraftShape.known(typeCode: type, typeDescription: type) {
+            let livery = AircraftLivery.resolve(flightNumber: attributes.flightNumber)
+            let name = "Planes/\(shape.rawValue)"
+            ZStack {
+                Image(name).resizable()
+                Image(name + "_tail").resizable().renderingMode(.template)
+                    .foregroundStyle(Color(uiColor: livery.tail.uiColor))
+                Image(name + "_accent").resizable().renderingMode(.template)
+                    .foregroundStyle(Color(uiColor: livery.accent.uiColor))
+            }
+            .aspectRatio(3, contentMode: .fit)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
 // MARK: - Helpers
 
 /// Strip countdown phrases from status so the widget doesn't freeze on a static string.
@@ -264,7 +287,7 @@ private struct RampDetailsLine: View {
     }
 }
 
-private struct RampLockScreenView: View {
+struct RampLockScreenView: View {
     let state: FlightAttributes.ContentState
     let attributes: FlightAttributes
 
@@ -293,6 +316,8 @@ private struct RampLockScreenView: View {
                     .foregroundColor(rampColor(stage))
                     .lineLimit(1)
                 Spacer()
+                FlightPlanePicture(attributes: attributes)
+                    .frame(height: 30)
                 RampCountdown(state: state, attributes: attributes)
             }
 
@@ -355,9 +380,14 @@ struct FlightLiveActivityExtensionLiveActivity: Widget {
                             .foregroundColor(.secondary)
                     }
 
-                    Text("From \(context.attributes.originFullName)")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    HStack {
+                        Text("From \(context.attributes.originFullName)")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        Spacer()
+                        FlightPlanePicture(attributes: context.attributes)
+                            .frame(height: 30)
+                    }
 
                     // Status + single countdown (tick-safe)
                     HStack(alignment: .firstTextBaseline) {

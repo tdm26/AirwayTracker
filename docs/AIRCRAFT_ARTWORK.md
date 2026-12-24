@@ -44,3 +44,9 @@ The planes on the Home screen are separate side views:
 blender -b --factory-startup -P build_aircraft.py -- --out side --types a321,e175,crj900 --size 900 --views 90:3:1
 python pack_sprites.py --side side ../../Airwaytracker/Assets.xcassets
 ```
+
+## Lock Screen pictures
+
+The flight view on the Lock Screen shows the plane from the side. Those small
+pictures live in `FlightLiveActivityExtension/Assets.xcassets/Planes` and are made
+with `pack_sprites.py --widget` from the same renders.

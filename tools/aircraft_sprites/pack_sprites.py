@@ -2,6 +2,7 @@
 
     python pack_sprites.py RENDERS ../../Airwaytracker/Resources/Models/AircraftSprites
     python pack_sprites.py --side HERO_RENDERS ../../Airwaytracker/Assets.xcassets
+    python pack_sprites.py --widget RENDERS ../../FlightLiveActivityExtension/Assets.xcassets
 
 Needs: pip install pillow numpy
 
@@ -129,8 +130,47 @@ def side_views(folder, assets):
             f.write("\n")
 
 
+def widget_views(folder, assets):
+    """Small side pictures for the Lock Screen: the plane in white, plus the
+    tail and accent areas as masks the widget fills with airline colors."""
+    group = os.path.join(assets, "Planes")
+    os.makedirs(group, exist_ok=True)
+    author = {"author": "xcode", "version": 1}
+    with open(os.path.join(group, "Contents.json"), "w", newline="\n") as f:
+        json.dump({"info": author, "properties": {"provides-namespace": True}}, f, indent=2)
+        f.write("\n")
+    for kind in sorted(os.listdir(folder)):
+        stem = os.path.join(folder, kind, "9_90.00_1")
+        if not os.path.exists(stem + "_s.png"):  # the helicopter has no wheels
+            stem = stem[:-1] + "0"
+        shade, tail, accent, alpha = load(stem, 0.5)
+        rows, cols = np.where(alpha > 0.05)
+        # Every picture is 3 wide to 1 high, with the plane centered.
+        width = max(cols.max() - cols.min() + 5, (rows.max() - rows.min() + 5) * 3)
+        left, top = (cols.max() + cols.min() + 1 - width) // 2, (rows.max() + rows.min() + 1 - width // 3) // 2
+        white = (.96, .96, .97)
+        blank = np.zeros_like(shade)
+        layers = {
+            "": paint(np.stack([shade, blank, blank, alpha]), white, white, white),
+            "_tail": np.stack([blank, blank, blank, tail * alpha * 0.92], axis=-1),
+            "_accent": np.stack([blank, blank, blank, accent * alpha * 0.92], axis=-1),
+        }
+        for suffix, picture in layers.items():
+            image = Image.fromarray((picture * 255).round().astype(np.uint8), "RGBA")
+            image = image.crop((left, top, left + width, top + width // 3)).resize((270, 90), Image.LANCZOS)
+            path = os.path.join(group, kind + suffix + ".imageset")
+            os.makedirs(path, exist_ok=True)
+            image.save(os.path.join(path, kind + suffix + ".png"), optimize=True)
+            with open(os.path.join(path, "Contents.json"), "w", newline="\n") as f:
+                json.dump({"images": [{"filename": kind + suffix + ".png", "idiom": "universal", "scale": "3x"}],
+                           "info": author}, f, indent=2)
+                f.write("\n")
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "--side":
+    if sys.argv[1] == "--widget":
+        widget_views(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == "--side":
         side_views(sys.argv[2], sys.argv[3])
     else:
         source, target = sys.argv[1:3]

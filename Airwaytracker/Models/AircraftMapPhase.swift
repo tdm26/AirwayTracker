@@ -198,3 +198,17 @@ extension Aircraft {
         return max(-25, min(25, roll))
     }
 }
+
+extension Aircraft {
+    var bodyStyle: AircraftBodyStyle {
+        shape.bodyStyle
+    }
+
+    var modelDescriptor: AircraftModelDescriptor {
+        let shape = self.shape
+        return AircraftModelDescriptor(
+            shape: shape,
+            livery: AircraftLivery.resolve(callsign: callsign, operatorName: operatorName, shape: shape)
+        )
+    }
+}

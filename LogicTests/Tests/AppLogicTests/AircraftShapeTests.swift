@@ -34,6 +34,15 @@ final class AircraftShapeTests: XCTestCase {
         XCTAssertEqual(shape("L159", "AERO L-159 Albatros 2"), .fighter)
     }
 
+    /// The Lock Screen shows no plane sooner than the wrong one.
+    func testUnknownTypesStayUnknown() {
+        XCTAssertNil(AircraftShape.known(typeCode: "", typeDescription: ""))
+        XCTAssertNil(AircraftShape.known(typeCode: "Unknown", typeDescription: "Unknown"))
+        for (type, want) in [("E175", AircraftShape.e175), ("CRJ700", .crj700), ("CRJ550", .crj700), ("A220", .a220), ("B39M", .b737)] {
+            XCTAssertEqual(AircraftShape.known(typeCode: type, typeDescription: type), want, type)
+        }
+    }
+
     func testEveryShapeHasItsPictures() {
         let folder = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -42,6 +51,8 @@ final class AircraftShapeTests: XCTestCase {
         for shape in AircraftShape.allCases {
             let file = folder.appendingPathComponent("\(shape.rawValue).planes")
             XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), shape.rawValue)
+            let side = folder.appendingPathComponent("../../../../FlightLiveActivityExtension/Assets.xcassets/Planes/\(shape.rawValue).imageset").standardizedFileURL
+            XCTAssertTrue(FileManager.default.fileExists(atPath: side.path), "\(shape.rawValue) side picture")
         }
     }
 }

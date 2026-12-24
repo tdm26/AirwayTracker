@@ -42,8 +42,18 @@ struct AircraftLivery: Hashable {
         accent: AircraftPaint(0.56, 0.59, 0.63)
     )
 
+    /// From a flight number as passengers see it, like "AA 5835".
+    static func resolve(flightNumber: String) -> AircraftLivery {
+        let icao = [
+            "AA": "AAL", "DL": "DAL", "UA": "UAL", "WN": "SWA", "B6": "JBU", "AS": "ASA", "NK": "NKS", "F9": "FFT",
+            "FX": "FDX", "5X": "UPS", "AC": "ACA", "G4": "AAY", "MX": "MXY", "LH": "DLH", "BA": "BAW", "AF": "AFR", "KL": "KLM"
+        ][String(flightNumber.uppercased().prefix(2))]
+        guard let icao else { return .generic }
+        return resolve(callsign: icao, operatorName: nil)
+    }
+
     static func resolve(callsign: String?, operatorName: String?, shape: AircraftShape? = nil) -> AircraftLivery {
-        let callsignText = normalizedCallsign(callsign) ?? ""
+        let callsignText = (callsign ?? "").uppercased().filter { !$0.isWhitespace }
         let prefix = String(callsignText.prefix { $0.isLetter })
         let operatorText = operatorName?.uppercased() ?? ""
 
@@ -117,18 +127,4 @@ struct AircraftLivery: Hashable {
 struct AircraftModelDescriptor: Hashable {
     let shape: AircraftShape
     let livery: AircraftLivery
-}
-
-extension Aircraft {
-    var bodyStyle: AircraftBodyStyle {
-        shape.bodyStyle
-    }
-
-    var modelDescriptor: AircraftModelDescriptor {
-        let shape = self.shape
-        return AircraftModelDescriptor(
-            shape: shape,
-            livery: AircraftLivery.resolve(callsign: callsign, operatorName: operatorName, shape: shape)
-        )
-    }
 }
