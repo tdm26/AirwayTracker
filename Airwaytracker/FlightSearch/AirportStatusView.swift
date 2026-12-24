@@ -16,7 +16,7 @@ struct AirportStatusCard: View {
         NavigationLink(destination: AirportStatusView()) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Image(systemName: "exclamationmark.triangle.fill")
+                    Image(systemName: hasTrouble ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                         .foregroundStyle(iconColor)
                     Text("Airport Status")
                         .font(.headline)
@@ -66,6 +66,12 @@ struct AirportStatusCard: View {
 
     private var hubsWithDelays: [String] {
         service.statuses.filter { $0.code != "BGR" && $0.hasDelays }.map(\.code)
+    }
+
+    /// A warning sign only when something is wrong; it used to show on good days too.
+    private var hasTrouble: Bool {
+        guard let bangor = service.bangor else { return false }
+        return bangor.hasDelays || bangor.deicing != nil
     }
 
     private var iconColor: Color {

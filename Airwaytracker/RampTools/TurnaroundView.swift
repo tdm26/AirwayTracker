@@ -340,7 +340,7 @@ private struct GateIdleCard: View {
                     Text("Out: \(departure.label) to \(departure.destination) at \(RampFormat.time(time))")
                         .font(.footnote)
                         .foregroundStyle(AppTheme.secondaryText)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 

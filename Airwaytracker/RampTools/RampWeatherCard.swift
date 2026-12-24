@@ -93,7 +93,13 @@ struct RampWeatherCard: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AppTheme.primaryText)
                 if let ends = alert.ends {
-                    Text("Until \(NWSAlertSheet.dayTime(ends))")
+                    Group {
+                        if let starts = alert.starts, starts > Date() {
+                            Text("\(NWSAlertSheet.dayTime(starts)) to \(NWSAlertSheet.dayTime(ends))")
+                        } else {
+                            Text("Until \(NWSAlertSheet.dayTime(ends))")
+                        }
+                    }
                         .font(.caption)
                         .foregroundStyle(AppTheme.secondaryText)
                 }
