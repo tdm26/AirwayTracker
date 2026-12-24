@@ -7900,6 +7900,16 @@
           }
         }
       }
+    },
+    "Broke off its landing, coming around again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrumpió el aterrizaje y vuelve a intentarlo"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

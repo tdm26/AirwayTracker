@@ -462,6 +462,16 @@ struct FlightRow: View {
                     .padding(.bottom, isExpanded ? 4 : 14)
             }
 
+            // ───────────── WENT AROUND ─────────────
+            if flight.isArrival, RadarArrivalLog.shared[vm.trackID].isGoingAround(now: now) {
+                Label("Broke off its landing, coming around again", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.warning)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
+                    .padding(.bottom, isExpanded ? 4 : 14)
+            }
+
             // ───────────── PLANE STILL ON ITS EARLIER TRIP ─────────────
             if flight.isArrival, ramp?.stage == .scheduled,
                let landsAtOrigin = RadarArrivalLog.shared[vm.trackID].landsAtOrigin(now: now) {
@@ -1471,6 +1481,13 @@ struct FlightRow: View {
                 distanceNM: remainingDistanceNM,
                 now: now
             )
+            if let altitude = aircraft.altitude {
+                memory.noteHeight(
+                    feetAboveField: metersToFeet(altitude) - 192,
+                    distanceNM: remainingDistanceNM,
+                    now: now
+                )
+            }
         }
         RadarArrivalLog.shared[vm.trackID] = memory
         // It already landed here; this is the same plane leaving again.
@@ -1778,7 +1795,10 @@ struct FlightRow: View {
         // The transponder says which it is; altitude alone called a plane
         // crossing the fence "landed".
         if let onGround = aircraft.isOnGround {
-            return onGround && distanceToDestinationNM <= 2.5
+            // Some keep saying "airborne" while they roll out, but no airliner
+            // flies this slowly.
+            let isRolling = (aircraft.speedKnots ?? .greatestFiniteMagnitude) < 60
+            return (onGround || isRolling) && distanceToDestinationNM <= 2.5
         }
         let nearAirport = distanceToDestinationNM <= 1.5
         let speed = aircraft.speedKnots ?? 0

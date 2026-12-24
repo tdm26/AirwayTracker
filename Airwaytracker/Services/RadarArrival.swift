@@ -14,11 +14,14 @@
 import Foundation
 
 enum LandingEstimate {
-    /// Typical speed over the ground on final approach and in the terminal area.
+    /// Typical speeds over the ground on the way down, fitted to 19 landings at
+    /// Los Angeles and 4 at Bangor: final approach (before any headwind), then
+    /// out to 25 miles from landing, then out to 60.
     static let approachKnots = 150.0
-    private static let arrivalKnots = 250.0
-    private static let finalMiles = 10.0
-    private static let arrivalMiles = 40.0
+    private static let arrivalKnots = 200.0
+    private static let descentKnots = 280.0
+    private static let arrivalMiles = 25.0
+    private static let descentMiles = 60.0
     private static let cruiseKnots = 420.0
 
     /// Planes join the line to the runway about this far out.
@@ -67,19 +70,21 @@ enum LandingEstimate {
         verticalRateFPM: Double?,
         finalKnots: Double = approachKnots
     ) -> TimeInterval {
-        let distance = max(0, distanceNM)
+        var remaining = max(0, distanceNM)
         let reported = speedKnots.flatMap { $0 > 60 ? $0 : nil }
-        let isClimbing = (verticalRateFPM ?? 0) > 400 && (altitudeFeet ?? 0) < 30_000 && distance > arrivalMiles
+        let isClimbing = (verticalRateFPM ?? 0) > 400 && (altitudeFeet ?? 0) < 30_000 && remaining > descentMiles
         let cruise = isClimbing ? max(reported ?? 0, cruiseKnots) : (reported ?? cruiseKnots)
 
-        let onFinal = min(distance, finalMiles)
-        let inArrival = min(max(0, distance - finalMiles), arrivalMiles - finalMiles)
-        let enroute = max(0, distance - arrivalMiles)
-
-        // Slower planes than the usual speeds keep their own speed.
-        let hours = onFinal / min(finalKnots, cruise)
-            + inArrival / min(arrivalKnots, cruise)
-            + enroute / cruise
+        // From the runway outwards. Slower planes keep their own speed.
+        var hours = 0.0
+        let stretches = [(joinMiles, finalKnots), (arrivalMiles - joinMiles, arrivalKnots),
+                         (descentMiles - arrivalMiles, descentKnots)]
+        for (miles, knots) in stretches {
+            let flown = min(remaining, miles)
+            hours += flown / min(knots, cruise)
+            remaining -= flown
+        }
+        hours += remaining / cruise
         return hours * 3_600
     }
 }
@@ -109,11 +114,14 @@ struct RadarArrivalMemory: Equatable {
     private(set) var landedAt: Date?
     private var expected: (landing: Date, seenAt: Date, distanceNM: Double)?
     private var waiting: (landing: Date, seenAt: Date)?
+    private var lowest: (feet: Double, seenAt: Date)?
+    private var wentAroundAt: Date?
     private var earlierTrip: (landsAtOrigin: Date, seenAt: Date)?
 
     static func == (lhs: RadarArrivalMemory, rhs: RadarArrivalMemory) -> Bool {
         lhs.landedAt == rhs.landedAt
             && lhs.expected?.landing == rhs.expected?.landing
+            && lhs.wentAroundAt == rhs.wentAroundAt
             && lhs.waiting?.landing == rhs.waiting?.landing
             && lhs.earlierTrip?.landsAtOrigin == rhs.earlierTrip?.landsAtOrigin
     }
@@ -164,6 +172,26 @@ struct RadarArrivalMemory: Equatable {
         let landsAtOrigin = now.addingTimeInterval(timeToOrigin)
         earlierTrip = (landsAtOrigin, now)
         waiting = (landsAtOrigin.addingTimeInterval(Self.quickTurn + taxiOut + flightTime), now)
+    }
+
+    /// Watches the last miles for a plane that came down to land and climbed
+    /// away again.
+    mutating func noteHeight(feetAboveField: Double, distanceNM: Double, now: Date) {
+        guard landedAt == nil else { return }
+        if let lowest, now.timeIntervalSince(lowest.seenAt) <= 5 * 60, feetAboveField >= lowest.feet + 700 {
+            wentAroundAt = now
+            self.lowest = nil
+        } else if distanceNM <= 4, feetAboveField < 1_500 {
+            if feetAboveField <= lowest?.feet ?? .infinity || now.timeIntervalSince(lowest?.seenAt ?? now) > 5 * 60 {
+                lowest = (feetAboveField, now)
+            }
+        }
+    }
+
+    /// Broke off its landing and hasn't landed yet.
+    func isGoingAround(now: Date) -> Bool {
+        guard landedAt == nil, let wentAroundAt else { return false }
+        return now.timeIntervalSince(wentAroundAt) <= 40 * 60
     }
 
     /// When the plane lands at the origin, while it's still on its way there.
