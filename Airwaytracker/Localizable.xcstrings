@@ -21,6 +21,36 @@
         }
       }
     },
+    "%@ away · %@. Turn the way the arrow points.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A %1$@ · %2$@. Gira hacia donde apunta la flecha."
+          }
+        }
+      }
+    },
+    "%@ departs %@, %@ left": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ sale a las %2$@, quedan %3$@"
+          }
+        }
+      }
+    },
+    "%@ hasn't issued a new report in over an hour. Conditions may have changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no ha emitido un informe nuevo en más de una hora. Las condiciones pueden haber cambiado."
+          }
+        }
+      }
+    },
     "%@ is part of %@.": {
       "localizations": {
         "es": {
@@ -37,6 +67,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ a %@"
+          }
+        }
+      }
+    },
+    "%@ was due out at %@, %@ ago": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ debía salir a las %2$@, hace %3$@"
           }
         }
       }
@@ -67,6 +107,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, estado del rastreador"
+          }
+        }
+      }
+    },
+    "%@. Arrivals from 30 minutes before you start are included.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. Se incluyen las llegadas desde 30 minutos antes de empezar."
+          }
+        }
+      }
+    },
+    "%lld cancelled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cancelados"
           }
         }
       }
@@ -211,6 +271,16 @@
         }
       }
     },
+    "%lld min before": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min antes"
+          }
+        }
+      }
+    },
     "%lld min late": {
       "localizations": {
         "es": {
@@ -221,12 +291,52 @@
         }
       }
     },
+    "%lld min over": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min de más"
+          }
+        }
+      }
+    },
+    "%lld min under": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min de menos"
+          }
+        }
+      }
+    },
+    "%lld planes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld aviones"
+          }
+        }
+      }
+    },
     "%lld to study today": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld por estudiar hoy"
+          }
+        }
+      }
+    },
+    "+ %lld more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+ %lld más"
           }
         }
       }
@@ -541,6 +651,16 @@
         }
       }
     },
+    "Airline colors": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colores de la aerolínea"
+          }
+        }
+      }
+    },
     "Airline not in the app's list": {
       "localizations": {
         "es": {
@@ -641,6 +761,16 @@
         }
       }
     },
+    "Alert me": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisarme"
+          }
+        }
+      }
+    },
     "Alerts": {
       "localizations": {
         "es": {
@@ -711,6 +841,26 @@
         }
       }
     },
+    "Also sold as %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También se vende como %@"
+          }
+        }
+      }
+    },
+    "Also when it lands": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También cuando aterrice"
+          }
+        }
+      }
+    },
     "Altimeter": {
       "localizations": {
         "es": {
@@ -751,12 +901,32 @@
         }
       }
     },
+    "Always show flights I'm tracking": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar siempre los vuelos que sigo"
+          }
+        }
+      }
+    },
     "Always use Dark Mode": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Usar siempre el modo oscuro"
+          }
+        }
+      }
+    },
+    "Answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Respuesta"
           }
         }
       }
@@ -791,6 +961,16 @@
         }
       }
     },
+    "Are you sure you want to log out?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Seguro que quieres cerrar sesión?"
+          }
+        }
+      }
+    },
     "Arrival": {
       "localizations": {
         "es": {
@@ -807,6 +987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fecha de llegada (p. ej., 22 MAY)"
+          }
+        }
+      }
+    },
+    "Arrival alerts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisos de llegada"
           }
         }
       }
@@ -831,6 +1021,26 @@
         }
       }
     },
+    "Arrivals or departures": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llegadas o salidas"
+          }
+        }
+      }
+    },
+    "Arrivals, turns and times, ready to share": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llegadas, escalas y horas, listo para compartir"
+          }
+        }
+      }
+    },
     "At gate": {
       "localizations": {
         "es": {
@@ -841,12 +1051,32 @@
         }
       }
     },
+    "At gate %@ (%@)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En puerta %1$@ (%2$@)"
+          }
+        }
+      }
+    },
     "Audience": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Audiencia"
+          }
+        }
+      }
+    },
+    "Audio provided by LiveATC.net": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio de LiveATC.net"
           }
         }
       }
@@ -867,6 +1097,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Distancia"
+          }
+        }
+      }
+    },
+    "BGR Weather & ATC": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clima y ATC de BGR"
+          }
+        }
+      }
+    },
+    "BGR weather in plain English": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El clima de BGR en palabras sencillas"
           }
         }
       }
@@ -1011,6 +1261,16 @@
         }
       }
     },
+    "Bangor International Airport": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aeropuerto Internacional de Bangor"
+          }
+        }
+      }
+    },
     "Bangor Int’l Airport • BGR": {
       "localizations": {
         "es": {
@@ -1071,6 +1331,16 @@
         }
       }
     },
+    "Built from the board and your turnaround timers on this phone. Nothing is uploaded.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hecho con el panel y tus cronómetros de escala en este teléfono. No se sube nada."
+          }
+        }
+      }
+    },
     "Buzz and notify when a plane nearby squawks 7500 (hijack), 7600 (lost radio) or 7700 (emergency). Those planes are always shown in red on the map.": {
       "localizations": {
         "es": {
@@ -1111,12 +1381,32 @@
         }
       }
     },
+    "Cancel this turn": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar esta escala"
+          }
+        }
+      }
+    },
     "Cancel this turn?": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "¿Cancelar esta escala?"
+          }
+        }
+      }
+    },
+    "Card %lld of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarjeta %1$lld de %2$lld"
           }
         }
       }
@@ -1177,6 +1467,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cambiar código y quitar seguidores"
+          }
+        }
+      }
+    },
+    "Change on-block time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar la hora de calzos"
+          }
+        }
+      }
+    },
+    "Change your share code?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cambiar tu código para compartir?"
           }
         }
       }
@@ -1247,6 +1557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Borrar datos guardados"
+          }
+        }
+      }
+    },
+    "Clear saved offline data?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Borrar los datos guardados sin conexión?"
           }
         }
       }
@@ -1361,6 +1681,16 @@
         }
       }
     },
+    "Copied": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiado"
+          }
+        }
+      }
+    },
     "Copy Text": {
       "localizations": {
         "es": {
@@ -1407,6 +1737,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Crear cuenta"
+          }
+        }
+      }
+    },
+    "Create an account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear una cuenta"
           }
         }
       }
@@ -1511,6 +1851,16 @@
         }
       }
     },
+    "Delays at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demoras en %@"
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "es": {
@@ -1547,6 +1897,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Eliminar de la bitácora"
+          }
+        }
+      }
+    },
+    "Delete this flight from your logbook?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Borrar este vuelo de tu bitácora?"
+          }
+        }
+      }
+    },
+    "Delete your account?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar tu cuenta?"
           }
         }
       }
@@ -1751,6 +2121,26 @@
         }
       }
     },
+    "Edit times": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar horas"
+          }
+        }
+      }
+    },
+    "Edit turn": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar escala"
+          }
+        }
+      }
+    },
     "Email": {
       "localizations": {
         "es": {
@@ -1887,6 +2277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estimado"
+          }
+        }
+      }
+    },
+    "Every gate on today's board has a turn running.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las puertas del panel de hoy tienen una escala en curso."
           }
         }
       }
@@ -2251,6 +2651,26 @@
         }
       }
     },
+    "For arrivals on your shift and at your gates, for example \"AA 5891 lands in %lld min, Gate 3\". Times follow live radar when the app has it, and update each time the board refreshes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para las llegadas de tu turno y tus puertas, por ejemplo «AA 5891 aterriza en %lld min, Puerta 3». Las horas siguen el radar en vivo cuando la app lo tiene y se actualizan cada vez que se refresca el panel."
+          }
+        }
+      }
+    },
+    "Forecast (TAF)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronóstico (TAF)"
+          }
+        }
+      }
+    },
     "Forgot Password?": {
       "localizations": {
         "es": {
@@ -2431,12 +2851,52 @@
         }
       }
     },
+    "Gate number": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número de puerta"
+          }
+        }
+      }
+    },
     "Gate –": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Puerta –"
+          }
+        }
+      }
+    },
+    "Gates": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puertas"
+          }
+        }
+      }
+    },
+    "Gates %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puertas %@"
+          }
+        }
+      }
+    },
+    "Gates appear here once the board has loaded.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las puertas aparecen aquí cuando carga el panel."
           }
         }
       }
@@ -2457,6 +2917,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recibe alertas de vuelos"
+          }
+        }
+      }
+    },
+    "Get the LiveATC app": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obtener la app LiveATC"
           }
         }
       }
@@ -2487,6 +2957,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rumbo"
+          }
+        }
+      }
+    },
+    "Heads-up before landing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviso antes del aterrizaje"
           }
         }
       }
@@ -2571,6 +3051,16 @@
         }
       }
     },
+    "Hours (Bangor time)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horario (hora de Bangor)"
+          }
+        }
+      }
+    },
     "Humidity": {
       "localizations": {
         "es": {
@@ -2611,6 +3101,16 @@
         }
       }
     },
+    "In: %@ from %@ · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llega: %1$@ desde %2$@ · %3$@"
+          }
+        }
+      }
+    },
     "Interline tag": {
       "localizations": {
         "es": {
@@ -2627,6 +3127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Código de barras no válido"
+          }
+        }
+      }
+    },
+    "Issued %@. Times are Bangor local time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emitido %@. Las horas son hora local de Bangor."
           }
         }
       }
@@ -2697,6 +3207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aterrizó"
+          }
+        }
+      }
+    },
+    "Landing gear": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tren de aterrizaje"
           }
         }
       }
@@ -2781,12 +3301,52 @@
         }
       }
     },
+    "Leave all off to see every gate. Arrivals without a gate yet are always shown.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjalas todas apagadas para ver todas las puertas. Las llegadas que aún no tienen puerta siempre se muestran."
+          }
+        }
+      }
+    },
     "Left %lld min late": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Salió %lld min tarde"
+          }
+        }
+      }
+    },
+    "Listen to BGR on LiveATC.net": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escuchar BGR en LiveATC.net"
+          }
+        }
+      }
+    },
+    "Listen to Bangor tower and ground live. Audio is run by volunteers on LiveATC.net and can be offline at times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escucha en vivo la torre y el control de tierra de Bangor. El audio lo mantienen voluntarios en LiveATC.net y a veces puede no estar disponible."
+          }
+        }
+      }
+    },
+    "Live ATC": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ATC en vivo"
           }
         }
       }
@@ -2907,6 +3467,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cargando radar de lluvia…"
+          }
+        }
+      }
+    },
+    "Loading the board. You can still start a turn with Other gate.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando el panel. Igual puedes empezar una escala con Otra puerta."
+          }
+        }
+      }
+    },
+    "Loading the board…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando el panel…"
           }
         }
       }
@@ -3081,12 +3661,32 @@
         }
       }
     },
+    "More for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más opciones de %@"
+          }
+        }
+      }
+    },
     "My Airwaytracker share code": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Mi código de Airwaytracker"
+          }
+        }
+      }
+    },
+    "My Shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mi turno"
           }
         }
       }
@@ -3131,6 +3731,16 @@
         }
       }
     },
+    "New here?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eres nuevo?"
+          }
+        }
+      }
+    },
     "New quiz": {
       "localizations": {
         "es": {
@@ -3161,6 +3771,16 @@
         }
       }
     },
+    "Next shift %@%@ – %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximo turno %1$@%2$@ – %3$@"
+          }
+        }
+      }
+    },
     "Next: %@": {
       "localizations": {
         "es": {
@@ -3177,6 +3797,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "No hay más información del avión."
+          }
+        }
+      }
+    },
+    "No arrival due": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se espera ninguna llegada"
+          }
+        }
+      }
+    },
+    "No arrivals on your shift yet. Check your hours and gates with the settings button.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay llegadas en tu turno. Revisa tu horario y tus puertas con el botón de ajustes."
           }
         }
       }
@@ -3247,6 +3887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sin motivo"
+          }
+        }
+      }
+    },
+    "No turnaround timers on this shift. Start one from My Shift when an aircraft blocks in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay cronómetros de escala en este turno. Empieza uno desde Mi turno cuando un avión llegue a la puerta."
           }
         }
       }
@@ -3451,12 +4101,72 @@
         }
       }
     },
+    "Off block": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuera de calzos"
+          }
+        }
+      }
+    },
     "Offline Data": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Datos sin conexión"
+          }
+        }
+      }
+    },
+    "On block": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En calzos"
+          }
+        }
+      }
+    },
+    "On block %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En calzos %@"
+          }
+        }
+      }
+    },
+    "On block at gate %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En calzos en la puerta %@"
+          }
+        }
+      }
+    },
+    "On block · start turn": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En calzos · empezar escala"
+          }
+        }
+      }
+    },
+    "On shift until %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En turno hasta las %@"
           }
         }
       }
@@ -3581,6 +4291,26 @@
         }
       }
     },
+    "Other gate": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra puerta"
+          }
+        }
+      }
+    },
+    "Out: %@ to %@ at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sale: %1$@ a %2$@ a las %3$@"
+          }
+        }
+      }
+    },
     "Outlined": {
       "localizations": {
         "es": {
@@ -3597,6 +4327,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Durante tu turno"
+          }
+        }
+      }
+    },
+    "Overnight shift: %@. Arrivals from 30 minutes before you start are included.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno de noche: %@. Se incluyen las llegadas desde 30 minutos antes de empezar."
           }
         }
       }
@@ -3757,6 +4497,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calcula más tiempo para el deshielo. Cuidado con las zonas resbaladizas cerca de la puerta."
+          }
+        }
+      }
+    },
+    "Plane": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avión"
           }
         }
       }
@@ -3937,6 +4687,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volver a poner en curso"
+          }
+        }
+      }
+    },
+    "Question": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta"
           }
         }
       }
@@ -4151,6 +4911,16 @@
         }
       }
     },
+    "Remove this favorite?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quitar este favorito?"
+          }
+        }
+      }
+    },
     "Replay flight": {
       "localizations": {
         "es": {
@@ -4251,6 +5021,16 @@
         }
       }
     },
+    "Right now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora mismo"
+          }
+        }
+      }
+    },
     "Route": {
       "localizations": {
         "es": {
@@ -4277,6 +5057,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pista %@"
+          }
+        }
+      }
+    },
+    "Runway %@: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pista %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Runway wind": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viento en la pista"
           }
         }
       }
@@ -4347,6 +5147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Guardar"
+          }
+        }
+      }
+    },
+    "Save Card": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar tarjeta"
           }
         }
       }
@@ -4581,6 +5391,26 @@
         }
       }
     },
+    "Set shift hours": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir horario"
+          }
+        }
+      }
+    },
+    "Set your shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configura tu turno"
+          }
+        }
+      }
+    },
     "Settings": {
       "localizations": {
         "es": {
@@ -4631,6 +5461,16 @@
         }
       }
     },
+    "Share as Text": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir como texto"
+          }
+        }
+      }
+    },
     "Share code": {
       "localizations": {
         "es": {
@@ -4657,6 +5497,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vuelos compartidos"
+          }
+        }
+      }
+    },
+    "Shift Summary": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resumen del turno"
+          }
+        }
+      }
+    },
+    "Shift settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes del turno"
+          }
+        }
+      }
+    },
+    "Shift so far": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno hasta ahora"
+          }
+        }
+      }
+    },
+    "Shift summary": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resumen del turno"
+          }
+        }
+      }
+    },
+    "Shift summary reminder": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordatorio del resumen del turno"
           }
         }
       }
@@ -4841,6 +5731,16 @@
         }
       }
     },
+    "Signed in as": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sesión iniciada como"
+          }
+        }
+      }
+    },
     "Skip": {
       "localizations": {
         "es": {
@@ -4931,6 +5831,16 @@
         }
       }
     },
+    "Start a turn at another gate": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezar una escala en otra puerta"
+          }
+        }
+      }
+    },
     "Status": {
       "localizations": {
         "es": {
@@ -5011,6 +5921,16 @@
         }
       }
     },
+    "TURNS": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ESCALAS"
+          }
+        }
+      }
+    },
     "Tail": {
       "localizations": {
         "es": {
@@ -5047,6 +5967,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toca + para agregar tu primera tarjeta."
+          }
+        }
+      }
+    },
+    "Tap On block when the aircraft parks and Off block at pushback. You can also end a turn from the Lock Screen widget.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca En calzos cuando estacione el avión y Fuera de calzos cuando salga. También puedes terminar una escala desde el widget de la pantalla de bloqueo."
           }
         }
       }
@@ -5091,6 +6021,26 @@
         }
       }
     },
+    "Target %lld min": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objetivo %lld min"
+          }
+        }
+      }
+    },
+    "Target turn time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiempo objetivo de escala"
+          }
+        }
+      }
+    },
     "Taxi": {
       "localizations": {
         "es": {
@@ -5117,6 +6067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Solo detalles técnicos, para ayudar a corregir problemas."
+          }
+        }
+      }
+    },
+    "Tell the app the hours you work and, if you like, your gates. This list, Siri and the Ramp widget will then show only your arrivals.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dile a la app las horas en que trabajas y, si quieres, tus puertas. Esta lista, Siri y el widget de rampa mostrarán solo tus llegadas."
           }
         }
       }
@@ -5471,6 +6431,26 @@
         }
       }
     },
+    "Today's turns": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalas de hoy"
+          }
+        }
+      }
+    },
+    "Today: %lld turns, average %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoy: %1$lld escalas, promedio %2$@"
+          }
+        }
+      }
+    },
     "Toggle between UTC/local time and 12h/24h formats for scheduled times.": {
       "localizations": {
         "es": {
@@ -5621,12 +6601,72 @@
         }
       }
     },
+    "Turn running %@ of %lld minutes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escala en curso: %1$@ de %2$lld minutos"
+          }
+        }
+      }
+    },
+    "Turn running at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escala en curso en %@"
+          }
+        }
+      }
+    },
+    "Turnaround timers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cronómetros de escala"
+          }
+        }
+      }
+    },
+    "Turnaround timers · %lld running": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cronómetros de escala · %lld en curso"
+          }
+        }
+      }
+    },
+    "Turnarounds": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalas"
+          }
+        }
+      }
+    },
     "Turns": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Escalas"
+          }
+        }
+      }
+    },
+    "Turns in progress": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalas en curso"
           }
         }
       }
@@ -5661,12 +6701,32 @@
         }
       }
     },
+    "Type the answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe la respuesta"
+          }
+        }
+      }
+    },
     "Type the number printed under the barcode.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Escribe el número impreso debajo del código de barras."
+          }
+        }
+      }
+    },
+    "Type: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipo: %@"
           }
         }
       }
@@ -5737,6 +6797,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hasta %@, cerca de las %@"
+          }
+        }
+      }
+    },
+    "Updated %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizado %@"
           }
         }
       }
@@ -5891,6 +6961,16 @@
         }
       }
     },
+    "Waiting for the weather report.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando el informe del clima."
+          }
+        }
+      }
+    },
     "Walkaround and FOD check": {
       "localizations": {
         "es": {
@@ -5951,6 +7031,26 @@
         }
       }
     },
+    "Weather at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clima en %@"
+          }
+        }
+      }
+    },
+    "Weather from aviationweather.gov (NOAA). Crosswind is worked out from the reported wind; it's a guide, not for flight planning.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clima de aviationweather.gov (NOAA). El viento cruzado se calcula a partir del viento informado; es una guía, no sirve para planificar vuelos."
+          }
+        }
+      }
+    },
     "Weather warnings": {
       "localizations": {
         "es": {
@@ -5967,6 +7067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bienvenido"
+          }
+        }
+      }
+    },
+    "Welcome back": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hola de nuevo"
           }
         }
       }
@@ -6231,6 +7341,16 @@
         }
       }
     },
+    "Your gates": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus puertas"
+          }
+        }
+      }
+    },
     "Your logbook is empty": {
       "localizations": {
         "es": {
@@ -6247,6 +7367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu privacidad"
+          }
+        }
+      }
+    },
+    "Your shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu turno"
           }
         }
       }
@@ -6271,12 +7401,52 @@
         }
       }
     },
+    "e.g. What is BGR's longest runway?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "p. ej., ¿Cuál es la pista más larga de BGR?"
+          }
+        }
+      }
+    },
+    "from %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "desde %@"
+          }
+        }
+      }
+    },
     "ft": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "ft"
+          }
+        }
+      }
+    },
+    "of %lld min": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "de %lld min"
+          }
+        }
+      }
+    },
+    "on target": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "en el objetivo"
           }
         }
       }
