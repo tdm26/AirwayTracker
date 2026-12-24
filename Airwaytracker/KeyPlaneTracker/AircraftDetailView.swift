@@ -44,6 +44,14 @@ struct AircraftDetailView: View {
         aircraft.operatorName ?? "Public ADS-B feed"
     }
 
+    /// "2014 (12 yr)".
+    private var builtLabel: String? {
+        guard let year = aircraft.yearBuilt else { return nil }
+        let age = Calendar.current.component(.year, from: Date()) - year
+        guard age > 0 else { return "\(year)" }
+        return String(localized: "\(String(year)) (\(age) yr)")
+    }
+
     private var altitudeLabel: String {
         guard let altitude = aircraft.altitude else { return "Unknown" }
         return Units.altitude(feet: altitude / 0.3048)
@@ -283,6 +291,7 @@ struct AircraftDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             detailRow("Aircraft", aircraftName)
             detailRow("Tail", aircraft.registration ?? "Unknown")
+            if let builtLabel { detailRow("Built", builtLabel) }
             detailRow("Altitude", altitudeLabel)
             detailRow("Speed", speedLabel)
             detailRow("Heading", headingLabel)
@@ -296,12 +305,13 @@ struct AircraftDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             detailRow("ICAO24", aircraft.icao24.uppercased())
             detailRow("Tail", aircraft.registration ?? "Unknown")
+            if let builtLabel { detailRow("Built", builtLabel) }
             detailRow("Type", aircraft.typeCode ?? "Unknown")
             detailRow("Vertical", verticalRateLabel)
             detailRow("Category", aircraft.category ?? "Unknown")
             detailRow("Squawk", aircraft.squawk ?? "Unknown")
             detailRow("Emergency", aircraft.emergencySquawk.map { "\($0.title) (\($0.code))" } ?? "None")
-            detailRow("Feed", aircraft.source)
+            detailRow("Feed", aircraft.confirmingSources.isEmpty ? aircraft.source : aircraft.confirmingSources.joined(separator: " + "))
             detailRow("Seen", lastSeenLabel)
             detailRow("Last Pos", lastPositionAgeLabel)
         }

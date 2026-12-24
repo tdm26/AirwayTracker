@@ -281,9 +281,7 @@ struct SkyLookUpView: View {
     }
 
     private func route(for aircraft: Aircraft) -> FlightRoute? {
-        guard let route = routeService.route(for: aircraft.callsign),
-              route.isPlausible(for: aircraft.coordinate) else { return nil }
-        return route
+        routeService.route(for: aircraft.callsign, near: aircraft.coordinate, track: aircraft.displayHeading)
     }
 
     private func routeKey(_ planes: PlaneSet) -> String {

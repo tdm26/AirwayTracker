@@ -16,7 +16,8 @@
 //       some airports; takeoff is almost always there.
 //
 //  The plane's ICAO hex comes from the live radar match when the plane is
-//  near BGR, otherwise from its tail number through adsbdb.com.
+//  near BGR, otherwise from its tail number: the built-in aircraft
+//  database first, then adsbdb.com.
 //
 
 import CoreLocation
@@ -126,11 +127,12 @@ final class OriginDepartureService: ObservableObject {
         print("[OriginTrace] \(key) hex=\(hex) taxi=\(String(describing: result.taxiStart)) takeoff=\(String(describing: result.takeoff)) landing=\(String(describing: result.landing))")
     }
 
-    // MARK: Tail → ICAO hex (adsbdb)
+    // MARK: Tail → ICAO hex
 
     private func lookupHex(registration: String?) async -> String? {
         guard let reg = registration?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
               reg.count >= 3 else { return nil }
+        if let known = AircraftDatabase.shared.hex(registration: reg) { return known }
         if let cached = hexByRegistration[reg] { return cached }
         if let missedAt = registrationMisses[reg], Date().timeIntervalSince(missedAt) < 30 * 60 { return nil }
 

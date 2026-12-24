@@ -222,7 +222,7 @@ private enum AirlineFilter: String, CaseIterable, Identifiable {
 struct MapairplaneView: View {
     // Pauses while the map is off screen or the app is closed, and glides
     // planes between position updates.
-    @StateObject private var dataFetcher = AircraftDataFetcher(pausesWithoutConsumers: true, animatesMotion: true)
+    @StateObject private var dataFetcher = AircraftDataFetcher(refreshInterval: 6, pausesWithoutConsumers: true, animatesMotion: true)
     @StateObject private var airportSearch = AirportSearchService()
     @ObservedObject private var routeService = FlightRouteService.shared
     @ObservedObject private var historyService = FlightHistoryService.shared
@@ -444,9 +444,8 @@ struct MapairplaneView: View {
     /// Origin and destination of the selected plane, when known and the
     /// plane is actually between them.
     private var selectedRoute: FlightRoute? {
-        guard let aircraft = selectedAircraft,
-              let route = routeService.route(for: aircraft.callsign, near: aircraft.coordinate) else { return nil }
-        return route
+        guard let aircraft = selectedAircraft else { return nil }
+        return routeService.route(for: aircraft.callsign, near: aircraft.coordinate, track: aircraft.displayHeading)
     }
 
     private var searchAircraftMatches: [Aircraft] {
@@ -585,7 +584,7 @@ struct MapairplaneView: View {
             }
         }
         .task(id: selectedAircraft?.callsign) {
-            await routeService.load(callsign: selectedAircraft?.callsign, position: selectedAircraft?.coordinate)
+            await routeService.load(callsign: selectedAircraft?.callsign)
         }
         .task(id: selectedAircraftID) {
             // Where the plane was before the app opened, drawn under the live trail.

@@ -27,6 +27,7 @@ struct AircraftMotionSmoother {
 
             var smoothedStart = start
             var smoothedTarget = aircraft
+            smoothedTarget.coordinate = Self.predictedCoordinate(for: aircraft, at: targetTime)
             smoothedStart.headingChangeDegreesPerSecond = turnRate
             smoothedTarget.headingChangeDegreesPerSecond = turnRate
 
@@ -41,6 +42,26 @@ struct AircraftMotionSmoother {
 
     func aircraft(at date: Date) -> [Aircraft] {
         tracks.values.map { aircraft(for: $0, at: date) }
+    }
+
+    /// Where the plane should be at `date`. A radar fix is already a few
+    /// seconds old when it arrives, and gliding toward it kept every plane a
+    /// mile or two behind the real one; aiming ahead along its track doesn't.
+    static func predictedCoordinate(for aircraft: Aircraft, at date: Date) -> CLLocationCoordinate2D {
+        guard aircraft.isOnGround != true,
+              let measuredAt = aircraft.positionTimestamp,
+              let speed = aircraft.speedKnots, speed >= 60, speed < 1_500,
+              let track = AircraftHeadingResolver.validHeading(aircraft.heading) else {
+            return aircraft.coordinate
+        }
+        // Without a new fix, hold after this long rather than fly on blindly.
+        let seconds = min(max(0, date.timeIntervalSince(measuredAt)), 60)
+        let nauticalMiles = speed * seconds / 3_600
+        let radians = track * .pi / 180
+        let latitude = aircraft.coordinate.latitude + nauticalMiles * cos(radians) / 60
+        let shrink = max(0.05, cos(aircraft.coordinate.latitude * .pi / 180))
+        let longitude = aircraft.coordinate.longitude + nauticalMiles * sin(radians) / (60 * shrink)
+        return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
     static func shortestAngleDelta(from old: Double, to new: Double) -> Double {

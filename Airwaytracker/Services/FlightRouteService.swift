@@ -4,12 +4,20 @@
 //
 //  Looks up where a flight is coming from and going to by its callsign, so
 //  the map can draw a line from the origin airport and on to the
-//  destination when a plane is tapped. Uses adsbdb.com's free callsign
-//  route database (no API key). Routes there are from schedules and can be
-//  out of date, so a route is only kept when the plane is actually
-//  somewhere between the two airports.
+//  destination when a plane is tapped.
+//
+//  Free sources, no API key, tried in order:
+//    1. Virtual Radar Server's route list (public domain), served as one small
+//       file per callsign by adsb.lol. It doesn't count against the radar limit.
+//    2. adsbdb.com's callsign database.
+//
+//  Many Bangor flights are out-and-back under one callsign (PHL, BGR, PHL),
+//  so every stop is kept and the leg being flown is picked from where the
+//  plane is and which way it's heading. Routes come from schedules and can be
+//  out of date, so a leg only counts when the plane is really along it.
 //
 
+import Combine
 import CoreLocation
 import Foundation
 
@@ -42,7 +50,47 @@ struct FlightRoute: Hashable {
         return viaPlane <= leg * 1.35 + 150_000
     }
 
-    private static func meters(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> CLLocationDistance {
+    /// Degrees between the way the plane is heading and the way to the
+    /// destination: near 0 flying there, near 180 flying away from it.
+    func headingError(from position: CLLocationCoordinate2D, track: Double) -> Double {
+        let lat1 = position.latitude * .pi / 180
+        let lat2 = destination.coordinate.latitude * .pi / 180
+        let deltaLon = (destination.coordinate.longitude - position.longitude) * .pi / 180
+        let y = sin(deltaLon) * cos(lat2)
+        let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(deltaLon)
+        let bearing = atan2(y, x) * 180 / .pi
+        let difference = abs(bearing - track).truncatingRemainder(dividingBy: 360)
+        return difference > 180 ? 360 - difference : difference
+    }
+
+    /// The flights between each pair of stops: PHL, BGR, PHL gives two.
+    static func legs(through stops: [FlightRouteAirport]) -> [FlightRoute] {
+        zip(stops, stops.dropFirst())
+            .filter { $0.code != $1.code }
+            .map { FlightRoute(origin: $0, destination: $1) }
+    }
+
+    /// The leg a plane is flying. `groups` are in order of trust; a later
+    /// group is only used when no leg in the earlier ones fits.
+    static func current(
+        in groups: [[FlightRoute]],
+        position: CLLocationCoordinate2D,
+        track: Double?
+    ) -> FlightRoute? {
+        let plausible = groups.map { $0.filter { $0.isPlausible(for: position) } }
+        if let track {
+            for group in plausible {
+                let ranked = group
+                    .map { (route: $0, error: $0.headingError(from: position, track: track)) }
+                    .filter { $0.error <= 100 }
+                    .min { $0.error < $1.error }
+                if let ranked { return ranked.route }
+            }
+        }
+        return plausible.joined().first
+    }
+
+    static func meters(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> CLLocationDistance {
         CLLocation(latitude: a.latitude, longitude: a.longitude)
             .distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))
     }
@@ -52,24 +100,31 @@ struct FlightRoute: Hashable {
 final class FlightRouteService: ObservableObject {
     static let shared = FlightRouteService()
 
-    @Published private(set) var routes: [String: FlightRoute] = [:]
+    /// Every leg flown under a callsign, in order.
+    @Published private(set) var legs: [String: [FlightRoute]] = [:]
 
     private var inFlight: Set<String> = []
     /// Callsigns with no known route, and when we last asked.
     private var misses: [String: Date] = [:]
     private let missRetryInterval: TimeInterval = 30 * 60
 
-    func route(for callsign: String?) -> FlightRoute? {
-        guard let key = normalizedCallsign(callsign), !key.isEmpty else { return nil }
-        return routes[key]
+    /// The leg that starts nearest where a plane took off.
+    func route(for callsign: String?, departingFrom takeoff: CLLocationCoordinate2D?) -> FlightRoute? {
+        guard let key = normalizedCallsign(callsign), let known = legs[key] else { return nil }
+        guard let takeoff else { return known.count == 1 ? known[0] : nil }
+        return known
+            .map { (route: $0, distance: FlightRoute.meters($0.origin.coordinate, takeoff)) }
+            .filter { $0.distance < 50_000 }
+            .min { $0.distance < $1.distance }?
+            .route
     }
 
-    /// Best route for a plane at `position`: BGR's own departures/arrivals
-    /// board first (it's today's real schedule), then the online lookup.
-    /// Only a route the plane is actually flying along is returned.
-    func route(for callsign: String?, near position: CLLocationCoordinate2D) -> FlightRoute? {
-        let candidates = boardRoutes(for: callsign) + [route(for: callsign)].compactMap { $0 }
-        return candidates.first { $0.isPlausible(for: position) }
+    /// Best route for a plane at `position` flying along `track` degrees:
+    /// BGR's own departures/arrivals board first (it's today's real schedule),
+    /// then the online lookup. Only a leg the plane is actually on is returned.
+    func route(for callsign: String?, near position: CLLocationCoordinate2D, track: Double?) -> FlightRoute? {
+        let looked = normalizedCallsign(callsign).flatMap { legs[$0] } ?? []
+        return FlightRoute.current(in: [boardRoutes(for: callsign), looked], position: position, track: track)
     }
 
     // MARK: - BGR board
@@ -103,80 +158,62 @@ final class FlightRouteService: ObservableObject {
         return routes
     }
 
-    func load(callsign: String?, position: CLLocationCoordinate2D? = nil) async {
-        guard let key = normalizedCallsign(callsign), key.count >= 3 else { return }
-        if routes[key] != nil || inFlight.contains(key) { return }
+    func load(callsign: String?) async {
+        guard let key = normalizedCallsign(callsign), key.count >= 3,
+              key.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return }
+        if legs[key] != nil || inFlight.contains(key) { return }
         if let missedAt = misses[key], Date().timeIntervalSince(missedAt) < missRetryInterval { return }
-
-        guard let encoded = key.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-              let url = URL(string: "https://api.adsbdb.com/v0/callsign/\(encoded)") else { return }
 
         inFlight.insert(key)
         defer { inFlight.remove(key) }
 
-        do {
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 10
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-                await loadFromADSBLol(key: key, position: position)
-                return
-            }
-
-            let decoded = try JSONDecoder().decode(ADSBDBCallsignResponse.self, from: data)
-            guard let flightroute = decoded.flightroute,
-                  let origin = flightroute.origin.airport,
-                  let destination = flightroute.destination.airport else {
-                await loadFromADSBLol(key: key, position: position)
-                return
-            }
-
-            routes[key] = FlightRoute(origin: origin, destination: destination)
-            print("[Route] \(key) \(origin.code) → \(destination.code)")
-        } catch {
-            print("[Route] adsbdb lookup failed for \(key): \(error.localizedDescription)")
-            await loadFromADSBLol(key: key, position: position)
+        var stops = await Self.standingDataStops(callsign: key)
+        if stops.count < 2 {
+            stops = await Self.adsbdbStops(callsign: key)
         }
-    }
-
-    /// Second opinion from adsb.lol's route database (also free, no key).
-    private func loadFromADSBLol(key: String, position: CLLocationCoordinate2D?) async {
-        guard let url = URL(string: "https://api.adsb.lol/api/0/routeset") else { return }
-        var plane: [String: Any] = ["callsign": key]
-        if let position {
-            plane["lat"] = position.latitude
-            plane["lng"] = position.longitude
-        }
-
-        do {
-            var request = URLRequest(url: url)
-            request.httpMethod = "POST"
-            request.timeoutInterval = 10
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: ["planes": [plane]])
-            let (data, response) = try await URLSession.shared.data(for: request)
-
-            guard (response as? HTTPURLResponse)?.statusCode == 200,
-                  let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-                  let row = rows.first,
-                  let airports = row["_airports"] as? [[String: Any]],
-                  airports.count >= 2,
-                  let origin = Self.routeAirport(from: airports[0]),
-                  let destination = Self.routeAirport(from: airports[airports.count - 1]) else {
-                misses[key] = Date()
-                print("[Route] \(key) not found in adsb.lol either")
-                return
-            }
-
-            routes[key] = FlightRoute(origin: origin, destination: destination)
-            print("[Route] \(key) \(origin.code) → \(destination.code) (adsb.lol)")
-        } catch {
+        let found = FlightRoute.legs(through: stops)
+        guard !found.isEmpty else {
             misses[key] = Date()
-            print("[Route] adsb.lol lookup failed for \(key): \(error.localizedDescription)")
+            return
         }
+        legs[key] = found
+        print("[Route] \(key) \(stops.map(\.code).joined(separator: " → "))")
     }
 
-    private static func routeAirport(from json: [String: Any]) -> FlightRouteAirport? {
+    // MARK: - Lookups
+
+    private static func fetch(_ address: String) async -> Data? {
+        guard let url = URL(string: address) else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return data
+    }
+
+    private static func standingDataStops(callsign: String) async -> [FlightRouteAirport] {
+        let folder = callsign.prefix(2)
+        guard let data = await fetch("https://vrs-standing-data.adsb.lol/routes/\(folder)/\(callsign).json") else { return [] }
+        return standingDataStops(from: data)
+    }
+
+    nonisolated static func standingDataStops(from data: Data) -> [FlightRouteAirport] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let airports = root["_airports"] as? [[String: Any]] else { return [] }
+        let stops = airports.compactMap(routeAirport(from:))
+        // A stop we can't place would join two legs into one that isn't flown.
+        return stops.count == airports.count ? stops : []
+    }
+
+    private static func adsbdbStops(callsign: String) async -> [FlightRouteAirport] {
+        guard let data = await fetch("https://api.adsbdb.com/v0/callsign/\(callsign)"),
+              let route = (try? JSONDecoder().decode(ADSBDBCallsignResponse.self, from: data))?.flightroute,
+              let origin = route.origin.airport,
+              let destination = route.destination.airport else { return [] }
+        return [origin, route.midpoint?.airport, destination].compactMap { $0 }
+    }
+
+    nonisolated private static func routeAirport(from json: [String: Any]) -> FlightRouteAirport? {
         guard let latitude = (json["lat"] as? NSNumber)?.doubleValue,
               let longitude = (json["lon"] as? NSNumber)?.doubleValue ?? (json["lng"] as? NSNumber)?.doubleValue else {
             return nil
@@ -215,6 +252,7 @@ private struct ADSBDBCallsignResponse: Decodable {
 
     struct Route: Decodable {
         let origin: Airport
+        let midpoint: Airport?
         let destination: Airport
     }
 

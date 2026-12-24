@@ -58,6 +58,8 @@ final class FlightRowViewModel: ObservableObject {
     var flightStatsAirlineCode: String {
         switch shortAirline {
         case "PDT", "ENY": return "AA"
+        // Allegiant's board code is cut from its name; its real one is G4.
+        case "AL": return "G4"
         default: return shortAirline
         }
     }
