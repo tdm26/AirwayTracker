@@ -178,13 +178,7 @@ enum TurnaroundShared {
     }
 
     /// "Gate 3" / "gate 3" / " 3 " -> "3"
-    static func normalizedGate(_ gate: String) -> String {
-        var value = gate.trimmingCharacters(in: .whitespacesAndNewlines)
-        if value.uppercased().hasPrefix("GATE") {
-            value = String(value.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        return value.uppercased()
-    }
+    static func normalizedGate(_ gate: String) -> String { RampShift.normalizedGate(gate) }
 }
 
 // MARK: - Turn checklist
@@ -242,78 +236,7 @@ extension TurnaroundRecord {
     }
 }
 
-// MARK: - Shift
-
-/// The hours you work. A shift can cross midnight (e.g. 8 PM to 4 AM).
-struct RampShift: Codable, Equatable {
-    /// Minutes after midnight, Bangor time.
-    var startMinutes: Int = 4 * 60
-    var endMinutes: Int = 12 * 60 + 30
-    /// Gates you work. Empty = every gate.
-    var gates: [String] = []
-    /// Also show arrivals you're tracking even if they fall outside the shift.
-    var includeTracked: Bool = true
-
-    static let bangorTimeZone = TimeZone(identifier: "America/New_York") ?? .current
-
-    static var bangorCalendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = bangorTimeZone
-        return calendar
-    }
-
-    var crossesMidnight: Bool { endMinutes <= startMinutes }
-
-    /// The shift you're on now, or the next one if you're off.
-    /// Arrivals shortly before the shift starts are included (the ramp is
-    /// usually set up 30 minutes early), so the window opens 30 minutes early.
-    func window(around now: Date = Date()) -> DateInterval {
-        let calendar = Self.bangorCalendar
-        let today = calendar.startOfDay(for: now)
-
-        func interval(startingOn day: Date) -> DateInterval {
-            let start = day.addingTimeInterval(TimeInterval(startMinutes * 60))
-            var end = day.addingTimeInterval(TimeInterval(endMinutes * 60))
-            if end <= start { end = end.addingTimeInterval(24 * 60 * 60) }
-            return DateInterval(start: start, end: end)
-        }
-
-        // A shift that started yesterday may still be running (overnight shifts).
-        let yesterday = calendar.date(byAdding: .day, value: -1, to: today) ?? today
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
-        for day in [yesterday, today, tomorrow] {
-            let shift = interval(startingOn: day)
-            if now < shift.end {
-                return DateInterval(start: shift.start.addingTimeInterval(-30 * 60), end: shift.end)
-            }
-        }
-        return interval(startingOn: tomorrow)
-    }
-
-    func isOnShift(at now: Date = Date()) -> Bool {
-        let shift = window(around: now)
-        return now >= shift.start.addingTimeInterval(30 * 60) && now < shift.end
-    }
-
-    func coversGate(_ gate: String?) -> Bool {
-        guard !gates.isEmpty else { return true }
-        guard let gate else { return true } // gate not known yet: keep it, it may be yours
-        let key = TurnaroundShared.normalizedGate(gate)
-        return gates.contains { TurnaroundShared.normalizedGate($0) == key }
-    }
-
-    /// "4:00 AM – 12:30 PM"
-    var hoursText: String {
-        "\(Self.clockText(startMinutes)) – \(Self.clockText(endMinutes))"
-    }
-
-    static func clockText(_ minutes: Int) -> String {
-        let hour24 = (minutes / 60) % 24
-        let minute = minutes % 60
-        let hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12
-        return String(format: "%d:%02d %@", hour12, minute, hour24 < 12 ? "AM" : "PM")
-    }
-}
+// MARK: - Shift (the shift itself is in RampShift.swift)
 
 enum RampShiftShared {
     private static let storageKey = "ramp.shift.v1"

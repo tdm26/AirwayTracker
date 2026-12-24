@@ -171,7 +171,7 @@ struct MyShiftView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(shift.isOnShift(at: now)
                      ? "On shift until \(RampFormat.time(window.end))"
-                     : "Next shift \(RampFormat.time(window.start.addingTimeInterval(30 * 60))) – \(RampFormat.time(window.end))")
+                     : "Next shift \(Self.dayPrefix(window.start, now: now))\(RampFormat.time(window.start.addingTimeInterval(30 * 60))) – \(RampFormat.time(window.end))")
                     .font(.title3.bold())
                     .foregroundStyle(AppTheme.primaryText)
                 Text(summaryLine(total: arrivals.count, toGo: toGo.count))
@@ -209,6 +209,13 @@ struct MyShiftView: View {
                 }
             }
         }
+    }
+
+    /// "" today, "Mon " on another day.
+    private static func dayPrefix(_ date: Date, now: Date) -> String {
+        let calendar = RampShift.bangorCalendar
+        guard !calendar.isDate(date, inSameDayAs: now) else { return "" }
+        return calendar.shortStandaloneWeekdaySymbols[calendar.component(.weekday, from: date) - 1] + " "
     }
 
     private func summaryLine(total: Int, toGo: Int) -> String {
@@ -403,6 +410,19 @@ private struct ShiftSettingsSheet: View {
                 }
 
                 Section {
+                    HStack(spacing: 6) {
+                        ForEach(1...7, id: \.self) { weekday in
+                            dayButton(weekday)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                } header: {
+                    Text("Your days")
+                } footer: {
+                    Text("Tap the days your shift starts on. No days picked means every day.")
+                }
+
+                Section {
                     Toggle("Always show flights I'm tracking", isOn: $shift.includeTracked)
                 }
 
@@ -443,6 +463,27 @@ private struct ShiftSettingsSheet: View {
                 }
             }
         }
+    }
+
+    private func dayButton(_ weekday: Int) -> some View {
+        let isOn = shift.workdays?.contains(weekday) ?? false
+        let calendar = Calendar.current
+        return Button {
+            Haptics.selection()
+            var days = Set(shift.workdays ?? [])
+            if isOn { days.remove(weekday) } else { days.insert(weekday) }
+            shift.workdays = days.isEmpty ? nil : days.sorted()
+        } label: {
+            Text(verbatim: calendar.veryShortStandaloneWeekdaySymbols[weekday - 1])
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .foregroundStyle(isOn ? AppTheme.onAccent : AppTheme.primaryText)
+                .background(isOn ? AppTheme.accent : AppTheme.subtleFill, in: RoundedRectangle(cornerRadius: AppTheme.Radius.chip, style: .continuous))
+        }
+        // Without this, a tap anywhere in the row presses every button in it.
+        .buttonStyle(.borderless)
+        .accessibilityLabel(calendar.standaloneWeekdaySymbols[weekday - 1])
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func requestNotificationPermission() {

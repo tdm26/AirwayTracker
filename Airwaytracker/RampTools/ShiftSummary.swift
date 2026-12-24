@@ -119,17 +119,8 @@ struct ShiftSummary {
 
     /// Start and end of the current shift, or of the last one if it hasn't started yet.
     static func latestShift(_ shift: RampShift, now: Date) -> (start: Date, end: Date) {
-        // window() opens 30 minutes early; the summary uses the real start.
-        let window = shift.window(around: now)
-        let start = window.start.addingTimeInterval(30 * 60)
-        if now >= start {
-            return (start, window.end)
-        }
-        // Not on yet: sum up the previous shift.
-        let calendar = RampShift.bangorCalendar
-        let previousStart = calendar.date(byAdding: .day, value: -1, to: start) ?? start.addingTimeInterval(-86_400)
-        let previousEnd = calendar.date(byAdding: .day, value: -1, to: window.end) ?? window.end.addingTimeInterval(-86_400)
-        return (previousStart, previousEnd)
+        let latest = shift.latest(at: now)
+        return (latest.start, latest.end)
     }
 
     // MARK: Text

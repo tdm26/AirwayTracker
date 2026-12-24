@@ -4501,6 +4501,16 @@
         }
       }
     },
+    "Tap the days your shift starts on. No days picked means every day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca los días en que empieza tu turno. Si no eliges ninguno, cuenta todos los días."
+          }
+        }
+      }
+    },
     "Tap the star on any flight in the Bangor board. It stays here every day, on all your devices, until you remove it.": {
       "localizations": {
         "es": {
@@ -5397,6 +5407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus vuelos seguidos"
+          }
+        }
+      }
+    },
+    "Your days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus días"
           }
         }
       }

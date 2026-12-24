@@ -8,6 +8,7 @@ on:
       - "functions/**"
       - "LogicTests/**"
       - "Airwaytracker/RampTools/**"
+      - "Shared/**"
       - "Airwaytracker/Services/**"
       - "Airwaytracker/Models/**"
       - "Airwaytracker/Resources/AircraftDatabase.bin"
