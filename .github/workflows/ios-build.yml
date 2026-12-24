@@ -6,6 +6,8 @@ name: iOS build
 # a month. So this does NOT run on every push. It runs when:
 #   - a branch named ci/<anything> is pushed (check there, then merge to main), or
 #   - someone presses "Run workflow" on the Actions tab.
+# With "shots" in the branch name (ci/shots-<anything>) it also starts the app in
+# a simulator and saves a picture of each main screen (a few more minutes).
 on:
   push:
     branches: ["ci/**"]
@@ -88,3 +90,38 @@ jobs:
         with:
           path: DerivedData
           key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Take screenshots
+        if: contains(github.ref_name, 'shots')
+        timeout-minutes: 12
+        run: |
+          app="$DERIVED/Build/Products/Debug-iphonesimulator/Airwaytracker.app"
+          bundle=com.DataoWave.Airwaytracker
+          mkdir -p shots
+          phone=$(xcrun simctl create Shots "iPhone 17")
+          xcrun simctl bootstatus "$phone" -b > /dev/null
+          xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+          xcrun simctl install "$phone" "$app"
+          xcrun simctl privacy "$phone" grant location "$bundle"
+          shoot() { # name, seconds to wait, launch arguments...
+            local name=$1 wait=$2; shift 2
+            xcrun simctl launch --terminate-running-process "$phone" "$bundle" "$@" || { echo "::error::$name did not start"; return; }
+            sleep "$wait"
+            xcrun simctl io "$phone" screenshot --type=jpeg "shots/$name.jpg" > /dev/null
+            xcrun simctl spawn "$phone" launchctl list | grep -q "$bundle" || echo "::error::$name crashed"
+          }
+          shoot firstLaunch 12
+          for screen in home myShift board map turnarounds search status bagTag login; do
+            shoot "$screen" 10 -screenshot "$screen"
+          done
+          xcrun simctl ui "$phone" appearance dark
+          for screen in home myShift board; do shoot "$screen-dark" 7 -screenshot "$screen"; done
+          find ~/Library/Logs/DiagnosticReports -name 'Airwaytracker*' -exec sh -c 'echo "== $1"; head -c 6000 "$1"' _ {} \; || true
+          sips -Z 1100 shots/*.jpg > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        if: contains(github.ref_name, 'shots') && !cancelled()
+        with:
+          name: screenshots
+          path: shots
+          retention-days: 5

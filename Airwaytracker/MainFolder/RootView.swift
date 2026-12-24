@@ -22,7 +22,9 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if !didReadSavedSignIn {
+            if let screen = ScreenshotMode.screen {
+                ScreenshotMode.view(for: screen)
+            } else if !didReadSavedSignIn {
                 Color(.systemBackground).ignoresSafeArea()
             } else if isLoggedIn {
                 HomeView(isLoggedIn: $isLoggedIn)
@@ -67,7 +69,7 @@ struct RootView: View {
         // map overlays stay usable instead of breaking apart.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .fullScreenCover(isPresented: Binding(
-            get: { !onboardingCompleted },
+            get: { !onboardingCompleted && ScreenshotMode.screen == nil },
             set: { showing in if !showing { onboardingCompleted = true } }
         )) {
             OnboardingView()
@@ -99,5 +101,35 @@ struct RootView: View {
         let nsError = error as NSError
         return nsError.domain == "FIRAuthErrorDomain"
             && [17005, 17011, 17017, 17021].contains(nsError.code)
+    }
+}
+
+/// Opens the app straight on one screen, without signing in, so the build check
+/// can take pictures of it: launch with `-screenshot myShift`. Debug builds
+/// only; in TestFlight and App Store builds `screen` is always nil.
+enum ScreenshotMode {
+    static var screen: String? {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "screenshot")
+        #else
+        return nil
+        #endif
+    }
+
+    @ViewBuilder
+    static func view(for screen: String) -> some View {
+        switch screen {
+        case "home": HomeView(isLoggedIn: .constant(true))
+        case "login": LoginView(isLoggedIn: .constant(false))
+        case "welcome": OnboardingView()
+        case "board": NavigationStack { FlightListView() }
+        case "myShift": NavigationStack { MyShiftView() }
+        case "turnarounds": NavigationStack { TurnaroundView() }
+        case "map": NavigationStack { MapairplaneView() }
+        case "search": NavigationStack { FlightSearchView() }
+        case "status": NavigationStack { AirportStatusView() }
+        case "bagTag": NavigationStack { BagTagView() }
+        default: Text(verbatim: "Unknown screen: \(screen)")
+        }
     }
 }
