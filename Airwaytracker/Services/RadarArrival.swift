@@ -15,19 +15,57 @@ import Foundation
 
 enum LandingEstimate {
     /// Typical speed over the ground on final approach and in the terminal area.
-    private static let finalKnots = 150.0
+    static let approachKnots = 150.0
     private static let arrivalKnots = 250.0
     private static let finalMiles = 10.0
     private static let arrivalMiles = 40.0
     private static let cruiseKnots = 420.0
 
-    /// Seconds until touchdown for a plane `distanceNM` from the airport in a
-    /// straight line. A plane that's still climbing is assumed to speed up.
+    /// Planes join the line to the runway about this far out.
+    private static let joinMiles = 12.0
+
+    /// Miles left to fly: out to where planes line up with the runway, then
+    /// down to it. A plane landing toward the way it came from flies straight
+    /// in; one landing the other way first has to go around the airport.
+    static func milesToFly(
+        latitude: Double, longitude: Double, trackDegrees: Double?,
+        airportLatitude: Double, airportLongitude: Double,
+        runwayCourse: Double
+    ) -> Double {
+        // Flat map centred on the airport, in nautical miles; plenty exact here.
+        let east = (longitude - airportLongitude) * 60 * cos(airportLatitude * .pi / 180)
+        let north = (latitude - airportLatitude) * 60
+        let distance = hypot(east, north)
+
+        let outbound = (runwayCourse + 180) * .pi / 180
+        let bearingOut = atan2(east, north)
+        let offCentre = abs(angle(bearingOut - outbound))
+        let isLinedUp = trackDegrees.map { abs(angle(($0 - runwayCourse) * .pi / 180)) <= .pi / 4 } ?? false
+        if distance <= joinMiles + 3, offCentre <= 25 * .pi / 180, isLinedUp { return distance }
+
+        let toJoin = hypot(east - joinMiles * sin(outbound), north - joinMiles * cos(outbound))
+        return toJoin + joinMiles
+    }
+
+    /// How fast planes come down the last miles, slowed by the headwind.
+    static func finalSpeed(runwayCourse: Double, windDirection: Int?, windKnots: Int?) -> Double {
+        guard let windDirection, let windKnots else { return approachKnots }
+        let headwind = Double(windKnots) * cos((Double(windDirection) - runwayCourse) * .pi / 180)
+        return max(90, approachKnots - max(0, headwind))
+    }
+
+    private static func angle(_ radians: Double) -> Double {
+        atan2(sin(radians), cos(radians))
+    }
+
+    /// Seconds until touchdown for a plane with `distanceNM` left to fly.
+    /// A plane that's still climbing is assumed to speed up.
     static func seconds(
         distanceNM: Double,
         speedKnots: Double?,
         altitudeFeet: Double?,
-        verticalRateFPM: Double?
+        verticalRateFPM: Double?,
+        finalKnots: Double = approachKnots
     ) -> TimeInterval {
         let distance = max(0, distanceNM)
         let reported = speedKnots.flatMap { $0 > 60 ? $0 : nil }
@@ -160,6 +198,17 @@ final class RadarArrivalLog {
     static let shared = RadarArrivalLog()
 
     private var flights: [String: RadarArrivalMemory] = [:]
+    private var runway: (name: String, seenAt: Date)?
+
+    /// A plane is lined up to land on this runway, so the next ones likely will too.
+    func noteRunway(_ name: String, now: Date) {
+        runway = (name, now)
+    }
+
+    /// The runway planes were last seen landing on, for an hour.
+    func recentRunway(now: Date) -> String? {
+        runway.flatMap { now.timeIntervalSince($0.seenAt) <= 60 * 60 ? $0.name : nil }
+    }
 
     subscript(trackID: String) -> RadarArrivalMemory {
         get { flights[trackID] ?? RadarArrivalMemory() }

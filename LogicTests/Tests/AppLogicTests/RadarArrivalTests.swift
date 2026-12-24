@@ -108,3 +108,32 @@ final class EarlierTripTests: XCTestCase {
         XCTAssertNil(memory.landsAtOrigin(now: now.addingTimeInterval(21 * 60)))
     }
 }
+
+final class ApproachPathTests: XCTestCase {
+    /// Miles to fly into Bangor's runway 15 (true course 134).
+    private func miles(_ latitude: Double, _ longitude: Double, track: Double) -> Double {
+        LandingEstimate.milesToFly(
+            latitude: latitude, longitude: longitude, trackDegrees: track,
+            airportLatitude: 44.8074, airportLongitude: -68.8281, runwayCourse: 134
+        )
+    }
+
+    func testPlaneFromTheSouthwestGoesAroundToTheRunway() {
+        // 40 NM southwest of the airport, landing toward the southeast.
+        XCTAssertEqual(miles(44.342, -69.464, track: 42), 54, accuracy: 3)
+    }
+
+    func testPlaneLinedUpFliesStraightIn() {
+        XCTAssertEqual(miles(44.924, -68.998, track: 134), 10, accuracy: 0.3)
+    }
+
+    func testPlaneComingFromTheRunwaySideAddsNothing() {
+        XCTAssertEqual(miles(45.270, -69.506, track: 134), 40, accuracy: 1)
+    }
+
+    func testHeadwindSlowsTheLastMiles() {
+        XCTAssertEqual(LandingEstimate.finalSpeed(runwayCourse: 134, windDirection: 134, windKnots: 30), 120, accuracy: 0.1)
+        XCTAssertEqual(LandingEstimate.finalSpeed(runwayCourse: 134, windDirection: 314, windKnots: 30), 150, accuracy: 0.1)
+        XCTAssertEqual(LandingEstimate.finalSpeed(runwayCourse: 134, windDirection: nil, windKnots: nil), 150)
+    }
+}

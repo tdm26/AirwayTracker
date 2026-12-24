@@ -1574,18 +1574,20 @@ struct FlightRow: View {
             )
         }
 
+        let approach = approachPath(for: aircraft, at: coordinate, distanceNM: distanceToDestinationNM)
         let seconds = LandingEstimate.seconds(
-            distanceNM: distanceToDestinationNM,
+            distanceNM: approach.miles,
             speedKnots: aircraft.speedKnots,
             altitudeFeet: aircraft.altitude.map(metersToFeet),
-            verticalRateFPM: aircraft.verticalRateFPM
+            verticalRateFPM: aircraft.verticalRateFPM,
+            finalKnots: approach.finalKnots
         )
         let rawEta = max(1, Int(ceil(seconds / 60)))
         let descending = (aircraft.verticalRateFPM ?? 0) < -100
 
         if distanceToDestinationNM <= 5 {
             return LiveEtaResult(
-                etaMinutes: clamp(rawEta, min: 1, max: 4),
+                etaMinutes: clamp(rawEta, min: 1, max: 9),
                 confidence: .high,
                 phase: .finalApproach,
                 reason: "Aircraft is within 5 NM of destination"
@@ -1594,7 +1596,7 @@ struct FlightRow: View {
 
         if distanceToDestinationNM <= 10 {
             return LiveEtaResult(
-                etaMinutes: clamp(rawEta, min: 2, max: 8),
+                etaMinutes: clamp(rawEta, min: 2, max: 14),
                 confidence: .high,
                 phase: .approach,
                 reason: "Aircraft is within 10 NM of destination"
@@ -1603,7 +1605,7 @@ struct FlightRow: View {
 
         if distanceToDestinationNM <= 30 && (approachingDestination || descending) {
             return LiveEtaResult(
-                etaMinutes: clamp(rawEta, min: 3, max: 12),
+                etaMinutes: clamp(rawEta, min: 3, max: 20),
                 confidence: .high,
                 phase: .approach,
                 reason: "BGR close-range live approach"
@@ -1616,6 +1618,46 @@ struct FlightRow: View {
             phase: .enroute,
             reason: "Normal live distance/speed ETA"
         )
+    }
+
+    /// Miles left to fly to the runway in use, and the speed down the last ones.
+    /// The runway comes from this plane once it's lined up, then from the last
+    /// plane seen landing, then from the wind.
+    private func approachPath(
+        for aircraft: Aircraft,
+        at coordinate: CLLocationCoordinate2D,
+        distanceNM: Double
+    ) -> (miles: Double, finalKnots: Double) {
+        let now = Date()
+        let track = aircraft.movementBearingDegrees ?? aircraft.displayHeading
+        let report = weather.report
+        let windDirection = report?.windIsVariable == true ? nil : report?.windDirection
+
+        let linedUp = distanceNM <= 10
+            ? BGRApproachGeometry.runwayAligned(coordinate: coordinate, trackDegrees: track)
+            : nil
+        if let linedUp { RadarArrivalLog.shared.noteRunway(linedUp.name, now: now) }
+        let recent = RadarArrivalLog.shared.recentRunway(now: now)
+        let runway = linedUp
+            ?? BGRApproachGeometry.runways.first { $0.name == recent }
+            ?? BGRApproachGeometry.runwayIntoWind(direction: windDirection, speedKnots: report?.windSpeedKnots)
+
+        // Calm and nobody landing: expect whichever end is quicker to reach.
+        let options = runway.map { [$0] } ?? BGRApproachGeometry.runways
+        let miles = options.map {
+            LandingEstimate.milesToFly(
+                latitude: coordinate.latitude, longitude: coordinate.longitude, trackDegrees: track,
+                airportLatitude: BGRApproachGeometry.airport.latitude,
+                airportLongitude: BGRApproachGeometry.airport.longitude,
+                runwayCourse: $0.trueHeading
+            )
+        }.min() ?? distanceNM
+        let finalKnots = runway.map {
+            LandingEstimate.finalSpeed(
+                runwayCourse: $0.trueHeading, windDirection: windDirection, windKnots: report?.windSpeedKnots
+            )
+        } ?? LandingEstimate.approachKnots
+        return (miles, finalKnots)
     }
 
     private func adjustedLiveProgress(
