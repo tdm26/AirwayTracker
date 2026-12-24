@@ -16,6 +16,7 @@ struct FlightReplayView: View {
     let icao24: String
     let title: String
     let subtitle: String?
+    let model: AircraftModelDescriptor
 
     @ObservedObject private var historyService = FlightHistoryService.shared
     @Environment(\.dismiss) private var dismiss
@@ -119,14 +120,10 @@ struct FlightReplayView: View {
 
             if let point {
                 Annotation("", coordinate: point.coordinate) {
-                    Image(systemName: "airplane")
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(.white)
-                        // SF Symbols' airplane points right (90°).
-                        .rotationEffect(.degrees(history.heading(at: time) - 90))
-                        .shadow(color: .black.opacity(0.6), radius: 2)
-                        .padding(6)
-                        .background(Circle().fill(Color.blue.opacity(0.85)))
+                    AircraftSpriteView(model: model, headingDegrees: history.heading(at: time))
+                        .frame(width: 58, height: 58)
+                        .shadow(color: .black.opacity(0.35), radius: 3, x: 0, y: 2)
+                        .accessibilityElement()
                         .accessibilityLabel("Plane position")
                 }
             }

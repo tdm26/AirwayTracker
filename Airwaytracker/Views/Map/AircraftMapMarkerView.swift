@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// A plane on the radar map: its 3D model (seen from the map camera's angle),
+/// A plane on the radar map: its picture (seen from the map camera's angle),
 /// a ground shadow it rises above when the map is tilted, and a badge with
 /// its flight phase.
 struct AircraftMapMarkerView: View {
@@ -70,23 +70,21 @@ struct AircraftMapMarkerView: View {
                     .frame(width: side * 0.5, height: side * 0.5)
                     .allowsHitTesting(false)
 
-                Aircraft3DMarkerView(
+                AircraftSpriteView(
                     model: aircraft.modelDescriptor,
-                    headingDegrees: modelHeading,
+                    headingDegrees: modelHeading - mapHeadingDegrees,
                     pitchDegrees: phase.isAirborne ? aircraft.estimatedPitchDegrees : 0,
                     rollDegrees: phase.isAirborne ? aircraft.estimatedRollDegrees : 0,
-                    mapHeadingDegrees: mapHeadingDegrees,
-                    mapPitchDegrees: mapPitchDegrees,
+                    camera: .map(pitchDegrees: mapPitchDegrees),
                     gearDown: phase.gearDown
                 )
                 .frame(width: side, height: side)
                 .shadow(color: .black.opacity(0.28), radius: 3, x: 0, y: 2)
             } else {
-                PlaceholderAircraftMarkerView(
-                    headingDegrees: aircraft.displayHeading ?? 0,
+                AircraftBadgeView(
+                    aircraft: aircraft,
                     mapHeadingDegrees: mapHeadingDegrees,
-                    isSelected: isSelected,
-                    airline: aircraft.callsign
+                    isSelected: isSelected
                 )
             }
         }
@@ -176,7 +174,7 @@ struct AircraftMapMarkerView: View {
     private static func planeSide(for aircraft: Aircraft, isSelected: Bool, prefers3D: Bool) -> CGFloat {
         guard prefers3D else { return isSelected ? 58 : 48 }
         let base: CGFloat = isSelected ? 84 : 66
-        return (base * aircraft.bodyStyle.displayScale).rounded()
+        return (base * CGFloat(aircraft.shape.displayScale)).rounded()
     }
 
     /// How far the plane floats above its ground shadow: none when the map

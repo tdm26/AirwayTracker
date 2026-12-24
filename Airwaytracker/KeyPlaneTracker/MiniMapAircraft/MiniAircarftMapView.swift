@@ -32,10 +32,9 @@ struct MiniAircraftMapView: View {
 
                     Annotation(aircraft.callsign ?? aircraft.icao24,
                                coordinate: aircraft.coordinate) {
-                        Image(systemName: "airplane")
-                            .font(.headline)
-                            .foregroundStyle(.blue)
-                            .rotationEffect(.degrees(defaultAircraftRotation(for: aircraft)))
+                        AircraftSpriteView(aircraft: aircraft)
+                            .frame(width: 46, height: 46)
+                            .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
                     }
                 }
             } else {
@@ -61,8 +60,8 @@ private struct LegacyMiniMap: View {
             annotationItems: [aircraft]
         ) { plane in
             MapAnnotation(coordinate: plane.coordinate) {
-                Image(systemName: "airplane")
-                    .rotationEffect(.degrees(defaultAircraftRotation(for: plane)))
+                AircraftSpriteView(aircraft: plane)
+                    .frame(width: 46, height: 46)
             }
         }
     }
@@ -95,10 +94,9 @@ struct FullAircraftMapView: View {
 
                         Annotation(aircraft.callsign ?? aircraft.icao24,
                                    coordinate: aircraft.coordinate) {
-                            Image(systemName: "airplane")
-                                .font(.title3)
-                                .foregroundStyle(.blue)
-                                .rotationEffect(.degrees(defaultAircraftRotation(for: aircraft)))
+                            AircraftSpriteView(aircraft: aircraft)
+                                .frame(width: 64, height: 64)
+                                .shadow(color: .black.opacity(0.3), radius: 3, x: 0, y: 2)
                         }
                     }
                 } else {
@@ -121,8 +119,8 @@ struct FullAircraftMapView: View {
 
     private var compactAircraftCard: some View {
         HStack(spacing: 10) {
-            Image(systemName: "airplane")
-                .rotationEffect(.degrees(defaultAircraftRotation(for: aircraft)))
+            AircraftSpriteView(aircraft: aircraft)
+                .frame(width: 44, height: 44)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(aircraft.callsign ?? aircraft.icao24)
@@ -180,19 +178,11 @@ private struct LegacyFullMap: View {
             annotationItems: [aircraft]
         ) { plane in
             MapAnnotation(coordinate: plane.coordinate) {
-                Image(systemName: "airplane")
-                    .rotationEffect(.degrees(defaultAircraftRotation(for: plane)))
+                AircraftSpriteView(aircraft: plane)
+                    .frame(width: 46, height: 46)
             }
         }
     }
-}
-
-private func defaultAircraftRotation(for aircraft: Aircraft) -> Double {
-    AircraftVisualCalibrationStore.displayRotationDegrees(
-        headingDegrees: aircraft.displayHeading ?? 0,
-        calibration: .default2D,
-        mapCameraHeadingDegrees: 0
-    )
 }
 
 private enum MiniMapFocusMode {

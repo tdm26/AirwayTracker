@@ -69,7 +69,7 @@ enum AircraftMapPhase: String, CaseIterable, Hashable {
         }
     }
 
-    /// Landing gear is drawn down on the 3D model in these phases.
+    /// Landing gear is drawn down in these phases.
     var gearDown: Bool {
         switch self {
         case .parked, .taxiing, .onRunway, .takeoff, .finalApproach, .landed:

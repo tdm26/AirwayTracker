@@ -184,6 +184,8 @@ struct SkyLookUpView: View {
         let aircraft: Aircraft
         let distanceMeters: Double
         let elevationDegrees: Double
+        /// From the person to the plane: x east, y north, z up.
+        let lineOfSight: SIMD3<Double>
         let isOnScreen: Bool
         let screenPoint: CGPoint
         var labelPoint: CGPoint
@@ -231,6 +233,8 @@ struct SkyLookUpView: View {
             placed.append(Placed(aircraft: aircraft,
                                  distanceMeters: distance,
                                  elevationDegrees: elevation,
+                                 // `offset` is x north, y west.
+                                 lineOfSight: SIMD3(-offset.y, offset.x, offset.z),
                                  isOnScreen: onScreen,
                                  screenPoint: placement.point,
                                  labelPoint: placement.point,
@@ -345,9 +349,10 @@ private struct SkyPlaneLabel: View {
     var body: some View {
         VStack(spacing: 2) {
             HStack(spacing: 4) {
-                Image(systemName: "airplane")
-                    .rotationEffect(.degrees(-45))
-                    .font(.caption2)
+                // Drawn the way it looks from where you stand.
+                AircraftSpriteView(aircraft: item.aircraft, seenAlong: item.lineOfSight)
+                    .frame(width: 40, height: 40)
+                    .padding(.vertical, -8)
                 Text(SkyFormat.name(item.aircraft))
                     .font(.subheadline.weight(.bold))
             }
@@ -383,7 +388,10 @@ private struct SkyPlaneCard: View {
         let trend = SkyFormat.trend(aircraft)
 
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .top) {
+                AircraftSpriteView(aircraft: aircraft, seenAlong: item.lineOfSight)
+                    .frame(width: 84, height: 84)
+                    .padding(.vertical, -14)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(SkyFormat.name(aircraft))
                         .font(.title3.weight(.bold))

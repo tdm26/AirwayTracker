@@ -34,8 +34,8 @@ struct TakeoffAirplaneView: View {
     /// starts a second, overlapping landing/takeoff loop.
     @State private var cycleID = 0
 
-    // ✈️ List of plane image names
-    let planeImages = ["airplaneimagev1", "airplaneimagev3", "largepassenger1"]
+    // Side views drawn by tools/aircraft_sprites, nose to the right, wheels down
+    let planeImages = ["homeplane1", "homeplane2", "homeplane3"]
 
     let landingX: CGFloat = 0
     let landingY: CGFloat = 0
@@ -66,8 +66,8 @@ struct TakeoffAirplaneView: View {
                     .frame(width: planeWidth, height: planeHeight)
                     .rotationEffect(.degrees(angle))
                     .position(
-                        x: geo.size.width * 0.3 + xOffset + landingXOffset(for: planeImageName),
-                        y: groundY + yOffset + landingYOffset(for: planeImageName)
+                        x: geo.size.width * 0.3 + xOffset,
+                        y: groundY + yOffset
                     )
                     .onAppear {
                         screenWidth = geo.size.width
@@ -120,7 +120,7 @@ struct TakeoffAirplaneView: View {
     func performLanding() {
         xOffset = -200
         yOffset = -30
-        angle = landingAngle(for: planeImageName)
+        angle = 0
         isClimbing = false
         smokePositions.removeAll()
 
@@ -133,15 +133,6 @@ struct TakeoffAirplaneView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
             guard isActive, cycle == cycleID else { return }
             startTakeoffSequence()
-        }
-    }
-
-    func landingAngle(for imageName: String) -> Double {
-        switch imageName {
-        case "largepassenger1": return 1
-        case "airplaneimagev3": return 6
-        case "airplaneimagev1": return 6
-        default: return 0
         }
     }
 
@@ -165,21 +156,6 @@ struct TakeoffAirplaneView: View {
                 currentPlaneIndex = (currentPlaneIndex + 1) % planeImages.count
                 performLanding()
             }
-        }
-    }
-
-    // MARK: - Plane Offsets
-    func landingXOffset(for imageName: String) -> CGFloat {
-        switch imageName {
-        case "largepassenger1": return -6 * (planeWidth / 160)
-        default: return 0
-        }
-    }
-
-    func landingYOffset(for imageName: String) -> CGFloat {
-        switch imageName {
-        case "largepassenger1": return -17 * (planeHeight / 110)
-        default: return 0
         }
     }
 }

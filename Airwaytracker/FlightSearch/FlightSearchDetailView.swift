@@ -186,9 +186,9 @@ struct FlightSearchDetailView: View {
                 span: MKCoordinateSpan(latitudeDelta: 6, longitudeDelta: 6)
             ))) {
                 Annotation(flight.title, coordinate: position) {
-                    Image(systemName: "airplane.circle.fill")
-                        .font(.title)
-                        .foregroundStyle(.white, AppTheme.accent)
+                    artwork(flight)
+                        .frame(width: 72, height: 72)
+                        .shadow(color: .black.opacity(0.3), radius: 3, x: 0, y: 2)
                 }
             }
             .frame(height: 200)
@@ -202,9 +202,25 @@ struct FlightSearchDetailView: View {
         .glassCard()
     }
 
+    /// This type of plane in the airline's colors.
+    private func artwork(_ flight: FlightStatsFlight) -> AircraftSpriteView {
+        .portrait(
+            typeCode: flight.equipmentCode,
+            typeDescription: flight.equipmentName,
+            airline: flight.callsign,
+            airlineName: flight.carrierName
+        )
+    }
+
     private func aircraftCard(_ flight: FlightStatsFlight) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader("Aircraft", systemImage: "airplane")
+            if flight.equipmentName != nil || flight.equipmentCode != nil {
+                artwork(flight)
+                    .frame(width: 190, height: 190)
+                    .padding(.vertical, -44)
+                    .frame(maxWidth: .infinity)
+            }
             HStack(spacing: 18) {
                 detail("Type", flight.equipmentName ?? flight.equipmentCode ?? "Not posted yet")
             }

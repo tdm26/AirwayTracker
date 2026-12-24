@@ -1262,26 +1262,19 @@ final class AircraftDataFetcher: ObservableObject {
     private func logHeadingIfNeeded(_ aircraft: Aircraft) {
         guard let heading = aircraft.displayHeading else { return }
 
-        let calibration = aircraft.renderAsset?.visualCalibration ?? .default2D
-        let finalRotation = AircraftVisualCalibrationStore.displayRotationDegrees(
-            headingDegrees: heading,
-            calibration: calibration
-        )
         let callsign = aircraft.callsign ?? aircraft.registration ?? aircraft.icao24.uppercased()
         let type = aircraft.typeCode ?? aircraft.typeDescription ?? "unknown"
         let speed = aircraft.speedKnots.map { "\(Int(round($0)))kt" } ?? "unknown"
         let signature = [
             "\(Int(round(heading)))",
             aircraft.headingSource.rawValue,
-            "\(Int(round(calibration.noseDirectionAtZeroDegrees)))",
-            "\(Int(round(finalRotation)))",
             speed
         ].joined(separator: "|")
 
         guard headingLogSignatures[aircraft.icao24] != signature else { return }
         headingLogSignatures[aircraft.icao24] = signature
 
-        print("[AircraftHeading] flight=\(callsign) type=\(type) rawHeading=\(Int(round(heading))) source=\(aircraft.headingSource.rawValue) calibrationNose=\(Int(round(calibration.noseDirectionAtZeroDegrees))) correction=\(Int(round(calibration.extraYawCorrectionDegrees))) finalRotation=\(Int(round(finalRotation))) speed=\(speed)")
+        print("[AircraftHeading] flight=\(callsign) type=\(type) rawHeading=\(Int(round(heading))) source=\(aircraft.headingSource.rawValue) speed=\(speed)")
 
         if let movementBearing = aircraft.movementBearingDegrees {
             let delta = abs(AircraftHeadingResolver.shortestAngleDelta(from: movementBearing, to: heading))
