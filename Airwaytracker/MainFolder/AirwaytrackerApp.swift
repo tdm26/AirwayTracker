@@ -47,6 +47,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 @main
 struct AirwaytrackerApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let appearance = UINavigationBarAppearance()
@@ -61,6 +62,20 @@ struct AirwaytrackerApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // Each new board moves the ramp alerts, whichever screen is open.
+                .onReceive(FlightFetcher.shared.$arrivals) { arrivals in
+                    guard !arrivals.isEmpty else { return }
+                    // @Published sends just before the value changes; wait for it.
+                    Task { @MainActor in
+                        RampArrivalAlerts.reschedule(from: FlightFetcher.shared)
+                    }
+                }
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .background { BackgroundRefresh.schedule() }
+        }
+        .backgroundTask(.appRefresh(BackgroundRefresh.taskID)) {
+            await BackgroundRefresh.run()
         }
     }
 }

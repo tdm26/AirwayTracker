@@ -133,10 +133,6 @@ struct MyShiftView: View {
             store.reload()
             fetcher.fetchBGRIfStale()
         }
-        // Each board refresh re-plans the "lands in 10 min" alerts with the newest times.
-        .onReceive(fetcher.$arrivals) { _ in
-            RampArrivalAlerts.reschedule(from: fetcher)
-        }
         .onChange(of: scenePhase) {
             if scenePhase == .active {
                 store.reload()
@@ -359,6 +355,7 @@ private struct ShiftSettingsSheet: View {
     @AppStorage(RampArrivalAlerts.leadMinutesKey) private var leadMinutes = RampArrivalAlerts.defaultLeadMinutes
     @AppStorage(RampArrivalAlerts.landingNowKey) private var landingNow = false
     @AppStorage(RampArrivalAlerts.shiftEndKey) private var shiftEndReminder = true
+    @AppStorage(RampWeatherAlerts.enabledKey) private var weatherWarnings = true
 
     init(shift: RampShift, knownGates: [String], onSave: @escaping (RampShift) -> Void) {
         _shift = State(initialValue: shift)
@@ -418,6 +415,7 @@ private struct ShiftSettingsSheet: View {
                             }
                         }
                         Toggle("Also when it lands", isOn: $landingNow)
+                        Toggle("Weather warnings", isOn: $weatherWarnings)
                         Toggle("Shift summary reminder", isOn: $shiftEndReminder)
                     }
                 } header: {

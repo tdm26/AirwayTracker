@@ -4781,6 +4781,16 @@
         }
       }
     },
+    "Weather warnings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisos de mal tiempo"
+          }
+        }
+      }
+    },
     "Welcome": {
       "localizations": {
         "es": {
