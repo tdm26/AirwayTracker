@@ -2,7 +2,7 @@
 //  WatchSyncManager.swift
 //  Airwaytracker
 //
-//  Sends your tracked flights, friends' flights and favorites to the
+//  Sends your tracked flights, friends' flights, favorites and ramp turns to the
 //  Airwaytracker Apple Watch app. Uses WatchConnectivity's application
 //  context, so the Watch always gets the latest list the next time it wakes,
 //  even if it was out of range when things changed.
@@ -15,8 +15,9 @@ import WatchConnectivity
 final class WatchSyncManager: NSObject, WCSessionDelegate {
     static let shared = WatchSyncManager()
 
-    private var cancellable: AnyCancellable?
+    private var cancellables: Set<AnyCancellable> = []
     private var latest: FlightGlanceSnapshot = .empty
+    private var latestRamp: RampGlance = .empty
 
     private override init() {
         super.init()
@@ -30,25 +31,41 @@ final class WatchSyncManager: NSObject, WCSessionDelegate {
         session.delegate = self
         session.activate()
 
-        cancellable = FlightGlanceProvider.shared.$snapshot
+        FlightGlanceProvider.shared.$snapshot
             .removeDuplicates()
             .sink { [weak self] snapshot in
                 self?.latest = snapshot
-                self?.push(snapshot)
+                self?.push()
             }
+            .store(in: &cancellables)
+
+        RampGlanceProvider.shared.$glance
+            .removeDuplicates()
+            .sink { [weak self] glance in
+                self?.latestRamp = glance
+                self?.push()
+            }
+            .store(in: &cancellables)
     }
 
-    private func push(_ snapshot: FlightGlanceSnapshot) {
+    /// Both lists together: a new application context replaces the old one.
+    private var payload: [String: Any] {
+        var payload: [String: Any] = [:]
+        payload[FlightGlanceSnapshot.storageKey] = latest.encoded()
+        payload[RampGlance.storageKey] = latestRamp.encoded()
+        return payload
+    }
+
+    private func push() {
         let session = WCSession.default
         guard
             session.activationState == .activated,
             session.isPaired,
-            session.isWatchAppInstalled,
-            let data = snapshot.encoded()
+            session.isWatchAppInstalled
         else { return }
 
         do {
-            try session.updateApplicationContext([FlightGlanceSnapshot.storageKey: data])
+            try session.updateApplicationContext(payload)
         } catch {
             print("⌚️ Watch sync failed: \(error.localizedDescription)")
         }
@@ -59,7 +76,7 @@ final class WatchSyncManager: NSObject, WCSessionDelegate {
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            self.push(self.latest)
+            self.push()
         }
     }
 
@@ -73,15 +90,21 @@ final class WatchSyncManager: NSObject, WCSessionDelegate {
     func sessionWatchStateDidChange(_ session: WCSession) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            self.push(self.latest)
+            self.push()
         }
     }
 
-    /// The Watch app asks for a fresh list when it opens.
+    /// The Watch app asks for a fresh list when it opens, or ends a turn.
     func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         DispatchQueue.main.async { [weak self] in
-            let data = self?.latest.encoded() ?? Data()
-            replyHandler([FlightGlanceSnapshot.storageKey: data])
+            MainActor.assumeIsolated {
+                if let id = (message[RampGlance.offBlockKey] as? String).flatMap(UUID.init(uuidString:)) {
+                    TurnaroundShared.finish(id: id)
+                    TurnaroundStore.shared.reload()
+                }
+                RampGlanceProvider.shared.refresh()
+            }
+            replyHandler(self?.payload ?? [:])
         }
     }
 }

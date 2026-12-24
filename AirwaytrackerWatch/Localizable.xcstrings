@@ -1,12 +1,112 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Aircraft": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avión"
+          }
+        }
+      }
+    },
+    "Bring your iPhone near to end a turn.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acerca tu iPhone para terminar una escala."
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "ETA": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llegada est."
+          }
+        }
+      }
+    },
+    "ETD": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salida est."
+          }
+        }
+      }
+    },
+    "Ends the turn": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina la escala"
+          }
+        }
+      }
+    },
+    "Favorites": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoritos"
+          }
+        }
+      }
+    },
     "Flights": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Vuelos"
+          }
+        }
+      }
+    },
+    "Friends": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amigos"
+          }
+        }
+      }
+    },
+    "From": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desde"
+          }
+        }
+      }
+    },
+    "Gate": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puerta"
           }
         }
       }
@@ -21,6 +121,36 @@
         }
       }
     },
+    "No more arrivals": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay más llegadas"
+          }
+        }
+      }
+    },
+    "Off block": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuera de calzos"
+          }
+        }
+      }
+    },
+    "Off block?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Fuera de calzos?"
+          }
+        }
+      }
+    },
     "Refresh": {
       "localizations": {
         "es": {
@@ -31,12 +161,92 @@
         }
       }
     },
+    "Scheduled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programado"
+          }
+        }
+      }
+    },
+    "Tail": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matrícula"
+          }
+        }
+      }
+    },
+    "To": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacia"
+          }
+        }
+      }
+    },
     "Track or star a flight in Airwaytracker on your iPhone.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Sigue o marca con estrella un vuelo en Airwaytracker en tu iPhone."
+          }
+        }
+      }
+    },
+    "Tracked by": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguido por"
+          }
+        }
+      }
+    },
+    "Tracking": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siguiendo"
+          }
+        }
+      }
+    },
+    "Turns in progress": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalas en curso"
+          }
+        }
+      }
+    },
+    "Your shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu turno"
+          }
+        }
+      }
+    },
+    "of %lld min": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "de %lld min"
           }
         }
       }

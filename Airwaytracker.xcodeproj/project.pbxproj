@@ -153,9 +153,12 @@
 		FA7E0C1D2B3A4F5000000012 /* LogbookEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F5000000011 /* LogbookEditView.swift */; };
 		FA7E0C1D2B3A4F5000000015 /* FlightGlanceProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F5000000014 /* FlightGlanceProvider.swift */; };
 		FA7E0C1D2B3A4F5000000017 /* WatchSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F5000000016 /* WatchSyncManager.swift */; };
+		26729D05F53FDC39DF648136 /* RampGlanceProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C869DE4AC78830757A1D374 /* RampGlanceProvider.swift */; };
 		FA7E0C1D2B3A4F5000000019 /* CarPlaySceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F5000000018 /* CarPlaySceneDelegate.swift */; };
 		FA7E0C1D2B3A4F500000001C /* FlightGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F500000001B /* FlightGlance.swift */; };
+		870C420CC5547AB607818C12 /* RampGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9668392D0FA2AAEDC1673AF4 /* RampGlance.swift */; };
 		FA7E0C1D2B3A4F500000001D /* FlightGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F500000001B /* FlightGlance.swift */; };
+		E6BA388C2F4934E6F69F68D0 /* RampGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9668392D0FA2AAEDC1673AF4 /* RampGlance.swift */; };
 		FA7E0C1D2B3A4F5000000020 /* AirwaytrackerWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F500000001F /* AirwaytrackerWatchApp.swift */; };
 		FA7E0C1D2B3A4F5000000022 /* WatchFlightsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F5000000021 /* WatchFlightsModel.swift */; };
 		FA7E0C1D2B3A4F5000000024 /* WatchFlightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7E0C1D2B3A4F5000000023 /* WatchFlightsView.swift */; };
@@ -370,8 +373,10 @@
 		FA7E0C1D2B3A4F5000000011 /* LogbookEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogbookEditView.swift; sourceTree = "<group>"; };
 		FA7E0C1D2B3A4F5000000014 /* FlightGlanceProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightGlanceProvider.swift; sourceTree = "<group>"; };
 		FA7E0C1D2B3A4F5000000016 /* WatchSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSyncManager.swift; sourceTree = "<group>"; };
+		4C869DE4AC78830757A1D374 /* RampGlanceProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampGlanceProvider.swift; sourceTree = "<group>"; };
 		FA7E0C1D2B3A4F5000000018 /* CarPlaySceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarPlaySceneDelegate.swift; sourceTree = "<group>"; };
 		FA7E0C1D2B3A4F500000001B /* FlightGlance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightGlance.swift; sourceTree = "<group>"; };
+		9668392D0FA2AAEDC1673AF4 /* RampGlance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampGlance.swift; sourceTree = "<group>"; };
 		FA7E0C1D2B3A4F500000001F /* AirwaytrackerWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirwaytrackerWatchApp.swift; sourceTree = "<group>"; };
 		FA7E0C1D2B3A4F5000000021 /* WatchFlightsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchFlightsModel.swift; sourceTree = "<group>"; };
 		FA7E0C1D2B3A4F5000000023 /* WatchFlightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchFlightsView.swift; sourceTree = "<group>"; };
@@ -878,6 +883,7 @@
 			children = (
 				FA7E0C1D2B3A4F5000000014 /* FlightGlanceProvider.swift */,
 				FA7E0C1D2B3A4F5000000016 /* WatchSyncManager.swift */,
+				4C869DE4AC78830757A1D374 /* RampGlanceProvider.swift */,
 				FA7E0C1D2B3A4F5000000018 /* CarPlaySceneDelegate.swift */,
 			);
 			path = WatchAndCarPlay;
@@ -887,6 +893,7 @@
 			isa = PBXGroup;
 			children = (
 				FA7E0C1D2B3A4F500000001B /* FlightGlance.swift */,
+				9668392D0FA2AAEDC1673AF4 /* RampGlance.swift */,
 				A7B5E0D1C2F300000000A001 /* RampShared.swift */,
 				BFC8064592BA147BA1DD19AB /* TurnaroundRecord.swift */,
 				2CD5DCF70FE17342C8315503 /* RampShift.swift */,
@@ -1142,8 +1149,10 @@
 				FA7E0C1D2B3A4F5000000012 /* LogbookEditView.swift in Sources */,
 				FA7E0C1D2B3A4F5000000015 /* FlightGlanceProvider.swift in Sources */,
 				FA7E0C1D2B3A4F5000000017 /* WatchSyncManager.swift in Sources */,
+				26729D05F53FDC39DF648136 /* RampGlanceProvider.swift in Sources */,
 				FA7E0C1D2B3A4F5000000019 /* CarPlaySceneDelegate.swift in Sources */,
 				FA7E0C1D2B3A4F500000001C /* FlightGlance.swift in Sources */,
+				870C420CC5547AB607818C12 /* RampGlance.swift in Sources */,
 				D21CFCD266F0B4007F15EE71 /* TrackedFlightRecord.swift in Sources */,
 				F1A1E7000000000000000002 /* FlightAlertNotifier.swift in Sources */,
 				F1A1E7000000000000000004 /* PushAlertsSetup.swift in Sources */,
@@ -1266,6 +1275,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				FA7E0C1D2B3A4F500000001D /* FlightGlance.swift in Sources */,
+				E6BA388C2F4934E6F69F68D0 /* RampGlance.swift in Sources */,
 				FA7E0C1D2B3A4F5000000020 /* AirwaytrackerWatchApp.swift in Sources */,
 				FA7E0C1D2B3A4F5000000022 /* WatchFlightsModel.swift in Sources */,
 				FA7E0C1D2B3A4F5000000024 /* WatchFlightsView.swift in Sources */,

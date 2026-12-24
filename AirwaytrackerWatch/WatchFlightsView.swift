@@ -7,11 +7,14 @@ import SwiftUI
 
 struct WatchFlightsView: View {
     @EnvironmentObject private var model: WatchFlightsModel
+    @State private var turnToEnd: RampGlance.Turn?
 
     var body: some View {
         NavigationStack {
             List {
-                if model.snapshot.flights.isEmpty {
+                rampSections
+
+                if model.snapshot.flights.isEmpty, model.ramp.turns.isEmpty, model.ramp.arrivals.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Image(systemName: "airplane")
                             .font(.title2)
@@ -38,7 +41,19 @@ struct WatchFlightsView: View {
             }
             .navigationTitle("Flights")
             .navigationDestination(for: FlightGlance.self) { flight in
-                WatchFlightDetailView(flight: flight)
+                // The newest copy, so an open flight keeps up with the iPhone.
+                WatchFlightDetailView(flight: model.snapshot.flights.first { $0.id == flight.id } ?? flight)
+            }
+            .confirmationDialog(
+                "Off block?",
+                isPresented: Binding(get: { turnToEnd != nil }, set: { if !$0 { turnToEnd = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Off block") {
+                    if let turn = turnToEnd { model.offBlock(turn) }
+                    turnToEnd = nil
+                }
+                Button("Cancel", role: .cancel) { turnToEnd = nil }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -58,13 +73,48 @@ struct WatchFlightsView: View {
         .onAppear { model.refresh() }
     }
 
+    @ViewBuilder
+    private var rampSections: some View {
+        if !model.ramp.turns.isEmpty {
+            Section("Turns in progress") {
+                ForEach(model.ramp.turns) { turn in
+                    Button { turnToEnd = turn } label: { WatchTurnRow(turn: turn) }
+                        .accessibilityHint("Ends the turn")
+                }
+                if model.phoneUnreachable {
+                    Text("Bring your iPhone near to end a turn.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+
+        if !model.ramp.arrivals.isEmpty {
+            Section("Your shift") {
+                // Aircraft drop off the list as they land.
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    let upcoming = model.ramp.upcoming(at: context.date)
+                    if upcoming.isEmpty {
+                        Text("No more arrivals")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(upcoming) { WatchArrivalRow(arrival: $0) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private var footer: String {
-        let age = model.snapshot.generatedAt.formatted(.relative(presentation: .named))
+        let age = max(model.snapshot.generatedAt, model.ramp.generatedAt).formatted(.relative(presentation: .named))
         return model.phoneUnreachable ? "iPhone not nearby · updated \(age)" : "Updated \(age)"
     }
 
     @ViewBuilder
-    private func section(_ title: String, _ flights: [FlightGlance]) -> some View {
+    private func section(_ title: LocalizedStringKey, _ flights: [FlightGlance]) -> some View {
         if !flights.isEmpty {
             Section(title) {
                 ForEach(flights) { flight in
@@ -74,6 +124,50 @@ struct WatchFlightsView: View {
                 }
             }
         }
+    }
+}
+
+/// "Gate 3" and a running timer, red once it's past the target.
+struct WatchTurnRow: View {
+    let turn: RampGlance.Turn
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(turn.gateLabel)
+                    .font(.headline)
+                Text(turn.onBlock, style: .timer)
+                    .font(.title2.weight(.bold).monospacedDigit())
+                    .foregroundStyle(context.date > turn.targetEnd ? .red : .green)
+                Text("of \(turn.targetMinutes) min")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct WatchArrivalRow: View {
+    let arrival: RampGlance.Arrival
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(arrival.label)
+                    .font(.headline)
+                Spacer()
+                Text(arrival.time, style: .time)
+                    .font(.footnote.monospacedDigit())
+            }
+            HStack {
+                Text(arrival.origin)
+                Spacer()
+                Text(arrival.gateLabel ?? "Gate TBD")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -147,7 +241,7 @@ struct WatchFlightDetailView: View {
         .navigationTitle(flight.flightLabel)
     }
 
-    private func row(_ title: String, _ value: String) -> some View {
+    private func row(_ title: LocalizedStringKey, _ value: String) -> some View {
         HStack {
             Text(title)
                 .foregroundStyle(.secondary)
