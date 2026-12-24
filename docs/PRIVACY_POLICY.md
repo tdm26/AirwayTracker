@@ -1,6 +1,6 @@
 # Airwaytracker Privacy Policy
 
-_Last updated: December 4, 2026_
+_Last updated: December 24, 2026_
 
 Airwaytracker ("the app") shows live flights, aircraft positions and airport weather. This policy explains what information the app uses, why, and the choices you have. We wrote it in plain language on purpose.
 
@@ -40,7 +40,7 @@ The **Look Up** view uses your location, compass and camera to label planes in t
 To show flights, aircraft, photos and weather, the app downloads public data from these services. Like any website, they receive your device's IP address and the request (for example an airport code, a flight number, or a map area):
 
 - Google Firebase (sign-in, data sync, notifications, crash reports, analytics) - [Google privacy policy](https://policies.google.com/privacy)
-- airplanes.live, adsb.lol, OpenSky Network and adsbdb (public aircraft positions and details)
+- adsb.fi, adsb.lol and adsbdb (public aircraft positions, routes and details)
 - FlightStats and the Bangor airport flight board (flight schedules and gates)
 - Planespotters.net (aircraft photos)
 - aviationweather.gov (NOAA) (airport weather)

@@ -737,9 +737,11 @@ struct FlightRow: View {
 
         // Live position anywhere en route: when the card is open or tracked and
         // the BGR radar feed doesn't have the plane yet, look it up worldwide by
-        // tail, hex or callsign every 20 seconds.
+        // tail or callsign: every 20 seconds, then less often while nothing turns
+        // up (it may not have left yet), up to every 5 minutes.
         .task(id: "\(isExpanded)|\(isTracking)|\(displayTailNumber ?? "")|\(flight.flightNumber)") {
             guard isExpanded || isTracking else { return }
+            var pause: UInt64 = 20
             while !Task.isCancelled {
                 if vm.isWithinLiveTrackingWindow(now: Date()) {
                     let inFeed = matchedAircraft.map { matched in
@@ -749,14 +751,16 @@ struct FlightRow: View {
                         let found = await AircraftWorldLookup.find(
                             registration: displayTailNumber,
                             hex: pinnedICAO24,
-                            callsigns: normalizedCallsign(for: flight)
+                            callsigns: expectedCallsigns,
+                            origin: flight.isArrival ? originAirport?.coordinate : nil
                         )
                         if Task.isCancelled { return }
+                        pause = found == nil ? min(pause * 2, 300) : 20
                         worldAircraft = found
                         resolveAircraftMatch()
                     }
                 }
-                try? await Task.sleep(nanoseconds: 20 * 1_000_000_000)
+                try? await Task.sleep(nanoseconds: pause * 1_000_000_000)
             }
         }
 
@@ -918,7 +922,7 @@ struct FlightRow: View {
     }
 
     /// Which radar feeds back up the position shown, e.g.
-    /// "Airplanes.live + adsb.lol ✓" when two feeds agree.
+    /// "adsb.fi + adsb.lol ✓" when two feeds agree.
     private func liveDataDescription(for aircraft: Aircraft) -> String {
         let sources = aircraft.confirmingSources.isEmpty ? [aircraft.source] : aircraft.confirmingSources
         let joined = sources.joined(separator: " + ")
@@ -980,6 +984,12 @@ struct FlightRow: View {
     private var fallbackAircraftType: String? {
         let key = "\(vm.shortAirline)\(flight.flightNumber)"
 
+        // The tail number says exactly which plane it is.
+        if let record = AircraftDatabase.shared.record(registration: tailNumber),
+           let code = AircraftFetcher.normalize(record.typeCode) {
+            return code
+        }
+
         if let live = liveAircraftType,
            let code = AircraftFetcher.normalize(live) {
             return code
@@ -1035,16 +1045,8 @@ struct FlightRow: View {
     // ------------------------------------------------------------
     // MARK: Aircraft Matching (unchanged)
     // ------------------------------------------------------------
-    private func normalizedCallsign(for flight: Flight) -> [String] {
-        let num = flight.flightNumber
-        switch vm.shortAirline {
-        case "AA":  return ["AAL\(num)", "AA\(num)", "PDT\(num)", "ENY\(num)", "JIA\(num)", "RPA\(num)", "AWI\(num)"]
-        case "PDT": return ["PDT\(num)", "AAL\(num)", "AA\(num)"]
-        case "ENY": return ["ENY\(num)", "AAL\(num)", "AA\(num)"]
-        case "DL":  return ["DAL\(num)"]
-        case "UA":  return ["UAL\(num)"]
-        default:    return [vm.shortAirline + num]
-        }
+    private var expectedCallsigns: [String] {
+        RadioCallsigns.candidates(boardCode: vm.shortAirline, flightNumber: flight.flightNumber)
     }
 
     private func resolveAircraftMatch(using latest: [Aircraft]? = nil) {
@@ -1057,7 +1059,7 @@ struct FlightRow: View {
             return
         }
 
-        let expectedCallsigns = normalizedCallsign(for: flight)
+        let expectedCallsigns = self.expectedCallsigns
         let normalizedTail = normalizedRegistration(displayTailNumber)
         let expectedType = fallbackAircraftType
 

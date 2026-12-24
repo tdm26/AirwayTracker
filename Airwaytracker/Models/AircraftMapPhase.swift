@@ -112,7 +112,9 @@ enum AircraftMapPhase: String, CaseIterable, Hashable {
 
         // Feeds report "ground" as a missing altitude; some send 0.
         let isOnGround: Bool
-        if let altitude = aircraft.altitudeFeet {
+        if let reported = aircraft.isOnGround {
+            isOnGround = reported
+        } else if let altitude = aircraft.altitudeFeet {
             isOnGround = altitude < 50 || (altitude < 400 && speed < 40)
         } else {
             isOnGround = speed < 200

@@ -120,8 +120,8 @@ final class AircraftDayService {
             }
             // Fallback: the community callsign → route database.
             if let callsign = leg.callsign {
-                await FlightRouteService.shared.load(callsign: callsign, position: leg.takeoffCoordinate)
-                if let route = FlightRouteService.shared.route(for: callsign) {
+                await FlightRouteService.shared.load(callsign: callsign)
+                if let route = FlightRouteService.shared.route(for: callsign, departingFrom: leg.takeoffCoordinate) {
                     result[index].originCode = route.origin.code
                     result[index].destinationCode = route.destination.code
                 }
@@ -130,7 +130,7 @@ final class AircraftDayService {
         return result
     }
 
-    // MARK: adsbdb: tail → hex
+    // MARK: Tail → hex, type and owner
 
     private struct AircraftInfo {
         let hex: String
@@ -138,7 +138,11 @@ final class AircraftDayService {
         let owner: String?
     }
 
+    /// The built-in database first, then adsbdb.com for anything it lacks.
     private static func lookupAircraft(registration: String) async -> AircraftInfo? {
+        if let known = AircraftDatabase.shared.record(registration: registration) {
+            return AircraftInfo(hex: known.hex, type: known.typeName, owner: known.operatorName)
+        }
         guard registration.count >= 3,
               let encoded = registration.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
               let url = URL(string: "https://api.adsbdb.com/v0/aircraft/\(encoded)") else { return nil }
@@ -150,7 +154,10 @@ final class AircraftDayService {
               let body = root["response"] as? [String: Any],
               let aircraft = body["aircraft"] as? [String: Any],
               let hex = (aircraft["mode_s"] as? String)?.lowercased(),
-              hex.count == 6 else { return nil }
+              hex.count == 6 else {
+            // Any US tail still has a radar ID, just no type or owner.
+            return USRegistration.hex(for: registration).map { AircraftInfo(hex: $0, type: nil, owner: nil) }
+        }
 
         let manufacturer = aircraft["manufacturer"] as? String
         let type = aircraft["type"] as? String

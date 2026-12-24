@@ -8,6 +8,8 @@ on:
       - "functions/**"
       - "LogicTests/**"
       - "Airwaytracker/RampTools/**"
+      - "Airwaytracker/Services/**"
+      - "Airwaytracker/Resources/AircraftDatabase.bin"
       - ".github/workflows/quick-tests.yml"
   workflow_dispatch:
 

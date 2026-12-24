@@ -174,6 +174,11 @@
 		8F9F35DE979362A4C05F7EE2 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4F6AE68BAF8B31A28D0BDA0E /* InfoPlist.xcstrings */; };
 		0B77191C5686D3E9C5F694D3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C680AD92EE96B932181D0E39 /* Localizable.xcstrings */; };
 		3DE4E4DE9DA1B0E0116F706F /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1104F0A2295A745924B9CF7B /* Localizable.xcstrings */; };
+		DA7A5012C320261224000002 /* AircraftDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224000001 /* AircraftDatabase.swift */; };
+		DA7A5012C320261224000102 /* RadarFeedGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224000101 /* RadarFeedGate.swift */; };
+		DA7A5012C320261224000202 /* RadioCallsigns.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224000201 /* RadioCallsigns.swift */; };
+		DA7A5012C320261224000A02 /* DataSourcesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224000A01 /* DataSourcesView.swift */; };
+		DA7A5012C320261224000B02 /* AircraftDatabase.bin in Resources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224000B01 /* AircraftDatabase.bin */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -366,6 +371,11 @@
 		4F6AE68BAF8B31A28D0BDA0E /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		C680AD92EE96B932181D0E39 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		1104F0A2295A745924B9CF7B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		DA7A5012C320261224000001 /* AircraftDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftDatabase.swift; sourceTree = "<group>"; };
+		DA7A5012C320261224000101 /* RadarFeedGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarFeedGate.swift; sourceTree = "<group>"; };
+		DA7A5012C320261224000201 /* RadioCallsigns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioCallsigns.swift; sourceTree = "<group>"; };
+		DA7A5012C320261224000A01 /* DataSourcesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataSourcesView.swift; sourceTree = "<group>"; };
+		DA7A5012C320261224000B01 /* AircraftDatabase.bin */ = {isa = PBXFileReference; lastKnownFileType = file; name = AircraftDatabase.bin; path = Resources/AircraftDatabase.bin; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -451,6 +461,9 @@
 				3D5A1B0C2F4E4A1B9C0D0B02 /* FlightHistoryService.swift */,
 				7E0A1C2D3F4B5A6978000004 /* OriginDepartureService.swift */,
 				757EF2C5244F455E9DAB2D6C /* AircraftMotionSmoother.swift */,
+				DA7A5012C320261224000201 /* RadioCallsigns.swift */,
+				DA7A5012C320261224000101 /* RadarFeedGate.swift */,
+				DA7A5012C320261224000001 /* AircraftDatabase.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -642,6 +655,7 @@
 				8CE0FB642F23161B00FE8898 /* Info.plist */,
 				5B54D8042E16D39D6FEB56EB /* Airwaytracker.entitlements */,
 				8CB3AB6A2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 */,
+				DA7A5012C320261224000B01 /* AircraftDatabase.bin */,
 				8CB3AB6C2F2B06CF00C16CEC /* GoogleService-Info.plist */,
 				8CE0FB3E2F2307FC00FE8898 /* Preview Content */,
 				8CB3AB142F2AF39100C16CEC /* AirplaneHomeAnination */,
@@ -745,6 +759,7 @@
 				A305F52B1F9BC9F2E3624409 /* AppSettings.swift */,
 				DF8BA9B03678D80B565E1830 /* AccountDeletion.swift */,
 				F36721824CB41080AFA288CB /* SettingsExtraSections.swift */,
+				DA7A5012C320261224000A01 /* DataSourcesView.swift */,
 				A3091179A819BEE3FAB09CB9 /* HomeAirportPicker.swift */,
 				9106D4895CEC8B0E0D39B010 /* CrashReporting.swift */,
 				C60E88AC100149ECA9D96248 /* PrivacyPolicyText.swift */,
@@ -977,6 +992,7 @@
 				161763CD6D30947590FDD081 /* PrivacyInfo.xcprivacy in Resources */,
 				7CF91C7B2AD640A798308362 /* Models in Resources */,
 				8CB3AB6B2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 in Resources */,
+				DA7A5012C320261224000B02 /* AircraftDatabase.bin in Resources */,
 				8CB3AB6D2F2B06CF00C16CEC /* GoogleService-Info.plist in Resources */,
 				8CE0FB402F2307FC00FE8898 /* Preview Assets.xcassets in Resources */,
 				8CE0FB3D2F2307FB00FE8898 /* Assets.xcassets in Resources */,
@@ -1107,6 +1123,10 @@
 				3D5A1B0C2F4E4A1B9C0D0B03 /* FlightReplayView.swift in Sources */,
 				4A7B2C1D2F5E4A1B9C0D0001 /* MapLayers.swift in Sources */,
 				C8C506DDF6694F7988F690B9 /* AircraftMotionSmoother.swift in Sources */,
+				DA7A5012C320261224000A02 /* DataSourcesView.swift in Sources */,
+				DA7A5012C320261224000202 /* RadioCallsigns.swift in Sources */,
+				DA7A5012C320261224000102 /* RadarFeedGate.swift in Sources */,
+				DA7A5012C320261224000002 /* AircraftDatabase.swift in Sources */,
 				AA069894BAF9419B8E1DCF7F /* AircraftMapMarkerView.swift in Sources */,
 				47423E8F07D9472CB79E0825 /* AircraftSpriteView.swift in Sources */,
 				5C1A7E0B2F4E4A1B9C0D0001 /* SkyViewSensors.swift in Sources */,
