@@ -93,7 +93,7 @@ jobs:
 
       - name: Take screenshots
         if: contains(github.ref_name, 'shots')
-        timeout-minutes: 12
+        timeout-minutes: 18
         run: |
           app="$DERIVED/Build/Products/Debug-iphonesimulator/Airwaytracker.app"
           bundle=com.DataoWave.Airwaytracker

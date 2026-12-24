@@ -91,12 +91,6 @@ struct AircraftMapMarkerView: View {
             }
 
             if prefers3D {
-                // Thin ring in the airline's color so 3D planes are easy to tell apart.
-                Circle()
-                    .strokeBorder(AirlineBrand.lookup(aircraft.callsign).color.opacity(isSelected ? 0 : 0.75), lineWidth: 2)
-                    .frame(width: side * 0.5, height: side * 0.5)
-                    .allowsHitTesting(false)
-
                 AircraftSpriteView(
                     model: aircraft.modelDescriptor,
                     headingDegrees: modelHeading - mapHeadingDegrees,
@@ -106,7 +100,6 @@ struct AircraftMapMarkerView: View {
                     gearDown: phase.gearDown
                 )
                 .frame(width: side, height: side)
-                .shadow(color: .black.opacity(0.28), radius: 3, x: 0, y: 2)
             } else {
                 AircraftBadgeView(
                     aircraft: aircraft,
@@ -118,29 +111,32 @@ struct AircraftMapMarkerView: View {
         .frame(width: side, height: side)
     }
 
-    /// Where the plane actually is over the ground. Squashed by the map tilt,
-    /// with a thin line up to the plane when it is lifted for altitude.
+    /// The plane's own shadow on the ground, where it really is, with a thin
+    /// line up to the plane when the tilted map lifts it for its altitude.
     private func groundShadow(side: CGFloat, lift: CGFloat) -> some View {
-        let tilt = CGFloat(max(0.3, cos(min(75, max(0, mapPitchDegrees)) * .pi / 180)))
-        let width = side * (phase.isAirborne ? 0.38 : 0.5)
+        // Sun from the upper left: on a flat map the shadow slides out from
+        // under the plane instead.
+        let slide: CGFloat = phase.isAirborne ? 4 : 1.5
 
-        return ZStack(alignment: .bottom) {
+        return ZStack {
+            AircraftSpriteView(
+                model: aircraft.modelDescriptor,
+                headingDegrees: modelHeading - mapHeadingDegrees,
+                camera: .map(pitchDegrees: mapPitchDegrees)
+            )
+            .frame(width: side, height: side)
+            .brightness(-1)
+            .opacity(phase.isAirborne ? 0.26 : 0.4)
+            .blur(radius: phase.isAirborne ? 1.5 : 1)
+            .offset(x: slide, y: slide)
+
             if lift > 8 {
                 Rectangle()
                     .fill(Color.black.opacity(0.3))
                     .frame(width: 1, height: lift)
-                    .offset(y: -width * tilt / 2)
+                    .offset(y: -lift / 2)
             }
-
-            Ellipse()
-                .fill(Color.black.opacity(phase.isAirborne ? 0.18 : 0.3))
-                .frame(width: width, height: width * tilt)
-                .blur(radius: 1.5)
         }
-        .frame(height: lift + width * tilt, alignment: .bottom)
-        // Keeps the ellipse's center on the marker's center (the plane's
-        // real position) while the line reaches up to the lifted plane.
-        .offset(y: -lift / 2)
         .allowsHitTesting(false)
     }
 
