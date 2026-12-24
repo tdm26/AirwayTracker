@@ -80,3 +80,17 @@ final class RadarArrivalTests: XCTestCase {
         XCTAssertEqual(memory.estimate(now: minutes(12)), .expected(minutes(70)))
     }
 }
+
+final class FAAAirportEventTests: XCTestCase {
+    func testOnlyDelaysThatHoldTheFlightAreShown() {
+        let events = [
+            FAAAirportEvent(airport: "PHL", kind: .departureDelay, detail: "16–30m"),
+            FAAAirportEvent(airport: "PHL", kind: .groundStop, detail: "Thunderstorms"),
+            FAAAirportEvent(airport: "ATL", kind: .groundStop, detail: "Volume")
+        ]
+        let inbound = FAAAirportEvent.affecting(from: "PHL", to: "BGR", in: events)
+        XCTAssertEqual(inbound.map(\.kind), [.departureDelay])
+        let outbound = FAAAirportEvent.affecting(from: "BGR", to: "PHL", in: events)
+        XCTAssertEqual(outbound.map(\.kind), [.groundStop])
+    }
+}

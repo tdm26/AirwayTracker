@@ -261,6 +261,7 @@ struct FlightRow: View {
     @State private var departureInfo: FlightStatsDepartureInfo?
     @ObservedObject private var originService = OriginDepartureService.shared
     @ObservedObject private var weather = WeatherService.shared
+    @ObservedObject private var airportDelays = AirportDelayService.shared
     @State private var pinnedICAO24: String?
     /// The plane found by tail/hex/callsign anywhere in the world, for inbound
     /// flights still outside the radar circle around BGR.
@@ -446,6 +447,18 @@ struct FlightRow: View {
                 RampArrivalStrip(snapshot: ramp, now: now, color: statusColor)
                     .padding(.horizontal)
                     .padding(.top, -8)
+                    .padding(.bottom, isExpanded ? 4 : 14)
+            }
+
+            // ───────────── FAA DELAY ─────────────
+            if let delay = faaDelay(state: state, ramp: ramp) {
+                Label("\(delay.airport) \(delay.kind.rawValue.lowercased()): \(delay.detail)",
+                      systemImage: delay.isSevere ? "exclamationmark.octagon.fill" : "clock.badge.exclamationmark")
+                    .font(.caption)
+                    .foregroundStyle(delay.isSevere ? AppTheme.danger : AppTheme.warning)
+                    .lineLimit(isExpanded ? nil : 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
                     .padding(.bottom, isExpanded ? 4 : 14)
             }
 
@@ -907,6 +920,26 @@ struct FlightRow: View {
             Spacer()
             Text(value).multilineTextAlignment(.trailing)
         }
+    }
+
+    /// The FAA delay holding this flight up, while it's still on the ground.
+    private func faaDelay(state: ArrivalFlightState, ramp: RampArrivalSnapshot?) -> FAAAirportEvent? {
+        let other = vm.originCode()
+        guard !vm.isCancelled, other != "—" else { return nil }
+        if flight.isArrival {
+            guard state == .notDeparted, ramp?.stage == .scheduled else { return nil }
+        } else {
+            let hasLeft = ["DEPART", "AIRBORNE", "WHEELS UP"].contains { flight.remarks.uppercased().contains($0) }
+            guard !hasLeft else { return nil }
+        }
+        // Today's delays say nothing about tomorrow's flights.
+        let due = flight.isArrival ? vm.arrivalTargetDate() : vm.expectedDepartureDate()
+        guard let due, abs(due.timeIntervalSinceNow) < 6 * 60 * 60 else { return nil }
+        return FAAAirportEvent.affecting(
+            from: flight.isArrival ? other : "BGR",
+            to: flight.isArrival ? "BGR" : other,
+            in: airportDelays.events
+        ).first
     }
 
     /// Which radar feeds back up the position shown, e.g.

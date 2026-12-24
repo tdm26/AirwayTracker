@@ -13,28 +13,6 @@
 
 import Foundation
 
-struct FAAAirportEvent: Identifiable, Hashable {
-    enum Kind: String {
-        case groundStop = "Ground stop"
-        case groundDelay = "Ground delay"
-        case departureDelay = "Departure delays"
-        case arrivalDelay = "Arrival delays"
-        case closure = "Closure"
-        case deicing = "De-icing"
-        case other = "Notice"
-    }
-
-    let airport: String
-    let kind: Kind
-    /// "Thunderstorms, until 12:30 pm EST", "16–30 min, increasing"…
-    let detail: String
-
-    var id: String { "\(airport)-\(kind.rawValue)-\(detail)" }
-
-    /// Ground stops and closures stop traffic; the rest slow it.
-    var isSevere: Bool { kind == .groundStop || kind == .closure }
-}
-
 struct AirportStatus: Identifiable {
     let code: String
     let name: String
@@ -76,6 +54,8 @@ final class AirportDelayService: ObservableObject {
     ]
 
     @Published private(set) var statuses: [AirportStatus] = []
+    /// Every current FAA delay, for any US airport.
+    @Published private(set) var events: [FAAAirportEvent] = []
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var errorText: String?
     @Published private(set) var isLoading = false
@@ -102,6 +82,7 @@ final class AirportDelayService: ObservableObject {
             return
         }
 
+        self.events = events ?? []
         statuses = Self.airports.map { airport -> AirportStatus in
             let metar = metars["K\(airport.code)"]
             let airportEvents = (events ?? []).filter { $0.airport == airport.code }
