@@ -462,6 +462,18 @@ struct FlightRow: View {
                     .padding(.bottom, isExpanded ? 4 : 14)
             }
 
+            // ───────────── PLANE STILL ON ITS EARLIER TRIP ─────────────
+            if flight.isArrival, ramp?.stage == .scheduled,
+               let landsAtOrigin = RadarArrivalLog.shared[vm.trackID].landsAtOrigin(now: now) {
+                Label("Plane still flying to \(vm.originCode()), lands there about \(RampArrivalPlanner.airportTime(landsAtOrigin))",
+                      systemImage: "airplane.circle")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
+                    .padding(.bottom, isExpanded ? 4 : 14)
+            }
+
             // ───────────── EXPANDED DETAILS ─────────────
             if isExpanded {
 
@@ -1366,7 +1378,10 @@ struct FlightRow: View {
 
         let destination = CLLocationCoordinate2D.bgr
         let trackerCoordinate = aircraft.realCoordinate ?? aircraft.coordinate
-        if isFlyingAnotherFlight(aircraft, at: trackerCoordinate, origin: origin) { return nil }
+        if isFlyingAnotherFlight(aircraft, at: trackerCoordinate, origin: origin) {
+            noteEarlierTrip(aircraft, at: trackerCoordinate, origin: origin, now: now)
+            return nil
+        }
         let routeDistance = max(distance(from: origin, to: destination), 1)
         let remainingDistance = distance(from: trackerCoordinate, to: destination)
         let fromOriginDistance = distance(from: origin, to: trackerCoordinate)
@@ -2063,6 +2078,31 @@ struct FlightRow: View {
         let viaPlane = distance(from: origin, to: position) + distance(from: position, to: .bgr)
         let onTheWay = viaPlane <= whole * 1.2 + nauticalMiles(20)
         return !(onTheWay && isApproachingDestination(aircraft: aircraft, from: position, to: .bgr))
+    }
+
+    /// Remembers when a plane still on its earlier trip reaches this flight's
+    /// origin, because this flight can't leave before then.
+    private func noteEarlierTrip(
+        _ aircraft: Aircraft,
+        at position: CLLocationCoordinate2D,
+        origin: CLLocationCoordinate2D,
+        now: Date
+    ) {
+        guard trackerAge(for: aircraft, now: now) <= 90,
+              isApproachingDestination(aircraft: aircraft, from: position, to: origin) else { return }
+        RadarArrivalLog.shared[vm.trackID].noteFlyingToOrigin(
+            timeToOrigin: LandingEstimate.seconds(
+                distanceNM: distance(from: position, to: origin) / 1852,
+                speedKnots: aircraft.speedKnots,
+                altitudeFeet: aircraft.altitude.map(metersToFeet),
+                verticalRateFPM: aircraft.verticalRateFPM
+            ),
+            flightTime: LandingEstimate.seconds(
+                distanceNM: distance(from: origin, to: .bgr) / 1852,
+                speedKnots: nil, altitudeFeet: nil, verticalRateFPM: nil
+            ),
+            now: now
+        )
     }
 
     private func logArrivalCard(
