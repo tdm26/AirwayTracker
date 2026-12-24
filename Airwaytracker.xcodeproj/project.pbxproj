@@ -71,6 +71,9 @@
 		8CB3AB442F2AFED000C16CEC /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB432F2AFED000C16CEC /* ProfileView.swift */; };
 		8CB3AB482F2AFF2100C16CEC /* FlashcardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB472F2AFF2100C16CEC /* FlashcardsView.swift */; };
 		8CB3AB4A2F2AFF2500C16CEC /* AddFlashcardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB492F2AFF2500C16CEC /* AddFlashcardView.swift */; };
+		E670954EFA915BD1283F52DE /* FlashcardQuizView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B53BB7454C43690A6525276 /* FlashcardQuizView.swift */; };
+		AD0E4ADF2AB0A2317A9BC5C3 /* StudyProgressStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64F1A167ACC12F43C86877D2 /* StudyProgressStore.swift */; };
+		8AC5DEE3BF286A49E0E705F6 /* StudyDeck.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCF0F11B19A54805AE9EA94C /* StudyDeck.swift */; };
 		8CB3AB4C2F2AFF2800C16CEC /* FlashcardReviewSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB4B2F2AFF2800C16CEC /* FlashcardReviewSummaryView.swift */; };
 		8CB3AB4E2F2AFF2B00C16CEC /* AllQuestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB4D2F2AFF2B00C16CEC /* AllQuestions.swift */; };
 		8CB3AB502F2AFF2F00C16CEC /* uploadTrainingFlashcards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB4F2F2AFF2F00C16CEC /* uploadTrainingFlashcards.swift */; };
@@ -275,6 +278,9 @@
 		8CB3AB432F2AFED000C16CEC /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		8CB3AB472F2AFF2100C16CEC /* FlashcardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlashcardsView.swift; sourceTree = "<group>"; };
 		8CB3AB492F2AFF2500C16CEC /* AddFlashcardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddFlashcardView.swift; sourceTree = "<group>"; };
+		5B53BB7454C43690A6525276 /* FlashcardQuizView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlashcardQuizView.swift; sourceTree = "<group>"; };
+		64F1A167ACC12F43C86877D2 /* StudyProgressStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyProgressStore.swift; sourceTree = "<group>"; };
+		BCF0F11B19A54805AE9EA94C /* StudyDeck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyDeck.swift; sourceTree = "<group>"; };
 		8CB3AB4B2F2AFF2800C16CEC /* FlashcardReviewSummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlashcardReviewSummaryView.swift; sourceTree = "<group>"; };
 		8CB3AB4D2F2AFF2B00C16CEC /* AllQuestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AllQuestions.swift; sourceTree = "<group>"; };
 		8CB3AB4F2F2AFF2F00C16CEC /* uploadTrainingFlashcards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = uploadTrainingFlashcards.swift; sourceTree = "<group>"; };
@@ -543,6 +549,9 @@
 			children = (
 				8CB3AB472F2AFF2100C16CEC /* FlashcardsView.swift */,
 				8CB3AB492F2AFF2500C16CEC /* AddFlashcardView.swift */,
+				5B53BB7454C43690A6525276 /* FlashcardQuizView.swift */,
+				64F1A167ACC12F43C86877D2 /* StudyProgressStore.swift */,
+				BCF0F11B19A54805AE9EA94C /* StudyDeck.swift */,
 				8CB3AB4B2F2AFF2800C16CEC /* FlashcardReviewSummaryView.swift */,
 				8CB3AB4D2F2AFF2B00C16CEC /* AllQuestions.swift */,
 				8CB3AB4F2F2AFF2F00C16CEC /* uploadTrainingFlashcards.swift */,
@@ -1173,6 +1182,9 @@
 				96B7BEE811A53DA0027F5146 /* NextArrivalsWidgetData.swift in Sources */,
 				A4E554218D0C760509653F42 /* NextArrivalsWidgetFeed.swift in Sources */,
 				8CB3AB4A2F2AFF2500C16CEC /* AddFlashcardView.swift in Sources */,
+				E670954EFA915BD1283F52DE /* FlashcardQuizView.swift in Sources */,
+				AD0E4ADF2AB0A2317A9BC5C3 /* StudyProgressStore.swift in Sources */,
+				8AC5DEE3BF286A49E0E705F6 /* StudyDeck.swift in Sources */,
 				8CB3AB602F2AFF9300C16CEC /* FlightProgressBar.swift in Sources */,
 				7E0A1C2D3F4B5A6978000005 /* OriginDepartureTimelineView.swift in Sources */,
 				8CB3AB542F2AFF6D00C16CEC /* MiniAircarftMapView.swift in Sources */,

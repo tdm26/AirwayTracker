@@ -211,6 +211,16 @@
         }
       }
     },
+    "%lld to study today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld por estudiar hoy"
+          }
+        }
+      }
+    },
     "10 min": {
       "localizations": {
         "es": {
@@ -227,6 +237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Formato de 24 horas"
+          }
+        }
+      }
+    },
+    "A quiz needs at least four different cards.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un cuestionario necesita al menos cuatro tarjetas distintas."
           }
         }
       }
@@ -547,6 +567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Listas"
+          }
+        }
+      }
+    },
+    "All caught up for today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al día por hoy"
           }
         }
       }
@@ -2831,12 +2861,32 @@
         }
       }
     },
+    "New quiz": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo cuestionario"
+          }
+        }
+      }
+    },
     "Next Card": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Siguiente"
+          }
+        }
+      }
+    },
+    "Next question": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siguiente pregunta"
           }
         }
       }
@@ -2947,6 +2997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aún no asignado"
+          }
+        }
+      }
+    },
+    "Not enough cards yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay suficientes tarjetas"
           }
         }
       }
@@ -3301,6 +3361,16 @@
         }
       }
     },
+    "Perfect score": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puntuación perfecta"
+          }
+        }
+      }
+    },
     "Photo of this plane by %@. Opens Planespotters.net": {
       "localizations": {
         "es": {
@@ -3501,12 +3571,32 @@
         }
       }
     },
+    "Question %lld of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta %lld de %lld"
+          }
+        }
+      }
+    },
     "Quick Access": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Acceso rápido"
+          }
+        }
+      }
+    },
+    "Quiz": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuestionario"
           }
         }
       }
@@ -3751,6 +3841,16 @@
         }
       }
     },
+    "Right answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Respuesta correcta"
+          }
+        }
+      }
+    },
     "Route": {
       "localizations": {
         "es": {
@@ -3977,6 +4077,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mira los aviones moverse en tiempo real, en 3D."
+          }
+        }
+      }
+    },
+    "See your score": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver tu resultado"
           }
         }
       }
@@ -4471,6 +4581,16 @@
         }
       }
     },
+    "Take a quiz": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer un cuestionario"
+          }
+        }
+      }
+    },
     "Tap + to add your first card.": {
       "localizations": {
         "es": {
@@ -4667,6 +4787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El mapa en vivo se abre aquí y la pantalla de inicio muestra su clima."
+          }
+        }
+      }
+    },
+    "The ones you missed will come back first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las que fallaste volverán primero."
           }
         }
       }
@@ -5287,6 +5417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Funciona con mala señal"
+          }
+        }
+      }
+    },
+    "Wrong answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Respuesta incorrecta"
           }
         }
       }

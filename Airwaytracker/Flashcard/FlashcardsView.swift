@@ -11,12 +11,10 @@ import FirebaseAuth
 import FirebaseFirestore
 
 struct FlashcardsView: View {
-    struct Flashcard: Identifiable {
-        let id: String
-        let question: String
-        let answer: String
-    }
+    typealias Flashcard = StudyCard
 
+    @ObservedObject private var study = StudyProgressStore.shared
+    @State private var showQuiz = false
     @State private var flashcards: [Flashcard] = []
     @State private var currentCardIndex = 0
     @State private var showAnswer = false
@@ -61,9 +59,26 @@ struct FlashcardsView: View {
                             .font(.subheadline)
                             .foregroundStyle(AppTheme.secondaryText)
                             .contentTransition(.numericText())
+                        if !flashcards.isEmpty {
+                            Text(dueCount == 0 ? "All caught up for today" : "\(dueCount) to study today")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(dueCount == 0 ? AppTheme.positive : AppTheme.accent)
+                        }
                     }
                     Spacer()
                     HStack(spacing: 12) {
+                        Button {
+                            Haptics.tap()
+                            showQuiz = true
+                        } label: {
+                            Image(systemName: "questionmark.circle.fill")
+                                .resizable()
+                                .frame(width: 32, height: 32)
+                                .symbolRenderingMode(.hierarchical)
+                                .foregroundStyle(AppTheme.positive)
+                        }
+                        .accessibilityLabel("Take a quiz")
+                        .disabled(flashcards.count < QuizBuilder.choiceCount)
                         Button {
                             Haptics.tap()
                             isEditing.toggle()
@@ -281,6 +296,15 @@ struct FlashcardsView: View {
             }
             .hidden()
         }
+        .sheet(isPresented: $showQuiz) {
+            FlashcardQuizView(cards: flashcards)
+        }
+        .task(id: flashcardAddedMessage) {
+            // The "added" note used to stay on screen for good.
+            guard flashcardAddedMessage != nil else { return }
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { flashcardAddedMessage = nil }
+        }
         .onAppear {
             fetchFlashcards()
             if let user = currentUser {
@@ -312,7 +336,13 @@ struct FlashcardsView: View {
                 if abs(value.translation.width) > swipeThreshold,
                    flashcards.indices.contains(currentCardIndex) {
                     let card = flashcards[currentCardIndex]
-                    if value.translation.width > swipeThreshold {
+                    // A card you swipe again moves to its new list instead of
+                    // being listed twice.
+                    reviewedFlashcards.removeAll { $0.id == card.id }
+                    needsReviewFlashcards.removeAll { $0.id == card.id }
+                    let knewIt = value.translation.width > swipeThreshold
+                    study.record(cardID: card.id, knewIt: knewIt)
+                    if knewIt {
                         reviewedFlashcards.append(card)
                         Haptics.success()
                     } else {
@@ -356,6 +386,7 @@ struct FlashcardsView: View {
             loadError = "Sign in to see your flashcards."
             return
         }
+        study.open(userID: user.uid)
         isLoading = true
         loadError = nil
         flashcardsListener = Firestore.firestore()
@@ -372,21 +403,34 @@ struct FlashcardsView: View {
                 let previousID = flashcards.indices.contains(currentCardIndex)
                     ? flashcards[currentCardIndex].id
                     : nil
-                flashcards = docs.map {
+                let updated = docs.map {
                     Flashcard(
                         id: $0.documentID,
                         question: $0["question"] as? String ?? "",
                         answer: $0["answer"] as? String ?? ""
                     )
                 }
+                // Firestore calls back on the main thread.
+                let savedProgress = MainActor.assumeIsolated { StudyProgressStore.shared.progress }
+                // Cards that are due come first; after that the order holds
+                // still while you study.
+                flashcards = flashcards.isEmpty
+                    ? StudySchedule.order(updated, progress: savedProgress, now: Date())
+                    : StudySchedule.merge(current: flashcards, updated: updated)
                 // Stay on the same card when the deck changes (e.g. after adding one).
                 currentCardIndex = previousID
                     .flatMap { id in flashcards.firstIndex { $0.id == id } } ?? 0
             }
     }
 
+    private var dueCount: Int {
+        let now = Date()
+        return flashcards.filter { StudySchedule.isDue(study.progress[$0.id], now: now) }.count
+    }
+
     private func deleteFlashcard(_ card: Flashcard) {
         guard let user = currentUser else { return }
+        study.remove(cardID: card.id)
         Firestore.firestore()
             .collection("users")
             .document(user.uid)

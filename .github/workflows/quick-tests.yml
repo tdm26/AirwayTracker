@@ -9,6 +9,7 @@ on:
       - "LogicTests/**"
       - "Airwaytracker/RampTools/**"
       - "Shared/**"
+      - "Airwaytracker/Flashcard/**"
       - "Airwaytracker/Services/**"
       - "Airwaytracker/Models/**"
       - "Airwaytracker/Resources/AircraftDatabase.bin"

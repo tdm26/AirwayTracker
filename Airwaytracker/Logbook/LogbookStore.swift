@@ -98,6 +98,8 @@ final class LogbookStore: ObservableObject {
     func csv() -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withFullDate]
+        // The default is UTC, which put evening flights on the next day.
+        formatter.timeZone = .current
         var lines = ["Date,Role,Flight,From,To,Aircraft,Tail,Gate,Minutes,Miles,Notes"]
         for e in entries {
             let fields: [String] = [
@@ -119,7 +121,7 @@ final class LogbookStore: ObservableObject {
     }
 
     private static func csvEscape(_ value: String) -> String {
-        guard value.contains(",") || value.contains("\"") || value.contains("\n") else { return value }
+        guard value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r") else { return value }
         return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 }
