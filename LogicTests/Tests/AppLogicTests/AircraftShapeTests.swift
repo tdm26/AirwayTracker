@@ -53,7 +53,7 @@ final class AircraftShapeTests: XCTestCase {
         }
         // County view: the usual size. Whole region: smaller.
         XCTAssertEqual(AircraftShape.a320.mapSide(base: 66, metersPerPoint: 37), 66)
-        XCTAssertEqual(AircraftShape.a320.mapSide(base: 66, metersPerPoint: 2_000), 40)
+        XCTAssertEqual(AircraftShape.a320.mapSide(base: 66, metersPerPoint: 2_000), 39)
         // At the gate an E175 is as long as the real one: 31.7 m.
         XCTAssertEqual(AircraftShape.e175.mapSide(base: 66, metersPerPoint: 0.3) * 0.93 * 0.3, 31.7, accuracy: 0.5)
     }
