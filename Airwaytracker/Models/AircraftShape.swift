@@ -216,7 +216,7 @@ enum AircraftShape: String, Hashable, CaseIterable, Identifiable {
         ]
         var result: [String: AircraftShape] = [:]
         for (shape, list) in table {
-            for code in list.split(separator: "") { result[String(code)] = shape }
+            for code in list.split(separator: " ") { result[String(code)] = shape }
         }
         return result
     }()
