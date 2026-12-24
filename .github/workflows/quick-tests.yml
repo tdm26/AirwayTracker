@@ -9,6 +9,7 @@ on:
       - "LogicTests/**"
       - "Airwaytracker/RampTools/**"
       - "Airwaytracker/Services/**"
+      - "Airwaytracker/Models/**"
       - "Airwaytracker/Resources/AircraftDatabase.bin"
       - ".github/workflows/quick-tests.yml"
   workflow_dispatch:

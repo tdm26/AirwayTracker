@@ -2,23 +2,11 @@
 //  AircraftModelStyle.swift
 //  Airwaytracker
 //
-//  The paint colors a plane's picture gets, from its callsign and operator, and
-//  the broad size groups the map filters use. Which picture is used is decided
-//  in AircraftShape.swift.
+//  The paint colors a plane's picture gets, from its callsign and operator.
+//  Which picture is used is decided in AircraftShape.swift.
 //
 
 import UIKit
-
-enum AircraftBodyStyle: String, Hashable, CaseIterable {
-    case regionalJet      // E170/E175/E190: engines under the wings
-    case tailEngineJet    // CRJ, E145: engines on the tail
-    case narrowbody       // A320 family, 737, 757, A220
-    case widebody         // 767, 777, 787, A330, A350
-    case quadWidebody     // 747, A340, A380 and other big four-engine jets
-    case turboprop        // Dash 8, ATR, Saab 340, Beech 1900, C-130
-    case bizjet           // Citation, Challenger, Gulfstream, fighters
-    case lightProp        // Cessna, Piper, Cirrus, helicopters
-}
 
 /// Plain RGB so the description stays Hashable for the render cache.
 struct AircraftPaint: Hashable {

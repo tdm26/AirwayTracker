@@ -9,6 +9,18 @@
 
 import Foundation
 
+/// The broad size groups the map filters use.
+enum AircraftBodyStyle: String, Hashable, CaseIterable {
+    case regionalJet      // E170/E175/E190: engines under the wings
+    case tailEngineJet    // CRJ, E145: engines on the tail
+    case narrowbody       // A320 family, 737, 757, A220
+    case widebody         // 767, 777, 787, A330, A350
+    case quadWidebody     // 747, A340, A380 and other big four-engine jets
+    case turboprop        // Dash 8, ATR, Saab 340, Beech 1900, C-130
+    case bizjet           // Citation, Challenger, Gulfstream, fighters
+    case lightProp        // Cessna, Piper, Cirrus, helicopters
+}
+
 enum AircraftShape: String, Hashable, CaseIterable, Identifiable {
     // Regional jets
     case e145, crj700, crj900, e175, e190
@@ -171,15 +183,15 @@ enum AircraftShape: String, Hashable, CaseIterable, Identifiable {
             (.e145, "E135 E140 E145 E45X E35L ERJ ER3 ER4 ERD"),
             (.crj700, "CRJ CRJ1 CRJ2 CRJ5 CRJ7 CRJ550 CRJ700 CR2 CR5 CR7"),
             (.crj900, "CRJ9 CRJX CRJ900 CR9 CRK"),
-            (.e175, "E170 E175 E75L E75S E70 E75 E7W"),
-            (.e190, "E190 E195 E290 E295 E90 E95"),
+            (.e175, "E170 E175 E75L E75S E70 E75 E7W SU95 A148 A158"),
+            (.e190, "E190 E195 E290 E295 E90 E95 RJ70 RJ85 RJ1H B461 B462 B463 YK42"),
             (.a220, "BCS1 BCS3 221 223"),
-            (.a320, "A318 A319 A320 A19N A20N 318 319 320 32A 32N 31N"),
+            (.a320, "A318 A319 A320 A19N A20N 318 319 320 32A 32N 31N C919 A32S"),
             (.a321, "A321 A21N 321 32B 32Q 21N"),
-            (.b737, "B37M B38M B39M B3XM 733 734 735 736 737 738 739 73G 73H 73J 73W 7M7 7M8 7M9"),
-            (.b757, "B752 B753 752 753 75W"),
-            (.md80, "MD81 MD82 MD83 MD87 MD88 MD90 B712 B721 B722 DC91 DC93 DC95 F70 F100 717 M80 M88 M90"),
-            (.b767, "B762 B763 B764 762 763 764 76W"),
+            (.b737, "B37M B38M B39M B3XM 733 734 735 736 737 738 739 73G 73H 73J 73W 7M7 7M8 7M9 P8 E737 P1"),
+            (.b757, "B752 B753 752 753 75W T204 T154"),
+            (.md80, "MD81 MD82 MD83 MD87 MD88 MD90 B712 B721 B722 DC91 DC93 DC95 F70 F100 717 M80 M88 M90 AJ27 T134 YK40 BA11"),
+            (.b767, "B762 B763 B764 762 763 764 76W E767"),
             (.b777, "772 773 77L 77W"),
             (.b787, "788 789 781"),
             (.a330, "A306 A30B A310 A3ST 332 333 338 339"),
@@ -188,23 +200,23 @@ enum AircraftShape: String, Hashable, CaseIterable, Identifiable {
             (.a340, "A342 A343 A345 A346 IL96 343 346"),
             (.b747, "BLCF 744 748 74H 74Y"),
             (.a380, "A388 388"),
-            (.kc135, "K35R K35E K35T C135 R135 B703 E3TF E3CF E3 E6 E8 DC86 DC87 B52"),
-            (.c17, "C17 A124 A225 C5 C5M IL76 C141 C2 KC2"),
-            (.c130, "C130 C30J A400 P3 AN12 L382"),
+            (.kc135, "K35R K35E K35T C135 R135 B703 E3TF E3CF E3 E6 E8 DC86 DC87 B52 B52H R35R KE3 IL62 VC10 NIM"),
+            (.c17, "C17 A124 A225 C5 C5M IL76 C141 C2 KC2 Y20 AN72 BER2"),
+            (.c130, "C130 C30J A400 P3 AN12 L382 IL18 L188 AN22 AN70 Y8 Y9 ATLA E390"),
             (.dash8, "DH8A DH8B DH8C DH8D DH1 DH2 DH3 DH4 F50 F27 AN24 AN26"),
-            (.atr72, "AT43 AT44 AT45 AT46 AT72 AT73 AT75 AT76 AT4 AT7 DHC6 DHC7 C212 CN35 C295 C27J D228 SH36 SH33 BN2T"),
-            (.saab340, "SF34 SB20 B190 JS31 JS32 JS41 SW2 SW3 SW4 E110 E120 D328 J328 BE20 B350 BE9L BE9T BE10 BE99 BE30 C425 C441 MU2 P180 AC90 PAY1 PAY2 PAY3 PAY4 C12"),
-            (.bizjet, "E50P E55P BE40 PRM1 PC24 HDJT EA50 SF50 G150 G280 GALX ASTR FA10 FA20 FA50 H25A H25B H25C HA4T C500 C501 C510 C525 C526 C550 C551 C560 C56X C650 C680 C68A C750 WW24 MU30"),
-            (.bizjetLarge, "GA5C GA6C GA7C GA8C FA6X FA7X FA8X F900 F2TH E545 E550 C700 CL60 CL64 GLEX"),
-            (.turbopropSingle, "PC12 M600 P46T E1000 EPIC TEX2 PC21 PC7 PC9 AT8T AT6T"),
-            (.lightHigh, "C208 KODI DHC2 DHC3 BL8 BL17 CH7A CH7B J3 PA18 PA22 PA12 C72R C77R C82R C82S C82T PC6T P68 BN2P AC50 HUSK"),
-            (.lightLow, "C310 C303 C335 C340 C402 C404 C414 C421 AA1 AA5 S22T COL3 COL4 LNC2 LNC4 DV20 T6 T34P T34T TRIN TB20 TB10 GLAS RV3"),
-            (.helicopter, "R22 R44 R66 B06 B06T B105 B47G B212 B222 B230 B407 B412 B427 B429 B430 B505 AS50 AS55 AS65 AS32 AS3B A109 A119 A139 A149 A169 A189 S61 S64 S65 S70 S76 S92 UH1 UH1Y H60 H64 H47 H46 H53 H53S H500 H160 H269 MD52 MD60 EXPL GAZL NH90 BK17 ALO2 ALO3 LAMA V22 EN28 EN48 G2CA"),
-            (.fighter, "F4 F5 F14 F15 F16 F18 F18H F18S F22 F35 A10 A4 AV8B T38 HAWK EUFI TOR RFAL GRIF MIR2 B1 L39 A37 T37 T45 M346 F104")
+            (.atr72, "AT43 AT44 AT45 AT46 AT72 AT73 AT75 AT76 AT4 AT7 DHC6 DHC7 C212 CN35 C295 C27J D228 SH36 SH33 BN2T L410 AN32 A748 MA60 Y12 M28 SC7 AN28 AN38 CL2T CL2P CVLT E2 C2G AN30 G222 HS74"),
+            (.saab340, "SF34 SB20 B190 JS31 JS32 JS41 SW2 SW3 SW4 E110 E120 D328 J328 BE20 B350 BE9L BE9T BE10 BE99 BE30 C425 C441 MU2 P180 AC90 PAY1 PAY2 PAY3 PAY4 C12 AC80 AC95 AC68 E121 F406 C408 U21 BE9 STAR TBM3 V1 V10 DC3T DC3 JS1 JS3 JS20"),
+            (.bizjet, "E50P E55P BE40 PRM1 PC24 HDJT EA50 SF50 G150 G280 GALX ASTR FA10 FA20 FA50 H25A H25B H25C HA4T C500 C501 C510 C525 C526 C550 C551 C560 C56X C650 C680 C68A C750 WW24 MU30 SBR1 SBR2 C55B LJ23 L29B MU3 Q4 U2"),
+            (.bizjetLarge, "GA5C GA6C GA7C GA8C FA6X FA7X FA8X F900 F2TH E545 E550 C700 CL60 CL64 GLEX GLF7"),
+            (.turbopropSingle, "PC12 M600 P46T E1000 EPIC TEX2 PC21 PC7 PC9 AT8T AT6T K900 EVOT LNP4 M700 B36T AT5T AT3T AT50 SS2T A660 CRES P750 TUCA E314 G12T PZ3T KT1 TLEG E500 HURK"),
+            (.lightHigh, "C208 KODI DHC2 DHC3 BL8 BL17 CH7A CH7B J3 PA18 PA22 PA12 C72R C77R C82R C82S C82T PC6T P68 BN2P AC50 HUSK K100 SM19 DH2T DH3T STLN PC6P"),
+            (.lightLow, "C310 C303 C335 C340 C402 C404 C414 C421 AA1 AA5 S22T COL3 COL4 LNC2 LNC4 DV20 T6 T34P T34T TRIN TB20 TB10 GLAS RV3 G115 G120 F260 Z42 MF17 SIRA Q9 Q1 DRON BTB2 FFLO GLIM"),
+            (.helicopter, "R22 R44 R66 B06 B06T B105 B47G B212 B222 B230 B407 B412 B427 B429 B430 B505 AS50 AS55 AS65 AS32 AS3B A109 A119 A139 A149 A169 A189 S61 S64 S65 S70 S76 S92 UH1 UH1Y H60 H64 H47 H46 H53 H53S H500 H160 H269 MD52 MD60 EXPL GAZL NH90 BK17 ALO2 ALO3 LAMA V22 EN28 EN48 G2CA MI8 MI2 MI24 MI26 MI28 MI17 EH10 LYNX KMAX B214 HUCO KA27 KA32 KA50 KA52 KA62 W3 WZ10 Z9 PUMA TIGR SURN EXEJ FH11 S58T S62 SCOU WASP H12T"),
+            (.fighter, "F4 F5 F14 F15 F16 F18 F18H F18S F22 F35 A10 A4 AV8B T38 HAWK EUFI TOR RFAL GRIF MIR2 B1 L39 A37 T37 T45 M346 F104 AJET L29 T33 FOUG MRF1 JPRO MG15 MG17 MG19 MG21 MG23 MG25 MG29 MG31 M339 M345 F86 TS11 S211 VAMP CL41 HUNT SB39 SB37 SB35 SB05 L159 BT7 SATA STRK SU24 SU25 SU27 SU30 SU34 SU35 SU57 J10 J20 F117 T2 T50 IAR9 K8 VF35 MIR4 JAGR LTNG SNGY")
         ]
         var result: [String: AircraftShape] = [:]
         for (shape, list) in table {
-            for code in list.split(separator: " ") { result[String(code)] = shape }
+            for code in list.split(separator: "") { result[String(code)] = shape }
         }
         return result
     }()
@@ -247,34 +259,4 @@ enum AircraftShape: String, Hashable, CaseIterable, Identifiable {
         ("PIPER", .lightLow), ("CIRRUS", .lightLow), ("MOONEY", .lightLow), ("BONANZA", .lightLow), ("BEECH", .lightLow),
         ("DIAMOND", .lightLow), ("CESSNA", .lightHigh)
     ]
-}
-
-extension Aircraft {
-    var shape: AircraftShape {
-        AircraftShape.resolve(typeCode: typeCode, typeDescription: typeDescription, category: category)
-    }
-
-    var estimatedPitchDegrees: Double {
-        guard
-            let verticalRateFPM,
-            let speedKnots,
-            speedKnots > 20
-        else {
-            return 0
-        }
-
-        let verticalSpeedFeetPerSecond = verticalRateFPM / 60.0
-        let groundSpeedFeetPerSecond = speedKnots * 1.68781
-        let pitchRadians = atan(verticalSpeedFeetPerSecond / groundSpeedFeetPerSecond)
-        let pitchDegrees = pitchRadians * 180.0 / .pi
-
-        return max(-15, min(15, pitchDegrees))
-    }
-
-    var estimatedRollDegrees: Double {
-        guard let headingChangeDegreesPerSecond else { return 0 }
-
-        let roll = headingChangeDegreesPerSecond * 6.0
-        return max(-25, min(25, roll))
-    }
 }

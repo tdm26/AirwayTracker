@@ -1,0 +1,47 @@
+import Foundation
+import XCTest
+@testable import AppLogic
+
+final class AircraftShapeTests: XCTestCase {
+    private func shape(_ code: String?, _ description: String? = nil, category: String? = nil) -> AircraftShape {
+        AircraftShape.resolve(typeCode: code, typeDescription: description, category: category)
+    }
+
+    func testTypeCodes() {
+        let expected: [(String, AircraftShape)] = [
+            ("E75L", .e175), ("CRJ9", .crj900), ("CRJ7", .crj700), ("B738", .b737), ("B38M", .b737), ("A21N", .a321),
+            ("B77W", .b777), ("K35R", .kc135), ("C17", .c17), ("P8", .b737), ("C172", .lightHigh), ("C208", .lightHigh),
+            ("C25A", .bizjet), ("GLF5", .bizjetLarge), ("BE20", .saab340), ("P28A", .lightLow), ("SR22", .lightLow),
+            ("EC35", .helicopter), ("H60", .helicopter), ("F100", .md80)
+        ]
+        for (code, want) in expected { XCTAssertEqual(shape(code), want, code) }
+    }
+
+    func testDescriptionsWhenTheCodeIsMissing() {
+        XCTAssertEqual(shape(nil, "BOEING 737-800"), .b737)
+        XCTAssertEqual(shape(nil, "Embraer RJ145"), .e145)
+        XCTAssertEqual(shape(nil, "EMBRAER ERJ-170-200"), .e175)
+        XCTAssertEqual(shape(nil, "Canadair Regional Jet 900"), .crj900)
+        XCTAssertEqual(shape(nil, nil, category: "A7"), .helicopter)
+        XCTAssertEqual(shape(nil), .a320)
+    }
+
+    /// The name must not win over the code: "PUMA" holds "A330", "Hawker Hunter" is no business jet.
+    func testNamesThatLookLikeOtherPlanes() {
+        XCTAssertEqual(shape("PUMA", "AEROSPATIALE SA-330 Puma"), .helicopter)
+        XCTAssertEqual(shape("HUNT", "HAWKER Hunter"), .fighter)
+        XCTAssertEqual(shape("SB39", "SAAB 39 Gripen"), .fighter)
+        XCTAssertEqual(shape("L159", "AERO L-159 Albatros 2"), .fighter)
+    }
+
+    func testEveryShapeHasItsPictures() {
+        let folder = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("../../../Airwaytracker/Resources/Models/AircraftSprites")
+            .standardizedFileURL
+        for shape in AircraftShape.allCases {
+            let file = folder.appendingPathComponent("\(shape.rawValue).planes")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), shape.rawValue)
+        }
+    }
+}

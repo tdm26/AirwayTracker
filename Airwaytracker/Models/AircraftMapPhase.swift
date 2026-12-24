@@ -168,3 +168,33 @@ extension Aircraft {
         return Units.altitude(feet: altitude, flightLevels: true, roundTo100: true)
     }
 }
+
+extension Aircraft {
+    var shape: AircraftShape {
+        AircraftShape.resolve(typeCode: typeCode, typeDescription: typeDescription, category: category)
+    }
+
+    var estimatedPitchDegrees: Double {
+        guard
+            let verticalRateFPM,
+            let speedKnots,
+            speedKnots > 20
+        else {
+            return 0
+        }
+
+        let verticalSpeedFeetPerSecond = verticalRateFPM / 60.0
+        let groundSpeedFeetPerSecond = speedKnots * 1.68781
+        let pitchRadians = atan(verticalSpeedFeetPerSecond / groundSpeedFeetPerSecond)
+        let pitchDegrees = pitchRadians * 180.0 / .pi
+
+        return max(-15, min(15, pitchDegrees))
+    }
+
+    var estimatedRollDegrees: Double {
+        guard let headingChangeDegreesPerSecond else { return 0 }
+
+        let roll = headingChangeDegreesPerSecond * 6.0
+        return max(-25, min(25, roll))
+    }
+}
