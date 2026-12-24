@@ -550,11 +550,13 @@ private enum RampRouteEstimator {
 // touches down, when it'll be at the gate, and which way it's coming in from.
 // Times come from the best source available, in this order:
 //   1. Live radar (ADS-B position, speed and distance to BGR)
-//   2. FlightStats estimated runway / gate arrival
-//   3. The arrivals board's revised time, then the scheduled time
+//   2. What radar last saw: a landing, or the last good landing time
+//   3. FlightStats estimated runway / gate arrival
+//   4. The arrivals board's revised time, then the scheduled time
 
 enum RampTimeSource: String {
     case live = "Live radar"
+    case lastRadar = "Last radar contact"
     case flightStats = "FlightStats"
     case board = "Arrivals board"
     case schedule = "Schedule"
@@ -626,6 +628,7 @@ enum RampArrivalPlanner {
     static func plan(
         now: Date,
         live: RampLiveInput?,
+        lastRadar: RadarArrivalEstimate? = nil,
         flightStats: FlightStatsArrivalEstimate?,
         boardTime: Date?,
         boardTimeIsRevised: Bool,
@@ -649,7 +652,7 @@ enum RampArrivalPlanner {
         var stage: ArrivalStage
         var landingTime: Date?
         var gateTime: Date?
-        let source: RampTimeSource
+        var source: RampTimeSource
 
         if let live, live.phase != .stale {
             source = .live
@@ -698,6 +701,29 @@ enum RampArrivalPlanner {
             if gateTime == nil, let landingTime {
                 gateTime = landingTime.addingTimeInterval(typicalTaxi)
             }
+        } else if case .landed(let touchdown, let seen)? = lastRadar,
+                  seen || flightStats?.isActual != true {
+            // Many planes switch their transponder off at the gate, so losing
+            // one after it landed means it's parked.
+            source = seen ? .live : .lastRadar
+            landingTime = touchdown
+            let parkedAt = touchdown.addingTimeInterval(typicalTaxi)
+            gateTime = parkedAt
+            stage = now < parkedAt ? .taxiing : .atGate
+        } else if case .expected(let landing)? = lastRadar,
+                  flightStats?.isActual != true,
+                  !remarks.uppercased().contains("LANDED"), !remarks.uppercased().contains("ARRIVED") {
+            source = .lastRadar
+            landingTime = landing
+            gateTime = landing.addingTimeInterval(typicalTaxi)
+            let remaining = landing.timeIntervalSince(now)
+            if remaining <= finalWindow {
+                stage = .finalApproach
+            } else if remaining <= approachingWindow {
+                stage = .approaching
+            } else {
+                stage = .enroute
+            }
         } else {
             // No usable live position: estimate from the published times.
             if let fs = flightStats, isPlausible(fs.time, near: boardTime) {
@@ -718,8 +744,22 @@ enum RampArrivalPlanner {
                 source = .schedule
             }
 
+            // Radar still sees it on the ground at its origin, so a published
+            // time earlier than it could fly here is out of date.
+            var isWaitingAtOrigin = false
+            if case .notBefore(let earliest)? = lastRadar {
+                isWaitingAtOrigin = true
+                if let published = landingTime, earliest.timeIntervalSince(published) > 10 * 60 {
+                    source = .lastRadar
+                    landingTime = earliest
+                    gateTime = earliest.addingTimeInterval(typicalTaxi)
+                }
+            }
+
             let upperRemarks = remarks.uppercased()
-            if upperRemarks.contains("ARRIVED") || (flightStats?.isActual == true && flightStats?.isRunwayTime == false) {
+            if isWaitingAtOrigin {
+                stage = .scheduled
+            } else if upperRemarks.contains("ARRIVED") || (flightStats?.isActual == true && flightStats?.isRunwayTime == false) {
                 stage = .atGate
             } else if upperRemarks.contains("LANDED") || (flightStats?.isActual == true) {
                 stage = .landed

@@ -77,9 +77,10 @@ enum RampBoard {
     /// Live radar / FlightStats times the flight cards worked out recently
     /// (saved for the widget) win over the board's own estimate.
     static func arrivals(from fetcher: FlightFetcher, now: Date = Date()) -> [RampArrival] {
+        let bestSources = [RampTimeSource.live, .lastRadar, .flightStats].map(\.rawValue)
         let liveByID: [String: NextArrivalItem] = Dictionary(
             (NextArrivalsWidgetShared.load()?.items ?? [])
-                .filter { $0.source == RampTimeSource.live.rawValue || $0.source == RampTimeSource.flightStats.rawValue }
+                .filter { bestSources.contains($0.source) }
                 .map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )

@@ -63,11 +63,11 @@ final class NextArrivalsWidgetFeed {
         subscriptions[key] = Subscription(fetcher: fetcher, cancellable: cancellable)
     }
 
-    /// A flight card worked out its stage. Only live-radar and FlightStats times
+    /// A flight card worked out its stage. Only radar and FlightStats times
     /// are better than what the board gives us, so only those are kept.
     func cardUpdated(flight: Flight, trackID: String, origin: String, snapshot: RampArrivalSnapshot) {
         guard flight.isArrival,
-              snapshot.source == .live || snapshot.source == .flightStats else { return }
+              [.live, .lastRadar, .flightStats].contains(snapshot.source) else { return }
 
         let item = makeItem(flight: flight, trackID: trackID, origin: origin, snapshot: snapshot)
         if liveItems[trackID]?.item == item { return }
