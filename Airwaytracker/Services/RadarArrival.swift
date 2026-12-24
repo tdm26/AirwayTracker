@@ -65,14 +65,19 @@ struct RadarArrivalMemory: Equatable {
     /// Flights rarely land this long before the published time.
     static let earliestArrival: TimeInterval = 45 * 60
 
+    /// Unloading and loading a regional jet between trips, at its quickest.
+    static let quickTurn: TimeInterval = 30 * 60
+
     private(set) var landedAt: Date?
     private var expected: (landing: Date, seenAt: Date, distanceNM: Double)?
     private var waiting: (landing: Date, seenAt: Date)?
+    private var earlierTrip: (landsAtOrigin: Date, seenAt: Date)?
 
     static func == (lhs: RadarArrivalMemory, rhs: RadarArrivalMemory) -> Bool {
         lhs.landedAt == rhs.landedAt
             && lhs.expected?.landing == rhs.expected?.landing
             && lhs.waiting?.landing == rhs.waiting?.landing
+            && lhs.earlierTrip?.landsAtOrigin == rhs.earlierTrip?.landsAtOrigin
     }
 
     /// Nothing turns around this fast, so a plane back in the air sooner than
@@ -87,6 +92,7 @@ struct RadarArrivalMemory: Equatable {
         }
         expected = (landing, now, distanceNM)
         waiting = nil
+        earlierTrip = nil
     }
 
     /// The plane is on the ground here. Unless radar caught the landing itself,
@@ -111,6 +117,21 @@ struct RadarArrivalMemory: Equatable {
         guard landedAt == nil, expected == nil else { return }
         let taxi = isTaxiing ? Self.taxiOutTime / 2 : Self.taxiOutTime
         waiting = (now.addingTimeInterval(taxi + flightTime), now)
+        earlierTrip = nil
+    }
+
+    /// The plane is still flying its earlier trip into this flight's origin.
+    mutating func noteFlyingToOrigin(timeToOrigin: TimeInterval, flightTime: TimeInterval, now: Date) {
+        guard landedAt == nil, expected == nil else { return }
+        let landsAtOrigin = now.addingTimeInterval(timeToOrigin)
+        earlierTrip = (landsAtOrigin, now)
+        waiting = (landsAtOrigin.addingTimeInterval(Self.quickTurn + Self.taxiOutTime + flightTime), now)
+    }
+
+    /// When the plane lands at the origin, while it's still on its way there.
+    func landsAtOrigin(now: Date) -> Date? {
+        guard let earlierTrip, now.timeIntervalSince(earlierTrip.seenAt) <= 5 * 60 else { return nil }
+        return earlierTrip.landsAtOrigin
     }
 
     /// The best radar-based answer when there's no live position right now.

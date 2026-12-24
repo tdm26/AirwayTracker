@@ -3361,6 +3361,16 @@
         }
       }
     },
+    "Plane still flying to %@, lands there about %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El avión aún vuela a %1$@ y aterriza allí hacia las %2$@"
+          }
+        }
+      }
+    },
     "Play": {
       "localizations": {
         "es": {
