@@ -31,10 +31,10 @@ struct TurnChecklistSheet: View {
                     }
 
                     Section("Bags") {
-                        bagStepper("Off", value: record.bagsOff) { count in
+                        bagStepper("Unloaded", value: record.bagsOff) { count in
                             store.modify(recordID) { $0.bagsOff = count }
                         }
-                        bagStepper("On", value: record.bagsOn) { count in
+                        bagStepper("Loaded", value: record.bagsOn) { count in
                             store.modify(recordID) { $0.bagsOn = count }
                         }
                     }

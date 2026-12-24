@@ -2941,32 +2941,12 @@
         }
       }
     },
-    "Off": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descargadas"
-          }
-        }
-      }
-    },
     "Offline Data": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Datos sin conexión"
-          }
-        }
-      }
-    },
-    "On": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cargadas"
           }
         }
       }
@@ -4516,7 +4496,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este turno se eliminó."
+            "value": "Esta escala se eliminó."
           }
         }
       }
@@ -5277,6 +5257,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "· Revisado %@"
+          }
+        }
+      }
+    },
+    "Unloaded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargadas"
+          }
+        }
+      }
+    },
+    "Loaded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargadas"
           }
         }
       }
