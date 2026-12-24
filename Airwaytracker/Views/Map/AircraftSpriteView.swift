@@ -6,8 +6,20 @@
 //  3D one. Rotate the map and it turns; tilt the map and you see its side.
 //
 
+import MapKit
 import SwiftUI
 import simd
+
+/// Which way a map is turned and tilted, so its planes can follow. Changes
+/// only by a whole degree of turn or 5 degrees of tilt, to redraw less.
+struct MapCameraAngle: Equatable {
+    var heading: Double = 0
+    var pitch: Double = 0
+
+    func following(_ camera: MapCamera) -> MapCameraAngle {
+        MapCameraAngle(heading: camera.heading.rounded(), pitch: (camera.pitch / 5).rounded() * 5)
+    }
+}
 
 struct AircraftSpriteView: View {
     let model: AircraftModelDescriptor
@@ -52,9 +64,13 @@ struct AircraftSpriteView: View {
 }
 
 extension AircraftSpriteView {
-    /// Seen from straight above, on a north-up map.
-    init(aircraft: Aircraft) {
-        self.init(model: aircraft.modelDescriptor, headingDegrees: aircraft.displayHeading ?? 0)
+    /// On a map; north-up and flat unless its camera angle is given.
+    init(aircraft: Aircraft, map: MapCameraAngle = MapCameraAngle()) {
+        self.init(
+            model: aircraft.modelDescriptor,
+            headingDegrees: (aircraft.displayHeading ?? 0) - map.heading,
+            camera: .map(pitchDegrees: map.pitch)
+        )
     }
 
     /// The way it looks from the ground. `line` points from the person to the

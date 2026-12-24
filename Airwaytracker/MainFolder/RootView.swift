@@ -133,6 +133,8 @@ enum ScreenshotMode {
         #if DEBUG
         case "planesTilted": AircraftMarkerSampleView(tilt: 55)
         case "planesFlat": AircraftMarkerSampleView(tilt: 0)
+        case "planesFar": AircraftMarkerSampleView(tilt: 0, distance: 500_000)
+        case "planesGate": AircraftMarkerSampleView(tilt: 0, distance: 1_500, isOnImagery: true)
         #endif
         default: Text(verbatim: "Unknown screen: \(screen)")
         }

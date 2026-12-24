@@ -40,5 +40,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # Typing mistakes in any app file. Not a compile: that needs a Mac.
+      - name: Check Swift syntax
+        run: git -c safe.directory='*' ls-files -z '*.swift' | xargs -0 swiftc -frontend -parse
       - run: swift test
         working-directory: LogicTests

@@ -76,6 +76,7 @@ struct FullAircraftMapView: View {
     @Environment(\.dismiss) private var dismiss
     // Held in state (not .constant) so the user can pan and zoom the full map.
     @State private var position: MapCameraPosition
+    @State private var angle = MapCameraAngle()
 
     init(aircraft: Aircraft) {
         self.aircraft = aircraft
@@ -94,10 +95,14 @@ struct FullAircraftMapView: View {
 
                         Annotation(aircraft.callsign ?? aircraft.icao24,
                                    coordinate: aircraft.coordinate) {
-                            AircraftSpriteView(aircraft: aircraft)
+                            AircraftSpriteView(aircraft: aircraft, map: angle)
                                 .frame(width: 64, height: 64)
                                 .shadow(color: .black.opacity(0.3), radius: 3, x: 0, y: 2)
                         }
+                    }
+                    .onMapCameraChange(frequency: .continuous) { context in
+                        let next = angle.following(context.camera)
+                        if next != angle { angle = next }
                     }
                 } else {
                     LegacyFullMap(aircraft: aircraft)

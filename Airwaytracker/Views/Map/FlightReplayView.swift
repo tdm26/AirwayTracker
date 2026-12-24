@@ -26,6 +26,7 @@ struct FlightReplayView: View {
     @State private var speed: ReplaySpeed = .x60
     @State private var followPlane = false
     @State private var cameraPosition: MapCameraPosition = .automatic
+    @State private var angle = MapCameraAngle()
 
     private var history: FlightHistory? { historyService.history(for: icao24) }
     private var loadState: FlightHistoryService.LoadState { historyService.state(for: icao24) }
@@ -120,7 +121,11 @@ struct FlightReplayView: View {
 
             if let point {
                 Annotation("", coordinate: point.coordinate) {
-                    AircraftSpriteView(model: model, headingDegrees: history.heading(at: time))
+                    AircraftSpriteView(
+                        model: model,
+                        headingDegrees: history.heading(at: time) - angle.heading,
+                        camera: .map(pitchDegrees: angle.pitch)
+                    )
                         .frame(width: 58, height: 58)
                         .shadow(color: .black.opacity(0.35), radius: 3, x: 0, y: 2)
                         .accessibilityElement()
@@ -129,6 +134,10 @@ struct FlightReplayView: View {
             }
         }
         .mapStyle(.standard(elevation: .flat))
+        .onMapCameraChange(frequency: .continuous) { context in
+            let next = angle.following(context.camera)
+            if next != angle { angle = next }
+        }
         .overlay(alignment: .topTrailing) {
             Button {
                 followPlane.toggle()

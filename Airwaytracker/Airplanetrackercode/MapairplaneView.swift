@@ -273,6 +273,9 @@ struct MapairplaneView: View {
     @State private var showingSkyView = false
     @State private var mapCameraHeadingDegrees: Double = 0
     @State private var mapCameraPitchDegrees: Double = 0
+    /// Map scale, which sets how big the planes are drawn (PlaneMapZoom).
+    @State private var mapMetersPerPoint: Double = 337
+    @State private var mapHeight: Double = 800
     /// Last camera center/distance, kept in a plain object so panning
     /// doesn't redraw the whole screen every frame.
     @State private var lastMapCamera = LastMapCamera()
@@ -863,6 +866,8 @@ struct MapairplaneView: View {
                 Annotation(aircraft.callsign ?? aircraft.icao24, coordinate: aircraft.coordinate) {
                     aircraftButton(for: aircraft)
                 }
+                // The picked plane has its own label with the callsign in it.
+                .annotationTitles(selectedAircraftID == aircraft.icao24 ? .hidden : .automatic)
             }
         }
         .mapStyle(currentMapStyle)
@@ -894,6 +899,7 @@ struct MapairplaneView: View {
             if roundedPitch != mapCameraPitchDegrees {
                 mapCameraPitchDegrees = roundedPitch
             }
+            updateMapScale(cameraDistance: context.camera.distance)
             lastMapCamera.center = context.camera.centerCoordinate
             lastMapCamera.distance = context.camera.distance
             let roundedCameraHeading = Int(round(mapCameraHeadingDegrees))
@@ -911,6 +917,10 @@ struct MapairplaneView: View {
             // Start the radar where the map is now, not where it was last time.
             radarCamera.center = lastMapCamera.center
             radarCamera.distance = lastMapCamera.distance
+        }
+        .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { height in
+            mapHeight = height
+            updateMapScale(cameraDistance: lastMapCamera.distance)
         }
         .ignoresSafeArea()
     }
@@ -1307,6 +1317,8 @@ struct MapairplaneView: View {
                 mapPitchDegrees: mapCameraPitchDegrees,
                 isSelected: isSelected,
                 prefers3D: shouldUse3DMarker(for: aircraft),
+                metersPerPoint: mapMetersPerPoint,
+                isOnImagery: mapStyle != "Standard",
                 routeText: isSelected ? selectedRoute?.label : nil
             )
         }
@@ -1359,6 +1371,11 @@ struct MapairplaneView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(pin.isOrigin ? "From" : "To") \(pin.airport.name)")
+    }
+
+    private func updateMapScale(cameraDistance: Double) {
+        let scale = PlaneMapZoom.metersPerPoint(cameraDistance: cameraDistance, viewHeight: mapHeight)
+        if scale != mapMetersPerPoint { mapMetersPerPoint = scale }
     }
 
     private func shouldUse3DMarker(for aircraft: Aircraft) -> Bool {
