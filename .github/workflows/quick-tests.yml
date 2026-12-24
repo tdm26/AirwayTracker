@@ -10,6 +10,8 @@ on:
       - "Airwaytracker/RampTools/**"
       - "Shared/**"
       - "Airwaytracker/Flashcard/**"
+      - "Airwaytracker/BagTagCode/**"
+      - "Airwaytracker/SignUp-Login/**"
       - "Airwaytracker/Services/**"
       - "Airwaytracker/Models/**"
       - "Airwaytracker/Resources/AircraftDatabase.bin"

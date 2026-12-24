@@ -118,7 +118,13 @@ final class FavoritesStore: ObservableObject {
     func ingest(_ fetcher: FlightFetcher) {
         let today = fetcher.arrivals.filter { Self.airportCalendar.isDateInToday($0.date) }
             + fetcher.departures.filter { Self.airportCalendar.isDateInToday($0.date) }
-        guard !today.isEmpty else { return }
+        guard !today.isEmpty else {
+            // No flights loaded for today: keep what we have, unless it's
+            // yesterday's, which would show last night's "Landed" as today.
+            let current = todayStatus.filter { Self.airportCalendar.isDateInToday($0.value.date) }
+            if current != todayStatus { todayStatus = current }
+            return
+        }
 
         var result: [String: FavoriteBoardStatus] = [:]
         for favorite in favorites {

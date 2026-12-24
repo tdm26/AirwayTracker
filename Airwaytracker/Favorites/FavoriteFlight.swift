@@ -74,7 +74,10 @@ struct FavoriteFlight: Identifiable, Equatable {
     func matches(_ flight: Flight) -> Bool {
         flight.isArrival == isArrival
             && flight.flightNumber == flightNumber
-            && AirlineCodes.short(for: flight.airline) == airlineCode
+            // Piedmont and Envoy take turns flying American's flights, so compare
+            // the airline the flight is sold under.
+            && AirlineCodes.marketing(for: AirlineCodes.short(for: flight.airline))
+                == AirlineCodes.marketing(for: airlineCode)
     }
 }
 

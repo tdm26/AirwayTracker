@@ -12,6 +12,9 @@ import FirebaseAuth
 struct SignUpView: View {
     @Binding var isLoggedIn: Bool
     @Binding var showLogin: Bool
+    /// Called with the email and what to tell the person, so the login screen
+    /// can show it. This screen closes too fast for a message of its own.
+    var onAccountCreated: (_ email: String, _ message: String) -> Void = { _, _ in }
     
     @Environment(\.presentationMode) var presentationMode
 
@@ -21,8 +24,7 @@ struct SignUpView: View {
     @State private var errorMessage: String?
     @State private var isPasswordVisible = false
     @State private var isConfirmPasswordVisible = false
-    @State private var showToast = false
-    @State private var toastMessage = ""
+    @State private var isSigningUp = false
 
     @StateObject private var videoPlayerLooper = VideoPlayerLooper(videoName: "airplane-uhd_3840_2160_25fps", videoExtension: "mp4")
 
@@ -56,7 +58,7 @@ struct SignUpView: View {
                             .shadow(color: AppTheme.accent.opacity(0.5), radius: 16, x: 0, y: 8)
                             .padding(.bottom, 10)
                             .accessibilityHidden(true)
-                        Text("uWired")
+                        Text(verbatim: "Airwaytracker")
                             .font(AppTheme.Typography.display)
                             .foregroundColor(.white)
                         Text("Create Account")
@@ -67,7 +69,7 @@ struct SignUpView: View {
 
                     VStack(spacing: 14) {
                         AuthField(systemImage: "envelope.fill") {
-                            TextField("Email or Username", text: $email)
+                            TextField("Email", text: $email)
                                 .keyboardType(.emailAddress)
                                 .textContentType(.username)
                                 .autocapitalization(.none)
@@ -121,13 +123,18 @@ struct SignUpView: View {
                                 await signUp()
                             }
                         } label: {
-                            Text("Sign Up")
+                            if isSigningUp {
+                                ProgressView().tint(.white)
+                            } else {
+                                Text("Sign Up")
+                            }
                         }
                         .buttonStyle(.appPrimary)
+                        .disabled(isSigningUp)
 
                         if let errorMessage = errorMessage {
                             Label {
-                                Text(errorMessage)
+                                Text(localizing: errorMessage)
                             } icon: {
                                 Image(systemName: "exclamationmark.circle.fill")
                             }
@@ -167,28 +174,6 @@ struct SignUpView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-
-            if showToast {
-                VStack {
-                    Spacer()
-                    Text(localizing: toastMessage)
-                        .font(.footnote)
-                        .padding()
-                        // Was white text on a white background, unreadable in any mode.
-                        .background(.black.opacity(0.85), in: Capsule())
-                        .foregroundColor(.white)
-                        .padding(.bottom, 30)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                        .onAppear {
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                                withAnimation {
-                                    showToast = false
-                                }
-                            }
-                        }
-                }
-                .animation(.easeInOut, value: showToast)
-            }
         }
     }
 
@@ -198,22 +183,30 @@ struct SignUpView: View {
             return
         }
 
-        guard !email.isEmpty, !password.isEmpty else {
+        let address = SignInMessages.cleaned(email)
+        guard !address.isEmpty, !password.isEmpty else {
             errorMessage = "Please fill in all fields."
             return
         }
 
+        isSigningUp = true
+        defer { isSigningUp = false }
+        errorMessage = nil
         do {
-            let result = try await Auth.auth().createUser(withEmail: email, password: password)
-            let user = result.user
-            try await user.sendEmailVerification()
-            toastMessage = "Verification email sent! Please check your inbox."
-            withAnimation { showToast = true }
-            // Optional: Log out user after sign-up and require email verification before logging in
-            try Auth.auth().signOut()
+            let user = try await Auth.auth().createUser(withEmail: address, password: password).user
+            // The account exists from here on, so a failed email must not look
+            // like a failed sign-up: logging in offers to send it again.
+            var message = "Account created. Open the link in the email we sent you, then log in."
+            do {
+                try await user.sendEmailVerification()
+            } catch {
+                message = "Account created, but the verification email didn't send. Log in to send it again."
+            }
+            try? Auth.auth().signOut()
+            onAccountCreated(address, message)
             presentationMode.wrappedValue.dismiss()
         } catch {
-            errorMessage = "Sign Up failed: \(error.localizedDescription)"
+            errorMessage = SignInMessages.text(for: error)
         }
     }
 }

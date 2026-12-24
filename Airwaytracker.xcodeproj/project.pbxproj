@@ -64,10 +64,13 @@
 		8CB3AB342F2AFE1E00C16CEC /* AircraftDataFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB332F2AFE1E00C16CEC /* AircraftDataFetcher.swift */; };
 		8CB3AB372F2AFE8100C16CEC /* BorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB362F2AFE8100C16CEC /* BorderView.swift */; };
 		8CB3AB392F2AFE8500C16CEC /* BarcodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB382F2AFE8500C16CEC /* BarcodeView.swift */; };
+		80B86558D1B6A85800EF3750 /* BagTagReaderCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF1C99CBA036551633793052 /* BagTagReaderCard.swift */; };
+		2B1956A01C704C5FCA6789D9 /* BagTagNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04F09AB62FFE3D734E4670A1 /* BagTagNumber.swift */; };
 		8CB3AB3B2F2AFE8900C16CEC /* BagTagView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB3A2F2AFE8900C16CEC /* BagTagView.swift */; };
 		8CB3AB3E2F2AFEC400C16CEC /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB3D2F2AFEC400C16CEC /* HomeView.swift */; };
 		8CB3AB402F2AFEC900C16CEC /* SignUpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB3F2F2AFEC900C16CEC /* SignUpView.swift */; };
 		8CB3AB422F2AFECC00C16CEC /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB412F2AFECC00C16CEC /* LoginView.swift */; };
+		88344737371EDC400CCFBCE3 /* SignInMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = C955517D2747E03A06C94FF8 /* SignInMessages.swift */; };
 		8CB3AB442F2AFED000C16CEC /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB432F2AFED000C16CEC /* ProfileView.swift */; };
 		8CB3AB482F2AFF2100C16CEC /* FlashcardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB472F2AFF2100C16CEC /* FlashcardsView.swift */; };
 		8CB3AB4A2F2AFF2500C16CEC /* AddFlashcardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3AB492F2AFF2500C16CEC /* AddFlashcardView.swift */; };
@@ -271,10 +274,13 @@
 		8CB3AB332F2AFE1E00C16CEC /* AircraftDataFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftDataFetcher.swift; sourceTree = "<group>"; };
 		8CB3AB362F2AFE8100C16CEC /* BorderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BorderView.swift; sourceTree = "<group>"; };
 		8CB3AB382F2AFE8500C16CEC /* BarcodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeView.swift; sourceTree = "<group>"; };
+		CF1C99CBA036551633793052 /* BagTagReaderCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BagTagReaderCard.swift; sourceTree = "<group>"; };
+		04F09AB62FFE3D734E4670A1 /* BagTagNumber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BagTagNumber.swift; sourceTree = "<group>"; };
 		8CB3AB3A2F2AFE8900C16CEC /* BagTagView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BagTagView.swift; sourceTree = "<group>"; };
 		8CB3AB3D2F2AFEC400C16CEC /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		8CB3AB3F2F2AFEC900C16CEC /* SignUpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignUpView.swift; sourceTree = "<group>"; };
 		8CB3AB412F2AFECC00C16CEC /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		C955517D2747E03A06C94FF8 /* SignInMessages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInMessages.swift; sourceTree = "<group>"; };
 		8CB3AB432F2AFED000C16CEC /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		8CB3AB472F2AFF2100C16CEC /* FlashcardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlashcardsView.swift; sourceTree = "<group>"; };
 		8CB3AB492F2AFF2500C16CEC /* AddFlashcardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddFlashcardView.swift; sourceTree = "<group>"; };
@@ -528,6 +534,8 @@
 			children = (
 				8CB3AB362F2AFE8100C16CEC /* BorderView.swift */,
 				8CB3AB382F2AFE8500C16CEC /* BarcodeView.swift */,
+				CF1C99CBA036551633793052 /* BagTagReaderCard.swift */,
+				04F09AB62FFE3D734E4670A1 /* BagTagNumber.swift */,
 				8CB3AB3A2F2AFE8900C16CEC /* BagTagView.swift */,
 			);
 			path = BagTagCode;
@@ -539,6 +547,7 @@
 				8CB3AB3D2F2AFEC400C16CEC /* HomeView.swift */,
 				8CB3AB3F2F2AFEC900C16CEC /* SignUpView.swift */,
 				8CB3AB412F2AFECC00C16CEC /* LoginView.swift */,
+				C955517D2747E03A06C94FF8 /* SignInMessages.swift */,
 				8CB3AB432F2AFED000C16CEC /* ProfileView.swift */,
 			);
 			path = "SignUp-Login";
@@ -1196,7 +1205,10 @@
 				8CB3AB152F2AF3D200C16CEC /* TakeoffAirplaneView.swift in Sources */,
 				8CB3AB5E2F2AFF9000C16CEC /* FlightRow.swift in Sources */,
 				8CB3AB422F2AFECC00C16CEC /* LoginView.swift in Sources */,
+				88344737371EDC400CCFBCE3 /* SignInMessages.swift in Sources */,
 				8CB3AB392F2AFE8500C16CEC /* BarcodeView.swift in Sources */,
+				80B86558D1B6A85800EF3750 /* BagTagReaderCard.swift in Sources */,
+				2B1956A01C704C5FCA6789D9 /* BagTagNumber.swift in Sources */,
 				8CB3AB662F2AFFAA00C16CEC /* AircraftFetcher.swift in Sources */,
 				8CB3AB5A2F2AFF8600C16CEC /* Flight.swift in Sources */,
 				8CB3AB622F2AFF9800C16CEC /* AircraftInfo.swift in Sources */,

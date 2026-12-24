@@ -221,6 +221,16 @@
         }
       }
     },
+    "10 digits, or AA 855606": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "10 dígitos, o AA 855606"
+          }
+        }
+      }
+    },
     "10 min": {
       "localizations": {
         "es": {
@@ -237,6 +247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Formato de 24 horas"
+          }
+        }
+      }
+    },
+    "A normal checked bag.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una maleta facturada normal."
           }
         }
       }
@@ -297,6 +317,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cuenta"
+          }
+        }
+      }
+    },
+    "Account created, but the verification email didn't send. Log in to send it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta creada, pero no se envió el correo de verificación. Inicia sesión para enviarlo de nuevo."
+          }
+        }
+      }
+    },
+    "Account created. Open the link in the email we sent you, then log in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta creada. Abre el enlace del correo que te enviamos y luego inicia sesión."
           }
         }
       }
@@ -457,6 +497,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Coincidencia de aerolínea"
+          }
+        }
+      }
+    },
+    "Airline not in the app's list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La aerolínea no está en la lista de la app"
+          }
+        }
+      }
+    },
+    "Airline number": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número de aerolínea"
           }
         }
       }
@@ -837,6 +897,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Etiqueta de equipaje"
+          }
+        }
+      }
+    },
+    "Bag number": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número de maleta"
           }
         }
       }
@@ -1601,6 +1671,16 @@
         }
       }
     },
+    "Email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correo electrónico"
+          }
+        }
+      }
+    },
     "Email Not Verified": {
       "localizations": {
         "es": {
@@ -1767,6 +1847,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mirando al %@"
+          }
+        }
+      }
+    },
+    "Fallback tag": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etiqueta de respaldo"
           }
         }
       }
@@ -2421,6 +2511,16 @@
         }
       }
     },
+    "Interline tag": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etiqueta interlineal"
+          }
+        }
+      }
+    },
     "Invalid barcode": {
       "localizations": {
         "es": {
@@ -2911,6 +3011,16 @@
         }
       }
     },
+    "No connection. Check your signal and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin conexión. Revisa tu señal y vuelve a intentarlo."
+          }
+        }
+      }
+    },
     "No favorites yet": {
       "localizations": {
         "es": {
@@ -3391,6 +3501,16 @@
         }
       }
     },
+    "Pick a longer password, at least 6 characters.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una contraseña más larga, de al menos 6 caracteres."
+          }
+        }
+      }
+    },
     "Pick your home airport": {
       "localizations": {
         "es": {
@@ -3477,6 +3597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preferencias"
+          }
+        }
+      }
+    },
+    "Printed ahead of time for when the bag system is down. Check the flight and destination on the tag.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impresa de antemano para cuando falla el sistema de equipaje. Revisa el vuelo y el destino en la etiqueta."
           }
         }
       }
@@ -3661,6 +3791,16 @@
         }
       }
     },
+    "Read a Tag Number": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leer un número de etiqueta"
+          }
+        }
+      }
+    },
     "Read the Privacy Policy": {
       "localizations": {
         "es": {
@@ -3707,6 +3847,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Actualizar el clima"
+          }
+        }
+      }
+    },
+    "Regular tag": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etiqueta normal"
           }
         }
       }
@@ -3887,6 +4037,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pistas"
+          }
+        }
+      }
+    },
+    "Rush tag": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etiqueta urgente (rush)"
           }
         }
       }
@@ -4121,6 +4281,16 @@
         }
       }
     },
+    "Send Again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar de nuevo"
+          }
+        }
+      }
+    },
     "Send crash reports": {
       "localizations": {
         "es": {
@@ -4227,6 +4397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vuelos compartidos"
+          }
+        }
+      }
+    },
+    "Short form": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forma corta"
           }
         }
       }
@@ -4701,6 +4881,26 @@
         }
       }
     },
+    "That doesn't look like an email address.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eso no parece un correo electrónico."
+          }
+        }
+      }
+    },
+    "That email and password don't match an account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese correo y contraseña no coinciden con ninguna cuenta."
+          }
+        }
+      }
+    },
     "The airline hasn't assigned a plane to this flight yet. That usually happens the day before or a few hours ahead. Check back closer to departure.": {
       "localizations": {
         "es": {
@@ -4727,6 +4927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "La app guarda el último panel de vuelos, el clima y las fotos de aviones para seguir funcionando con mala señal."
+          }
+        }
+      }
+    },
+    "The city the bag started from.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La ciudad donde empezó el viaje de la maleta."
           }
         }
       }
@@ -4801,12 +5011,52 @@
         }
       }
     },
+    "The six-character booking code. The airline uses it to look up the trip.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de reserva de seis caracteres. La aerolínea lo usa para buscar el viaje."
+          }
+        }
+      }
+    },
+    "There is already an account with that email. Log in instead.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya existe una cuenta con ese correo. Inicia sesión."
+          }
+        }
+      }
+    },
     "This Month": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Este mes"
+          }
+        }
+      }
+    },
+    "This account has been turned off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cuenta está desactivada."
+          }
+        }
+      }
+    },
+    "This bag missed its flight and is being sent on without its owner.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta maleta perdió su vuelo y se envía sin su dueño."
           }
         }
       }
@@ -4971,6 +5221,16 @@
         }
       }
     },
+    "Too many tries. Wait a few minutes and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
+          }
+        }
+      }
+    },
     "Top Aircraft": {
       "localizations": {
         "es": {
@@ -5077,6 +5337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tipo de avión"
+          }
+        }
+      }
+    },
+    "Type the number printed under the barcode.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el número impreso debajo del código de barras."
           }
         }
       }
@@ -5197,6 +5467,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se usa para el manejo y la ruta del equipaje de la aerolínea."
+          }
+        }
+      }
+    },
+    "Used for bags that travel on more than one airline.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se usa para maletas que viajan con más de una aerolínea."
+          }
+        }
+      }
+    },
+    "Verification email sent. Check your inbox and your spam folder.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correo de verificación enviado. Revisa tu bandeja de entrada y la carpeta de spam."
           }
         }
       }

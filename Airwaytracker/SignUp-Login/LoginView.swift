@@ -10,12 +10,17 @@ import FirebaseAuth
 
 struct LoginView: View {
     @Binding var isLoggedIn: Bool
+    /// The email from the last sign-in, kept only while "Remember Me" is on.
+    @AppStorage("rememberedEmail") private var rememberedEmail = ""
     @State private var email: String = ""
     @State private var password: String = ""
     @State private var errorMessage: String?
     @State private var showingVerificationAlert = false
     @State private var isPasswordVisible = false
-    @State private var rememberMe = false
+    @AppStorage("rememberEmail") private var rememberMe = false
+    @State private var isSigningIn = false
+    /// Good news that should stay on screen, unlike a toast.
+    @State private var notice: String?
     @State private var showToast = false
     @State private var toastMessage = ""
     @State private var showSignUp = false
@@ -52,7 +57,7 @@ struct LoginView: View {
                             .shadow(color: AppTheme.accent.opacity(0.5), radius: 16, x: 0, y: 8)
                             .padding(.bottom, 10)
                             .accessibilityHidden(true)
-                        Text("uWired")
+                        Text(verbatim: "Airwaytracker")
                             .font(AppTheme.Typography.display)
                             .foregroundColor(.white)
                         Text("Welcome back")
@@ -63,7 +68,7 @@ struct LoginView: View {
 
                     VStack(spacing: 14) {
                         AuthField(systemImage: "envelope.fill") {
-                            TextField("Email or Username", text: $email)
+                            TextField("Email", text: $email)
                                 .keyboardType(.emailAddress)
                                 .textContentType(.username)
                                 .autocapitalization(.none)
@@ -94,6 +99,7 @@ struct LoginView: View {
                         HStack {
                             Button {
                                 rememberMe.toggle()
+                                if !rememberMe { rememberedEmail = "" }
                                 Haptics.selection()
                             } label: {
                                 HStack(spacing: 8) {
@@ -109,13 +115,13 @@ struct LoginView: View {
                             Spacer()
 
                             Button {
-                                if email.isEmpty {
+                                if SignInMessages.cleaned(email).isEmpty {
                                     toastMessage = "Enter your email above to reset your password."
                                     withAnimation { showToast = true }
                                 } else {
-                                    Auth.auth().sendPasswordReset(withEmail: email) { error in
+                                    Auth.auth().sendPasswordReset(withEmail: SignInMessages.cleaned(email)) { error in
                                         if let error = error {
-                                            toastMessage = "Error: \(error.localizedDescription)"
+                                            toastMessage = SignInMessages.text(for: error)
                                         } else {
                                             toastMessage = "Password reset email sent. Check your inbox."
                                         }
@@ -131,36 +137,24 @@ struct LoginView: View {
                         .padding(.horizontal, 4)
 
                     Button {
-                        Task {
-                            do {
-                                let result = try await Auth.auth().signIn(withEmail: email, password: password)
-                                let user = result.user
-                                print("✅ Login success for user: \(user.email ?? "")")
-
-                                // Force a user reload to ensure latest verification state
-                                try await user.reload()
-
-                                if user.isEmailVerified {
-                                    DispatchQueue.main.async {
-                                        isLoggedIn = true
-                                    }
-                                } else {
-                                    try Auth.auth().signOut()
-                                    showingVerificationAlert = true
-                                }
-                            } catch {
-                                errorMessage = "Login failed: \(error.localizedDescription)"
-                            }
-                        }
+                        Task { await signIn() }
                     } label: {
-                        Text("Log In")
+                        if isSigningIn {
+                            ProgressView().tint(.white)
+                        } else {
+                            Text("Log In")
+                        }
                     }
                     .buttonStyle(.appPrimary)
-                    .disabled(email.isEmpty || password.isEmpty)
+                    .disabled(SignInMessages.cleaned(email).isEmpty || password.isEmpty || isSigningIn)
+
+                    if let notice {
+                        InlineNotice(text: notice, systemImage: "envelope.badge.fill", color: AppTheme.positive)
+                    }
 
                     if let errorMessage = errorMessage {
                         Label {
-                            Text(errorMessage)
+                            Text(localizing: errorMessage)
                         } icon: {
                             Image(systemName: "exclamationmark.circle.fill")
                         }
@@ -262,12 +256,58 @@ struct LoginView: View {
             }
         }
         .alert("Email Not Verified", isPresented: $showingVerificationAlert) {
+            Button("Send Again") { Task { await resendVerification() } }
             Button("OK", role: .cancel) { }
         } message: {
             Text("Please verify your email before logging in. Check your inbox.")
         }
         .fullScreenCover(isPresented: $showSignUp) {
-            SignUpView(isLoggedIn: $isLoggedIn, showLogin: $showSignUp)
+            SignUpView(isLoggedIn: $isLoggedIn, showLogin: $showSignUp) { newEmail, message in
+                email = newEmail
+                password = ""
+                errorMessage = nil
+                notice = message
+            }
+        }
+        .onAppear {
+            if rememberMe && email.isEmpty { email = rememberedEmail }
+        }
+    }
+
+    private func signIn() async {
+        isSigningIn = true
+        defer { isSigningIn = false }
+        errorMessage = nil
+        notice = nil
+        let address = SignInMessages.cleaned(email)
+        do {
+            let user = try await Auth.auth().signIn(withEmail: address, password: password).user
+            // Force a user reload to ensure latest verification state
+            try await user.reload()
+
+            if user.isEmailVerified {
+                rememberedEmail = rememberMe ? address : ""
+                isLoggedIn = true
+            } else {
+                try Auth.auth().signOut()
+                showingVerificationAlert = true
+            }
+        } catch {
+            errorMessage = SignInMessages.text(for: error)
+        }
+    }
+
+    /// The first email can land in spam or expire, and without a new one the
+    /// account could never be used. Firebase only sends it to a signed-in
+    /// user, so sign in for a moment.
+    private func resendVerification() async {
+        do {
+            let user = try await Auth.auth().signIn(withEmail: SignInMessages.cleaned(email), password: password).user
+            defer { try? Auth.auth().signOut() }
+            try await user.sendEmailVerification()
+            notice = "Verification email sent. Check your inbox and your spam folder."
+        } catch {
+            errorMessage = SignInMessages.text(for: error)
         }
     }
 }

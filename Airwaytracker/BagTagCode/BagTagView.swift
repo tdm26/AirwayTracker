@@ -52,6 +52,8 @@ struct BagTagView: View {
         
         ScrollView {
             VStack(spacing: 20) {
+                BagTagReaderCard()
+
                 Toggle("Show Tag Settings", isOn: $showSettings)
                     .toggleStyle(BorderedSwitchToggleStyle())
                     .glassCard(padding: 14)
@@ -202,6 +204,9 @@ struct BagTagView: View {
             .frame(maxWidth: .infinity)
         }
         .coordinateSpace(name: "BagTagSpace")
+        .navigationTitle("Bag Tag")
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
         // The bag tag is drawn like a printed paper tag (black ink on white), so this
         // screen always uses light colors. In Dark Mode the black labels were on black.
         .background(AppBackground())
@@ -511,15 +516,21 @@ struct BagTagView: View {
     func formattedTime(from timeStr: String) -> String {
         // Expect timeStr like "1640" = 16:40 in HHmm format
         let formatter = DateFormatter()
+        // Without a fixed locale, a phone set to 12-hour time can't read "1640".
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        // Today, so the UTC time is right in summer and in winter.
+        formatter.defaultDate = Date()
         formatter.dateFormat = "HHmm"
-        formatter.timeZone = useUTC ? TimeZone(abbreviation: "UTC") : TimeZone.current
         
         guard let date = formatter.date(from: timeStr) else {
             return timeStr // fallback to raw if parse fails
         }
         
         // Output format respecting 12h/24h toggle
+        // (The UTC switch used to change the zone for reading and writing alike,
+        // so the time never moved.)
         formatter.dateFormat = use24Hour ? "HH:mm" : "h:mm a"
+        if useUTC { formatter.timeZone = TimeZone(identifier: "UTC") }
         
         return formatter.string(from: date)
     }
@@ -571,11 +582,11 @@ struct BagTagView: View {
         case .barcodeNumber:
             return "Toggle between UTC/local time and 12h/24h formats for scheduled times."
         case .locationName:
-            return "Name of city or Sate"
+            return "The city the bag started from."
         case .timeFormat:
             return "Toggle between UTC/local time and 12h/24h formats for scheduled times."
         case .pnr:
-            return "Number for pnr"
+            return "The six-character booking code. The airline uses it to look up the trip."
         case .none:
             return ""
             
