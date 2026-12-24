@@ -72,7 +72,7 @@ final class RadarArrivalTests: XCTestCase {
 
     func testPlaneWaitingAtOriginGivesAnEarliestLanding() {
         var memory = RadarArrivalMemory()
-        memory.noteWaitingAtOrigin(flightTime: 3_600, isTaxiing: false, now: now)
+        memory.noteWaitingAtOrigin(flightTime: 3_600, taxiOut: 12 * 60, isTaxiing: false, now: now)
         XCTAssertEqual(memory.estimate(now: now), .notBefore(minutes(72)))
         XCTAssertNil(memory.estimate(now: minutes(6)))
 
@@ -99,12 +99,12 @@ final class EarlierTripTests: XCTestCase {
     func testPlaneOnAnEarlierTripPushesTheLandingBack() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         var memory = RadarArrivalMemory()
-        memory.noteFlyingToOrigin(timeToOrigin: 20 * 60, flightTime: 60 * 60, now: now)
+        memory.noteFlyingToOrigin(timeToOrigin: 20 * 60, flightTime: 60 * 60, taxiOut: 12 * 60, now: now)
         XCTAssertEqual(memory.landsAtOrigin(now: now), now.addingTimeInterval(20 * 60))
         // 20 min to the origin, 30 on the ground, 12 taxiing out, 60 in the air.
         XCTAssertEqual(memory.estimate(now: now), .notBefore(now.addingTimeInterval(122 * 60)))
 
-        memory.noteWaitingAtOrigin(flightTime: 60 * 60, isTaxiing: false, now: now.addingTimeInterval(21 * 60))
+        memory.noteWaitingAtOrigin(flightTime: 60 * 60, taxiOut: 12 * 60, isTaxiing: false, now: now.addingTimeInterval(21 * 60))
         XCTAssertNil(memory.landsAtOrigin(now: now.addingTimeInterval(21 * 60)))
     }
 }

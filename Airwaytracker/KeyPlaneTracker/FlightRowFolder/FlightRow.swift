@@ -560,6 +560,9 @@ struct FlightRow: View {
                     if let aircraft = matchedAircraft {
                         infoRow("Live data", liveDataDescription(for: aircraft))
                     }
+                    if let usual = vm.usualPunctuality {
+                        infoRow("Past year", usual)
+                    }
                     infoRow("Operator", flight.airline)
                     infoRow("Route", flight.city)
                 }
@@ -1432,9 +1435,8 @@ struct FlightRow: View {
         if !airborne && remainingDistanceNM > 30 {
             if nearOrigin, aircraft.isOnGround == true, trackerAge <= 90 {
                 RadarArrivalLog.shared[vm.trackID].noteWaitingAtOrigin(
-                    flightTime: LandingEstimate.seconds(
-                        distanceNM: remainingDistanceNM, speedKnots: nil, altitudeFeet: nil, verticalRateFPM: nil
-                    ),
+                    flightTime: usualFlightTime(distanceNM: remainingDistanceNM),
+                    taxiOut: usualTaxiOut,
                     isTaxiing: (aircraft.speedKnots ?? 0) >= 3,
                     now: now
                 )
@@ -2122,6 +2124,18 @@ struct FlightRow: View {
         return !(onTheWay && isApproachingDestination(aircraft: aircraft, from: position, to: .bgr))
     }
 
+    /// Takeoff to landing on this route: what it usually takes, else worked out.
+    private func usualFlightTime(distanceNM: Double) -> TimeInterval {
+        vm.usualRoute?.airMinutes.map { TimeInterval($0 * 60) } ?? LandingEstimate.seconds(
+            distanceNM: distanceNM, speedKnots: nil, altitudeFeet: nil, verticalRateFPM: nil
+        )
+    }
+
+    /// Gate to takeoff at this flight's origin.
+    private var usualTaxiOut: TimeInterval {
+        vm.usualRoute?.taxiOutMinutes.map { TimeInterval($0 * 60) } ?? RadarArrivalMemory.taxiOutTime
+    }
+
     /// Remembers when a plane still on its earlier trip reaches this flight's
     /// origin, because this flight can't leave before then.
     private func noteEarlierTrip(
@@ -2139,10 +2153,8 @@ struct FlightRow: View {
                 altitudeFeet: aircraft.altitude.map(metersToFeet),
                 verticalRateFPM: aircraft.verticalRateFPM
             ),
-            flightTime: LandingEstimate.seconds(
-                distanceNM: distance(from: origin, to: .bgr) / 1852,
-                speedKnots: nil, altitudeFeet: nil, verticalRateFPM: nil
-            ),
+            flightTime: usualFlightTime(distanceNM: distance(from: origin, to: .bgr) / 1852),
+            taxiOut: usualTaxiOut,
             now: now
         )
     }

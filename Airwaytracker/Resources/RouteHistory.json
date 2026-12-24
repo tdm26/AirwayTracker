@@ -1,0 +1,970 @@
+{
+ "from": "2025-11",
+ "to": "2026-10",
+ "arrivals": {
+  "routes": {
+   "ATL": {
+    "flights": 51,
+    "onTimePercent": 92,
+    "cancelledPercent": 4,
+    "typicalDelay": -8,
+    "airMinutes": 141,
+    "taxiOutMinutes": 13,
+    "taxiInMinutes": 6
+   },
+   "CLT": {
+    "flights": 290,
+    "onTimePercent": 81,
+    "cancelledPercent": 0,
+    "typicalDelay": -9,
+    "airMinutes": 117,
+    "taxiOutMinutes": 15,
+    "taxiInMinutes": 5
+   },
+   "DCA": {
+    "flights": 1117,
+    "onTimePercent": 62,
+    "cancelledPercent": 7,
+    "typicalDelay": -1,
+    "airMinutes": 81,
+    "taxiOutMinutes": 22,
+    "taxiInMinutes": 5
+   },
+   "DTW": {
+    "flights": 28,
+    "onTimePercent": 89,
+    "cancelledPercent": 0,
+    "typicalDelay": -10,
+    "airMinutes": 97,
+    "taxiOutMinutes": 13,
+    "taxiInMinutes": 6
+   },
+   "EWR": {
+    "flights": 673,
+    "onTimePercent": 71,
+    "cancelledPercent": 7,
+    "typicalDelay": -9,
+    "airMinutes": 60,
+    "taxiOutMinutes": 23,
+    "taxiInMinutes": 6
+   },
+   "FLL": {
+    "flights": 22,
+    "onTimePercent": 55,
+    "cancelledPercent": 0,
+    "typicalDelay": 12,
+    "airMinutes": 186,
+    "taxiOutMinutes": 22,
+    "taxiInMinutes": 6
+   },
+   "JFK": {
+    "flights": 370,
+    "onTimePercent": 78,
+    "cancelledPercent": 5,
+    "typicalDelay": -16,
+    "airMinutes": 60,
+    "taxiOutMinutes": 25,
+    "taxiInMinutes": 5
+   },
+   "LGA": {
+    "flights": 1178,
+    "onTimePercent": 69,
+    "cancelledPercent": 6,
+    "typicalDelay": -7,
+    "airMinutes": 57,
+    "taxiOutMinutes": 23,
+    "taxiInMinutes": 5
+   },
+   "ORD": {
+    "flights": 709,
+    "onTimePercent": 72,
+    "cancelledPercent": 2,
+    "typicalDelay": -5,
+    "airMinutes": 122,
+    "taxiOutMinutes": 26,
+    "taxiInMinutes": 6
+   },
+   "PGD": {
+    "flights": 70,
+    "onTimePercent": 89,
+    "cancelledPercent": 0,
+    "typicalDelay": -15,
+    "airMinutes": 175,
+    "taxiOutMinutes": 10,
+    "taxiInMinutes": 6
+   },
+   "PHL": {
+    "flights": 1265,
+    "onTimePercent": 75,
+    "cancelledPercent": 4,
+    "typicalDelay": -11,
+    "airMinutes": 72,
+    "taxiOutMinutes": 21,
+    "taxiInMinutes": 6
+   },
+   "PIE": {
+    "flights": 208,
+    "onTimePercent": 84,
+    "cancelledPercent": 1,
+    "typicalDelay": -8,
+    "airMinutes": 172,
+    "taxiOutMinutes": 13,
+    "taxiInMinutes": 6
+   },
+   "SFB": {
+    "flights": 284,
+    "onTimePercent": 80,
+    "cancelledPercent": 2,
+    "typicalDelay": -6,
+    "airMinutes": 162,
+    "taxiOutMinutes": 16,
+    "taxiInMinutes": 6
+   }
+  },
+  "flights": {
+   "AA1401-CLT": {
+    "flights": 44,
+    "onTimePercent": 91,
+    "cancelledPercent": 0,
+    "typicalDelay": -14
+   },
+   "AA1411-CLT": {
+    "flights": 84,
+    "onTimePercent": 87,
+    "cancelledPercent": 0,
+    "typicalDelay": -11
+   },
+   "AA1463-CLT": {
+    "flights": 76,
+    "onTimePercent": 84,
+    "cancelledPercent": 0,
+    "typicalDelay": -10
+   },
+   "AA1628-ORD": {
+    "flights": 44,
+    "onTimePercent": 61,
+    "cancelledPercent": 2,
+    "typicalDelay": 1
+   },
+   "AA1874-LGA": {
+    "flights": 34,
+    "onTimePercent": 85,
+    "cancelledPercent": 0,
+    "typicalDelay": -20
+   },
+   "AA2079-ORD": {
+    "flights": 35,
+    "onTimePercent": 69,
+    "cancelledPercent": 0,
+    "typicalDelay": -9
+   },
+   "AA2299-ORD": {
+    "flights": 76,
+    "onTimePercent": 71,
+    "cancelledPercent": 1,
+    "typicalDelay": -10
+   },
+   "AA2632-ORD": {
+    "flights": 37,
+    "onTimePercent": 78,
+    "cancelledPercent": 3,
+    "typicalDelay": -8
+   },
+   "AA340-ORD": {
+    "flights": 33,
+    "onTimePercent": 42,
+    "cancelledPercent": 6,
+    "typicalDelay": 38
+   },
+   "AA3683-ORD": {
+    "flights": 32,
+    "onTimePercent": 94,
+    "cancelledPercent": 0,
+    "typicalDelay": -10
+   },
+   "AA4343-LGA": {
+    "flights": 103,
+    "onTimePercent": 85,
+    "cancelledPercent": 2,
+    "typicalDelay": -11
+   },
+   "AA4348-LGA": {
+    "flights": 64,
+    "onTimePercent": 59,
+    "cancelledPercent": 3,
+    "typicalDelay": 8
+   },
+   "AA4372-DCA": {
+    "flights": 30,
+    "onTimePercent": 80,
+    "cancelledPercent": 0,
+    "typicalDelay": -10
+   },
+   "AA4488-LGA": {
+    "flights": 52,
+    "onTimePercent": 63,
+    "cancelledPercent": 12,
+    "typicalDelay": 0
+   },
+   "AA4534-DCA": {
+    "flights": 38,
+    "onTimePercent": 79,
+    "cancelledPercent": 3,
+    "typicalDelay": -10
+   },
+   "AA4547-ORD": {
+    "flights": 30,
+    "onTimePercent": 47,
+    "cancelledPercent": 3,
+    "typicalDelay": 16
+   },
+   "AA5023-DCA": {
+    "flights": 141,
+    "onTimePercent": 67,
+    "cancelledPercent": 6,
+    "typicalDelay": -5
+   },
+   "AA5061-DCA": {
+    "flights": 76,
+    "onTimePercent": 62,
+    "cancelledPercent": 8,
+    "typicalDelay": 2
+   },
+   "AA5077-DCA": {
+    "flights": 44,
+    "onTimePercent": 73,
+    "cancelledPercent": 0,
+    "typicalDelay": -16
+   },
+   "AA5082-DCA": {
+    "flights": 44,
+    "onTimePercent": 84,
+    "cancelledPercent": 0,
+    "typicalDelay": -5
+   },
+   "AA5134-PHL": {
+    "flights": 49,
+    "onTimePercent": 73,
+    "cancelledPercent": 0,
+    "typicalDelay": -10
+   },
+   "AA5183-DCA": {
+    "flights": 142,
+    "onTimePercent": 52,
+    "cancelledPercent": 6,
+    "typicalDelay": 6
+   },
+   "AA5185-DCA": {
+    "flights": 30,
+    "onTimePercent": 43,
+    "cancelledPercent": 27,
+    "typicalDelay": 7
+   },
+   "AA5392-DCA": {
+    "flights": 35,
+    "onTimePercent": 60,
+    "cancelledPercent": 3,
+    "typicalDelay": 12
+   },
+   "AA5436-DCA": {
+    "flights": 75,
+    "onTimePercent": 43,
+    "cancelledPercent": 20,
+    "typicalDelay": 9
+   },
+   "AA5505-DCA": {
+    "flights": 51,
+    "onTimePercent": 65,
+    "cancelledPercent": 4,
+    "typicalDelay": 7
+   },
+   "AA5553-PHL": {
+    "flights": 30,
+    "onTimePercent": 57,
+    "cancelledPercent": 7,
+    "typicalDelay": 7
+   },
+   "AA5669-DCA": {
+    "flights": 150,
+    "onTimePercent": 48,
+    "cancelledPercent": 14,
+    "typicalDelay": 8
+   },
+   "AA5818-PHL": {
+    "flights": 34,
+    "onTimePercent": 56,
+    "cancelledPercent": 9,
+    "typicalDelay": 2
+   },
+   "AA5835-PHL": {
+    "flights": 110,
+    "onTimePercent": 73,
+    "cancelledPercent": 5,
+    "typicalDelay": -10
+   },
+   "AA5891-PHL": {
+    "flights": 127,
+    "onTimePercent": 77,
+    "cancelledPercent": 5,
+    "typicalDelay": -10
+   },
+   "AA5898-PHL": {
+    "flights": 118,
+    "onTimePercent": 80,
+    "cancelledPercent": 3,
+    "typicalDelay": -10
+   },
+   "AA5914-PHL": {
+    "flights": 44,
+    "onTimePercent": 95,
+    "cancelledPercent": 0,
+    "typicalDelay": -20
+   },
+   "AA5955-PHL": {
+    "flights": 44,
+    "onTimePercent": 89,
+    "cancelledPercent": 0,
+    "typicalDelay": -16
+   },
+   "AA5958-PHL": {
+    "flights": 44,
+    "onTimePercent": 86,
+    "cancelledPercent": 0,
+    "typicalDelay": -16
+   },
+   "AA6038-PHL": {
+    "flights": 75,
+    "onTimePercent": 64,
+    "cancelledPercent": 5,
+    "typicalDelay": -3
+   },
+   "AA6050-PHL": {
+    "flights": 44,
+    "onTimePercent": 86,
+    "cancelledPercent": 2,
+    "typicalDelay": -15
+   },
+   "AA6093-PHL": {
+    "flights": 41,
+    "onTimePercent": 68,
+    "cancelledPercent": 5,
+    "typicalDelay": -6
+   },
+   "AA6123-PHL": {
+    "flights": 155,
+    "onTimePercent": 85,
+    "cancelledPercent": 0,
+    "typicalDelay": -13
+   },
+   "AA668-PHL": {
+    "flights": 107,
+    "onTimePercent": 64,
+    "cancelledPercent": 5,
+    "typicalDelay": -5
+   },
+   "AA851-CLT": {
+    "flights": 33,
+    "onTimePercent": 42,
+    "cancelledPercent": 3,
+    "typicalDelay": 20
+   },
+   "DL5010-LGA": {
+    "flights": 215,
+    "onTimePercent": 65,
+    "cancelledPercent": 6,
+    "typicalDelay": -1
+   },
+   "DL5151-JFK": {
+    "flights": 361,
+    "onTimePercent": 78,
+    "cancelledPercent": 5,
+    "typicalDelay": -16
+   },
+   "DL5254-LGA": {
+    "flights": 342,
+    "onTimePercent": 78,
+    "cancelledPercent": 5,
+    "typicalDelay": -12
+   },
+   "DL5396-LGA": {
+    "flights": 343,
+    "onTimePercent": 58,
+    "cancelledPercent": 10,
+    "typicalDelay": -8
+   },
+   "G41195-SFB": {
+    "flights": 34,
+    "onTimePercent": 79,
+    "cancelledPercent": 6,
+    "typicalDelay": -6
+   },
+   "UA3408-EWR": {
+    "flights": 114,
+    "onTimePercent": 61,
+    "cancelledPercent": 12,
+    "typicalDelay": -4
+   },
+   "UA3423-EWR": {
+    "flights": 130,
+    "onTimePercent": 90,
+    "cancelledPercent": 3,
+    "typicalDelay": -14
+   },
+   "UA3438-EWR": {
+    "flights": 42,
+    "onTimePercent": 83,
+    "cancelledPercent": 7,
+    "typicalDelay": -18
+   },
+   "UA3454-EWR": {
+    "flights": 83,
+    "onTimePercent": 75,
+    "cancelledPercent": 8,
+    "typicalDelay": -15
+   },
+   "UA3521-ORD": {
+    "flights": 30,
+    "onTimePercent": 80,
+    "cancelledPercent": 0,
+    "typicalDelay": -12
+   },
+   "UA4189-EWR": {
+    "flights": 45,
+    "onTimePercent": 62,
+    "cancelledPercent": 9,
+    "typicalDelay": -6
+   },
+   "UA4409-EWR": {
+    "flights": 30,
+    "onTimePercent": 83,
+    "cancelledPercent": 0,
+    "typicalDelay": -8
+   },
+   "UA4583-EWR": {
+    "flights": 30,
+    "onTimePercent": 47,
+    "cancelledPercent": 13,
+    "typicalDelay": 4
+   },
+   "UA5424-ORD": {
+    "flights": 40,
+    "onTimePercent": 92,
+    "cancelledPercent": 2,
+    "typicalDelay": -6
+   },
+   "UA5427-ORD": {
+    "flights": 31,
+    "onTimePercent": 87,
+    "cancelledPercent": 0,
+    "typicalDelay": -6
+   },
+   "UA5680-ORD": {
+    "flights": 35,
+    "onTimePercent": 77,
+    "cancelledPercent": 0,
+    "typicalDelay": -8
+   },
+   "UA5681-ORD": {
+    "flights": 82,
+    "onTimePercent": 59,
+    "cancelledPercent": 4,
+    "typicalDelay": 9
+   }
+  }
+ },
+ "departures": {
+  "routes": {
+   "ATL": {
+    "flights": 51,
+    "onTimePercent": 86,
+    "cancelledPercent": 4,
+    "typicalDelay": -6,
+    "airMinutes": 154,
+    "taxiOutMinutes": 15,
+    "taxiInMinutes": 7
+   },
+   "CLT": {
+    "flights": 290,
+    "onTimePercent": 71,
+    "cancelledPercent": 0,
+    "typicalDelay": -1,
+    "airMinutes": 131,
+    "taxiOutMinutes": 14,
+    "taxiInMinutes": 10
+   },
+   "DCA": {
+    "flights": 1117,
+    "onTimePercent": 67,
+    "cancelledPercent": 6,
+    "typicalDelay": -4,
+    "airMinutes": 94,
+    "taxiOutMinutes": 18,
+    "taxiInMinutes": 7
+   },
+   "DTW": {
+    "flights": 28,
+    "onTimePercent": 64,
+    "cancelledPercent": 0,
+    "typicalDelay": -6,
+    "airMinutes": 107,
+    "taxiOutMinutes": 14,
+    "taxiInMinutes": 7
+   },
+   "EWR": {
+    "flights": 674,
+    "onTimePercent": 79,
+    "cancelledPercent": 6,
+    "typicalDelay": -5,
+    "airMinutes": 75,
+    "taxiOutMinutes": 18,
+    "taxiInMinutes": 9
+   },
+   "FLL": {
+    "flights": 22,
+    "onTimePercent": 45,
+    "cancelledPercent": 0,
+    "typicalDelay": 17,
+    "airMinutes": 200,
+    "taxiOutMinutes": 18,
+    "taxiInMinutes": 7
+   },
+   "JFK": {
+    "flights": 370,
+    "onTimePercent": 76,
+    "cancelledPercent": 5,
+    "typicalDelay": -8,
+    "airMinutes": 67,
+    "taxiOutMinutes": 18,
+    "taxiInMinutes": 9
+   },
+   "LGA": {
+    "flights": 1179,
+    "onTimePercent": 75,
+    "cancelledPercent": 6,
+    "typicalDelay": -6,
+    "airMinutes": 70,
+    "taxiOutMinutes": 16,
+    "taxiInMinutes": 7
+   },
+   "ORD": {
+    "flights": 709,
+    "onTimePercent": 77,
+    "cancelledPercent": 2,
+    "typicalDelay": -3,
+    "airMinutes": 147,
+    "taxiOutMinutes": 14,
+    "taxiInMinutes": 21
+   },
+   "PGD": {
+    "flights": 72,
+    "onTimePercent": 82,
+    "cancelledPercent": 3,
+    "typicalDelay": -9,
+    "airMinutes": 201,
+    "taxiOutMinutes": 12,
+    "taxiInMinutes": 7
+   },
+   "PHL": {
+    "flights": 1263,
+    "onTimePercent": 78,
+    "cancelledPercent": 3,
+    "typicalDelay": -8,
+    "airMinutes": 84,
+    "taxiOutMinutes": 16,
+    "taxiInMinutes": 7
+   },
+   "PIE": {
+    "flights": 208,
+    "onTimePercent": 79,
+    "cancelledPercent": 1,
+    "typicalDelay": -2,
+    "airMinutes": 190,
+    "taxiOutMinutes": 13,
+    "taxiInMinutes": 5
+   },
+   "SFB": {
+    "flights": 284,
+    "onTimePercent": 72,
+    "cancelledPercent": 2,
+    "typicalDelay": -1,
+    "airMinutes": 178,
+    "taxiOutMinutes": 13,
+    "taxiInMinutes": 7
+   }
+  },
+  "flights": {
+   "AA1411-CLT": {
+    "flights": 63,
+    "onTimePercent": 79,
+    "cancelledPercent": 0,
+    "typicalDelay": -2
+   },
+   "AA1463-CLT": {
+    "flights": 76,
+    "onTimePercent": 76,
+    "cancelledPercent": 0,
+    "typicalDelay": -3
+   },
+   "AA1630-ORD": {
+    "flights": 43,
+    "onTimePercent": 91,
+    "cancelledPercent": 0,
+    "typicalDelay": -8
+   },
+   "AA1874-LGA": {
+    "flights": 35,
+    "onTimePercent": 71,
+    "cancelledPercent": 3,
+    "typicalDelay": -2
+   },
+   "AA2079-ORD": {
+    "flights": 35,
+    "onTimePercent": 57,
+    "cancelledPercent": 0,
+    "typicalDelay": 8
+   },
+   "AA2299-ORD": {
+    "flights": 76,
+    "onTimePercent": 67,
+    "cancelledPercent": 4,
+    "typicalDelay": -2
+   },
+   "AA2324-ORD": {
+    "flights": 33,
+    "onTimePercent": 79,
+    "cancelledPercent": 0,
+    "typicalDelay": 1
+   },
+   "AA2536-PHL": {
+    "flights": 105,
+    "onTimePercent": 83,
+    "cancelledPercent": 5,
+    "typicalDelay": -4
+   },
+   "AA2632-ORD": {
+    "flights": 37,
+    "onTimePercent": 76,
+    "cancelledPercent": 5,
+    "typicalDelay": -9
+   },
+   "AA3019-CLT": {
+    "flights": 46,
+    "onTimePercent": 63,
+    "cancelledPercent": 0,
+    "typicalDelay": 4
+   },
+   "AA3683-ORD": {
+    "flights": 54,
+    "onTimePercent": 83,
+    "cancelledPercent": 0,
+    "typicalDelay": -3
+   },
+   "AA4343-LGA": {
+    "flights": 103,
+    "onTimePercent": 83,
+    "cancelledPercent": 3,
+    "typicalDelay": -5
+   },
+   "AA4348-LGA": {
+    "flights": 64,
+    "onTimePercent": 61,
+    "cancelledPercent": 6,
+    "typicalDelay": 7
+   },
+   "AA4372-DCA": {
+    "flights": 30,
+    "onTimePercent": 70,
+    "cancelledPercent": 0,
+    "typicalDelay": -2
+   },
+   "AA4516-DCA": {
+    "flights": 37,
+    "onTimePercent": 100,
+    "cancelledPercent": 0,
+    "typicalDelay": -7
+   },
+   "AA4547-ORD": {
+    "flights": 30,
+    "onTimePercent": 33,
+    "cancelledPercent": 3,
+    "typicalDelay": 36
+   },
+   "AA5023-DCA": {
+    "flights": 141,
+    "onTimePercent": 63,
+    "cancelledPercent": 5,
+    "typicalDelay": 0
+   },
+   "AA5061-DCA": {
+    "flights": 75,
+    "onTimePercent": 59,
+    "cancelledPercent": 8,
+    "typicalDelay": 4
+   },
+   "AA5077-DCA": {
+    "flights": 44,
+    "onTimePercent": 66,
+    "cancelledPercent": 0,
+    "typicalDelay": -8
+   },
+   "AA508-CLT": {
+    "flights": 44,
+    "onTimePercent": 93,
+    "cancelledPercent": 0,
+    "typicalDelay": -7
+   },
+   "AA5082-DCA": {
+    "flights": 44,
+    "onTimePercent": 77,
+    "cancelledPercent": 0,
+    "typicalDelay": -7
+   },
+   "AA5134-PHL": {
+    "flights": 49,
+    "onTimePercent": 73,
+    "cancelledPercent": 0,
+    "typicalDelay": -6
+   },
+   "AA5183-DCA": {
+    "flights": 139,
+    "onTimePercent": 49,
+    "cancelledPercent": 9,
+    "typicalDelay": 10
+   },
+   "AA5215-DCA": {
+    "flights": 49,
+    "onTimePercent": 92,
+    "cancelledPercent": 6,
+    "typicalDelay": -9
+   },
+   "AA5330-DCA": {
+    "flights": 146,
+    "onTimePercent": 75,
+    "cancelledPercent": 10,
+    "typicalDelay": -9
+   },
+   "AA5392-DCA": {
+    "flights": 35,
+    "onTimePercent": 43,
+    "cancelledPercent": 11,
+    "typicalDelay": 15
+   },
+   "AA5459-DCA": {
+    "flights": 75,
+    "onTimePercent": 72,
+    "cancelledPercent": 12,
+    "typicalDelay": -7
+   },
+   "AA5505-DCA": {
+    "flights": 51,
+    "onTimePercent": 45,
+    "cancelledPercent": 6,
+    "typicalDelay": 16
+   },
+   "AA5818-PHL": {
+    "flights": 34,
+    "onTimePercent": 47,
+    "cancelledPercent": 15,
+    "typicalDelay": 7
+   },
+   "AA5819-PHL": {
+    "flights": 43,
+    "onTimePercent": 98,
+    "cancelledPercent": 0,
+    "typicalDelay": -12
+   },
+   "AA5835-PHL": {
+    "flights": 110,
+    "onTimePercent": 71,
+    "cancelledPercent": 5,
+    "typicalDelay": -7
+   },
+   "AA5892-PHL": {
+    "flights": 41,
+    "onTimePercent": 85,
+    "cancelledPercent": 5,
+    "typicalDelay": -10
+   },
+   "AA5898-PHL": {
+    "flights": 116,
+    "onTimePercent": 80,
+    "cancelledPercent": 4,
+    "typicalDelay": -7
+   },
+   "AA5910-PHL": {
+    "flights": 32,
+    "onTimePercent": 88,
+    "cancelledPercent": 3,
+    "typicalDelay": -10
+   },
+   "AA5941-PHL": {
+    "flights": 53,
+    "onTimePercent": 79,
+    "cancelledPercent": 4,
+    "typicalDelay": -9
+   },
+   "AA5955-PHL": {
+    "flights": 44,
+    "onTimePercent": 86,
+    "cancelledPercent": 2,
+    "typicalDelay": -12
+   },
+   "AA5958-PHL": {
+    "flights": 44,
+    "onTimePercent": 86,
+    "cancelledPercent": 0,
+    "typicalDelay": -10
+   },
+   "AA6038-PHL": {
+    "flights": 75,
+    "onTimePercent": 51,
+    "cancelledPercent": 5,
+    "typicalDelay": 9
+   },
+   "AA6045-PHL": {
+    "flights": 44,
+    "onTimePercent": 91,
+    "cancelledPercent": 0,
+    "typicalDelay": -11
+   },
+   "AA6096-PHL": {
+    "flights": 41,
+    "onTimePercent": 98,
+    "cancelledPercent": 0,
+    "typicalDelay": -10
+   },
+   "AA6123-PHL": {
+    "flights": 156,
+    "onTimePercent": 83,
+    "cancelledPercent": 0,
+    "typicalDelay": -8
+   },
+   "AA842-CLT": {
+    "flights": 33,
+    "onTimePercent": 33,
+    "cancelledPercent": 3,
+    "typicalDelay": 34
+   },
+   "DL5010-LGA": {
+    "flights": 206,
+    "onTimePercent": 61,
+    "cancelledPercent": 10,
+    "typicalDelay": -3
+   },
+   "DL5137-LGA": {
+    "flights": 362,
+    "onTimePercent": 87,
+    "cancelledPercent": 6,
+    "typicalDelay": -9
+   },
+   "DL5151-JFK": {
+    "flights": 299,
+    "onTimePercent": 76,
+    "cancelledPercent": 4,
+    "typicalDelay": -8
+   },
+   "DL5206-JFK": {
+    "flights": 62,
+    "onTimePercent": 77,
+    "cancelledPercent": 11,
+    "typicalDelay": -8
+   },
+   "DL5254-LGA": {
+    "flights": 279,
+    "onTimePercent": 75,
+    "cancelledPercent": 5,
+    "typicalDelay": -6
+   },
+   "DL5275-LGA": {
+    "flights": 53,
+    "onTimePercent": 72,
+    "cancelledPercent": 13,
+    "typicalDelay": -10
+   },
+   "G41192-SFB": {
+    "flights": 31,
+    "onTimePercent": 77,
+    "cancelledPercent": 3,
+    "typicalDelay": -5
+   },
+   "G4976-PIE": {
+    "flights": 59,
+    "onTimePercent": 80,
+    "cancelledPercent": 2,
+    "typicalDelay": -6
+   },
+   "UA3474-EWR": {
+    "flights": 120,
+    "onTimePercent": 87,
+    "cancelledPercent": 5,
+    "typicalDelay": -5
+   },
+   "UA3509-ORD": {
+    "flights": 30,
+    "onTimePercent": 90,
+    "cancelledPercent": 0,
+    "typicalDelay": -5
+   },
+   "UA3564-EWR": {
+    "flights": 34,
+    "onTimePercent": 65,
+    "cancelledPercent": 6,
+    "typicalDelay": -5
+   },
+   "UA3680-EWR": {
+    "flights": 46,
+    "onTimePercent": 54,
+    "cancelledPercent": 24,
+    "typicalDelay": -7
+   },
+   "UA3701-EWR": {
+    "flights": 130,
+    "onTimePercent": 85,
+    "cancelledPercent": 5,
+    "typicalDelay": -4
+   },
+   "UA4166-EWR": {
+    "flights": 66,
+    "onTimePercent": 86,
+    "cancelledPercent": 8,
+    "typicalDelay": -9
+   },
+   "UA4178-EWR": {
+    "flights": 47,
+    "onTimePercent": 81,
+    "cancelledPercent": 4,
+    "typicalDelay": -9
+   },
+   "UA4181-EWR": {
+    "flights": 47,
+    "onTimePercent": 83,
+    "cancelledPercent": 2,
+    "typicalDelay": -7
+   },
+   "UA4667-ORD": {
+    "flights": 81,
+    "onTimePercent": 94,
+    "cancelledPercent": 0,
+    "typicalDelay": -3
+   },
+   "UA4702-ORD": {
+    "flights": 31,
+    "onTimePercent": 84,
+    "cancelledPercent": 0,
+    "typicalDelay": -6
+   },
+   "UA4732-ORD": {
+    "flights": 40,
+    "onTimePercent": 78,
+    "cancelledPercent": 8,
+    "typicalDelay": -4
+   },
+   "UA5474-ORD": {
+    "flights": 35,
+    "onTimePercent": 63,
+    "cancelledPercent": 6,
+    "typicalDelay": -1
+   }
+  }
+ }
+}

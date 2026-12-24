@@ -97,8 +97,8 @@ enum RadarArrivalEstimate: Equatable {
 struct RadarArrivalMemory: Equatable {
     /// How long a landing time is trusted after radar loses the plane.
     static let lostContactLifetime: TimeInterval = 60 * 60
-    /// Rolling out to the runway and lifting off at a busy airport.
-    static let taxiOutTime: TimeInterval = 12 * 60
+    /// Gate to takeoff where the route's own usual time isn't known.
+    static let taxiOutTime: TimeInterval = 15 * 60
 
     /// Flights rarely land this long before the published time.
     static let earliestArrival: TimeInterval = 45 * 60
@@ -151,19 +151,19 @@ struct RadarArrivalMemory: Equatable {
     }
 
     /// The plane is parked or taxiing at its origin, `flightTime` from landing.
-    mutating func noteWaitingAtOrigin(flightTime: TimeInterval, isTaxiing: Bool, now: Date) {
+    mutating func noteWaitingAtOrigin(flightTime: TimeInterval, taxiOut: TimeInterval, isTaxiing: Bool, now: Date) {
         guard landedAt == nil, expected == nil else { return }
-        let taxi = isTaxiing ? Self.taxiOutTime / 2 : Self.taxiOutTime
+        let taxi = isTaxiing ? taxiOut / 2 : taxiOut
         waiting = (now.addingTimeInterval(taxi + flightTime), now)
         earlierTrip = nil
     }
 
     /// The plane is still flying its earlier trip into this flight's origin.
-    mutating func noteFlyingToOrigin(timeToOrigin: TimeInterval, flightTime: TimeInterval, now: Date) {
+    mutating func noteFlyingToOrigin(timeToOrigin: TimeInterval, flightTime: TimeInterval, taxiOut: TimeInterval, now: Date) {
         guard landedAt == nil, expected == nil else { return }
         let landsAtOrigin = now.addingTimeInterval(timeToOrigin)
         earlierTrip = (landsAtOrigin, now)
-        waiting = (landsAtOrigin.addingTimeInterval(Self.quickTurn + Self.taxiOutTime + flightTime), now)
+        waiting = (landsAtOrigin.addingTimeInterval(Self.quickTurn + taxiOut + flightTime), now)
     }
 
     /// When the plane lands at the origin, while it's still on its way there.

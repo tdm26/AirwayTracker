@@ -179,10 +179,12 @@
 		DA7A5012C320261224000002 /* AircraftDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224000001 /* AircraftDatabase.swift */; };
 		DA7A5012C320261224000102 /* RadarFeedGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224000101 /* RadarFeedGate.swift */; };
 		DA7A5012C320261224000902 /* RadarArrival.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224000901 /* RadarArrival.swift */; };
+		DA7A5012C320261224001102 /* RouteHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224001101 /* RouteHistory.swift */; };
 		DA7A5012C320261224001002 /* FAAAirportEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224001001 /* FAAAirportEvent.swift */; };
 		DA7A5012C320261224000202 /* RadioCallsigns.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224000201 /* RadioCallsigns.swift */; };
 		DA7A5012C320261224000A02 /* DataSourcesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224000A01 /* DataSourcesView.swift */; };
 		DA7A5012C320261224000B02 /* AircraftDatabase.bin in Resources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224000B01 /* AircraftDatabase.bin */; };
+		DA7A5012C320261224001202 /* RouteHistory.json in Resources */ = {isa = PBXBuildFile; fileRef = DA7A5012C320261224001201 /* RouteHistory.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -378,10 +380,12 @@
 		DA7A5012C320261224000001 /* AircraftDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftDatabase.swift; sourceTree = "<group>"; };
 		DA7A5012C320261224000101 /* RadarFeedGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarFeedGate.swift; sourceTree = "<group>"; };
 		DA7A5012C320261224000901 /* RadarArrival.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarArrival.swift; sourceTree = "<group>"; };
+		DA7A5012C320261224001101 /* RouteHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteHistory.swift; sourceTree = "<group>"; };
 		DA7A5012C320261224001001 /* FAAAirportEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FAAAirportEvent.swift; sourceTree = "<group>"; };
 		DA7A5012C320261224000201 /* RadioCallsigns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioCallsigns.swift; sourceTree = "<group>"; };
 		DA7A5012C320261224000A01 /* DataSourcesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataSourcesView.swift; sourceTree = "<group>"; };
 		DA7A5012C320261224000B01 /* AircraftDatabase.bin */ = {isa = PBXFileReference; lastKnownFileType = file; name = AircraftDatabase.bin; path = Resources/AircraftDatabase.bin; sourceTree = "<group>"; };
+		DA7A5012C320261224001201 /* RouteHistory.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = RouteHistory.json; path = Resources/RouteHistory.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -470,6 +474,7 @@
 				DA7A5012C320261224000201 /* RadioCallsigns.swift */,
 				DA7A5012C320261224000101 /* RadarFeedGate.swift */,
 				DA7A5012C320261224000901 /* RadarArrival.swift */,
+				DA7A5012C320261224001101 /* RouteHistory.swift */,
 				DA7A5012C320261224001001 /* FAAAirportEvent.swift */,
 				DA7A5012C320261224000001 /* AircraftDatabase.swift */,
 			);
@@ -664,6 +669,7 @@
 				5B54D8042E16D39D6FEB56EB /* Airwaytracker.entitlements */,
 				8CB3AB6A2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 */,
 				DA7A5012C320261224000B01 /* AircraftDatabase.bin */,
+				DA7A5012C320261224001201 /* RouteHistory.json */,
 				8CB3AB6C2F2B06CF00C16CEC /* GoogleService-Info.plist */,
 				8CE0FB3E2F2307FC00FE8898 /* Preview Content */,
 				8CB3AB142F2AF39100C16CEC /* AirplaneHomeAnination */,
@@ -1001,6 +1007,7 @@
 				7CF91C7B2AD640A798308362 /* Models in Resources */,
 				8CB3AB6B2F2B054C00C16CEC /* airplane-uhd_3840_2160_25fps.mp4 in Resources */,
 				DA7A5012C320261224000B02 /* AircraftDatabase.bin in Resources */,
+				DA7A5012C320261224001202 /* RouteHistory.json in Resources */,
 				8CB3AB6D2F2B06CF00C16CEC /* GoogleService-Info.plist in Resources */,
 				8CE0FB402F2307FC00FE8898 /* Preview Assets.xcassets in Resources */,
 				8CE0FB3D2F2307FB00FE8898 /* Assets.xcassets in Resources */,
@@ -1135,6 +1142,7 @@
 				DA7A5012C320261224000202 /* RadioCallsigns.swift in Sources */,
 				DA7A5012C320261224000102 /* RadarFeedGate.swift in Sources */,
 				DA7A5012C320261224000902 /* RadarArrival.swift in Sources */,
+				DA7A5012C320261224001102 /* RouteHistory.swift in Sources */,
 				DA7A5012C320261224001002 /* FAAAirportEvent.swift in Sources */,
 				DA7A5012C320261224000002 /* AircraftDatabase.swift in Sources */,
 				AA069894BAF9419B8E1DCF7F /* AircraftMapMarkerView.swift in Sources */,

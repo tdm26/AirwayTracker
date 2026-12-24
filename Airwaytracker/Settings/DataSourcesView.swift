@@ -28,6 +28,7 @@ struct DataSourcesView: View {
             Source(name: "Mictronics aircraft database", use: "Aircraft types, tail numbers and build years", license: "Open Data Commons Attribution License", link: "https://github.com/Mictronics/aircraft-database"),
             Source(name: "Virtual Radar Server", use: "Flight routes and airline names", license: "Public domain (CC0)", link: "https://github.com/vradarserver/standing-data"),
             Source(name: "adsbdb", use: "Backup for routes and tail numbers", license: "Free public service", link: "https://www.adsbdb.com"),
+            Source(name: "US Bureau of Transportation Statistics", use: "How often each flight is on time", license: "Public domain", link: "https://www.transtats.bts.gov"),
             Source(name: "Planespotters.net", use: "Aircraft photos", license: "Photos © their photographers", link: "https://www.planespotters.net"),
             Source(name: "NOAA Aviation Weather Center", use: "Airport weather", license: "Public domain", link: "https://aviationweather.gov")
         ]
