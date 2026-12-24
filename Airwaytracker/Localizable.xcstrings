@@ -7470,6 +7470,56 @@
           }
         }
       }
+    },
+    "On time %lld%% of the time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puntual el %lld%% de las veces"
+          }
+        }
+      }
+    },
+    ", usually %lld min late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", normalmente %lld min tarde"
+          }
+        }
+      }
+    },
+    ", usually %lld min early": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", normalmente %lld min antes"
+          }
+        }
+      }
+    },
+    "Past year": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Último año"
+          }
+        }
+      }
+    },
+    "How often each flight is on time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con qué frecuencia cada vuelo es puntual"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

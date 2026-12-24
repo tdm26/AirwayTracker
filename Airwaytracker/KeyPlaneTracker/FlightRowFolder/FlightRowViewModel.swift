@@ -193,8 +193,12 @@ final class FlightRowViewModel: ObservableObject {
         return timing.actualOrEta ?? timing.scheduled
     }
 
+    /// Takeoff at one end to the gate at the other.
     func routeDuration() -> TimeInterval? {
-        RampRouteEstimator.estimatedDuration(
+        if let usual = usualRoute, let air = usual.airMinutes, let taxiIn = usual.taxiInMinutes {
+            return TimeInterval((air + taxiIn) * 60)
+        }
+        return RampRouteEstimator.estimatedDuration(
             origin: originAirport,
             destination: RampAirportDirectory.airport(code: "BGR"),
             aircraftType: flight.aircraftType
@@ -354,6 +358,28 @@ final class FlightRowViewModel: ObservableObject {
 
     func originCode() -> String {
         originAirport?.code ?? "—"
+    }
+
+    /// How flights between Bangor and the other airport usually run.
+    var usualRoute: RouteHistory.Record? {
+        RouteHistory.shared?.route(otherAirport: originCode(), isArrival: flight.isArrival)
+    }
+
+    /// "On time 78% of the time, usually 16 min early": this flight over the
+    /// past year, or its whole route when the flight number is too new.
+    var usualPunctuality: String? {
+        let own = RouteHistory.shared?.flight(
+            carrier: flightStatsAirlineCode, number: flight.flightNumber,
+            otherAirport: originCode(), isArrival: flight.isArrival
+        )
+        guard let record = own ?? usualRoute else { return nil }
+        var text = String(localized: "On time \(record.onTimePercent)% of the time")
+        if let delay = record.typicalDelay, abs(delay) >= 5 {
+            text += delay > 0
+                ? String(localized: ", usually \(delay) min late")
+                : String(localized: ", usually \(-delay) min early")
+        }
+        return text
     }
 
     func originCoordinate() -> CLLocationCoordinate2D? {
@@ -619,7 +645,7 @@ struct RampArrivalSnapshot: Equatable {
 enum RampArrivalPlanner {
 
     /// Typical BGR runway-to-gate taxi, used until the aircraft is actually taxiing.
-    static let typicalTaxi: TimeInterval = 5 * 60
+    static let typicalTaxi: TimeInterval = 6 * 60
     /// "About 10 minutes out" — a bit of slack so the agent gets the heads-up in time.
     static let approachingWindow: TimeInterval = 12 * 60
     /// Last few minutes before touchdown.
