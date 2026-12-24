@@ -1,0 +1,147 @@
+//
+//  RadarArrival.swift
+//  Airwaytracker
+//
+//  Works out landing times from live radar alone, so an inbound flight needs
+//  the schedule sites less:
+//    - LandingEstimate turns distance and speed into minutes to touchdown,
+//      allowing for the slow climb out and the slow-down on the way in.
+//    - RadarArrivalMemory remembers a flight between radar contacts: the last
+//      good landing time when coverage drops, the moment it really landed,
+//      and how late it must be when it's still on the ground at its origin.
+//
+
+import Foundation
+
+enum LandingEstimate {
+    /// Typical speed over the ground on final approach and in the terminal area.
+    private static let finalKnots = 150.0
+    private static let arrivalKnots = 250.0
+    private static let finalMiles = 10.0
+    private static let arrivalMiles = 40.0
+    private static let cruiseKnots = 420.0
+
+    /// Seconds until touchdown for a plane `distanceNM` from the airport in a
+    /// straight line. A plane that's still climbing is assumed to speed up.
+    static func seconds(
+        distanceNM: Double,
+        speedKnots: Double?,
+        altitudeFeet: Double?,
+        verticalRateFPM: Double?
+    ) -> TimeInterval {
+        let distance = max(0, distanceNM)
+        let reported = speedKnots.flatMap { $0 > 60 ? $0 : nil }
+        let isClimbing = (verticalRateFPM ?? 0) > 400 && (altitudeFeet ?? 0) < 30_000 && distance > arrivalMiles
+        let cruise = isClimbing ? max(reported ?? 0, cruiseKnots) : (reported ?? cruiseKnots)
+
+        let onFinal = min(distance, finalMiles)
+        let inArrival = min(max(0, distance - finalMiles), arrivalMiles - finalMiles)
+        let enroute = max(0, distance - arrivalMiles)
+
+        // Slower planes than the usual speeds keep their own speed.
+        let hours = onFinal / min(finalKnots, cruise)
+            + inArrival / min(arrivalKnots, cruise)
+            + enroute / cruise
+        return hours * 3_600
+    }
+}
+
+/// What radar last knew about an inbound flight.
+enum RadarArrivalEstimate: Equatable {
+    /// Lost from radar on the way in; the last landing time still holds.
+    case expected(Date)
+    /// Touched down. `seen` is false when it was lost on short final instead.
+    case landed(Date, seen: Bool)
+    /// Still on the ground at its origin, so it can't land before this.
+    case notBefore(Date)
+}
+
+struct RadarArrivalMemory: Equatable {
+    /// How long a landing time is trusted after radar loses the plane.
+    static let lostContactLifetime: TimeInterval = 60 * 60
+    /// Rolling out to the runway and lifting off at a busy airport.
+    static let taxiOutTime: TimeInterval = 12 * 60
+
+    /// Flights rarely land this long before the published time.
+    static let earliestArrival: TimeInterval = 45 * 60
+
+    private(set) var landedAt: Date?
+    private var expected: (landing: Date, seenAt: Date, distanceNM: Double)?
+    private var waiting: (landing: Date, seenAt: Date)?
+
+    static func == (lhs: RadarArrivalMemory, rhs: RadarArrivalMemory) -> Bool {
+        lhs.landedAt == rhs.landedAt
+            && lhs.expected?.landing == rhs.expected?.landing
+            && lhs.waiting?.landing == rhs.waiting?.landing
+    }
+
+    /// Nothing turns around this fast, so a plane back in the air sooner than
+    /// this went around instead of landing.
+    static let shortestTurnaround: TimeInterval = 15 * 60
+
+    mutating func noteInFlight(landing: Date, distanceNM: Double, now: Date) {
+        if let landedAt {
+            // Later than that, it's the same plane leaving on its next flight.
+            guard now.timeIntervalSince(landedAt) < Self.shortestTurnaround else { return }
+            self.landedAt = nil
+        }
+        expected = (landing, now, distanceNM)
+        waiting = nil
+    }
+
+    /// The plane is on the ground here. Unless radar caught the landing itself,
+    /// the time comes from the last estimate, then the published time.
+    /// False when it's here too early to have flown this flight yet.
+    mutating func noteLanded(speedKnots: Double?, published: Date?, now: Date) -> Bool {
+        guard landedAt == nil else { return true }
+        if expected == nil, let published, published.timeIntervalSince(now) > Self.earliestArrival {
+            return false
+        }
+        let justSeenFlying = expected.map { now.timeIntervalSince($0.seenAt) <= 90 } ?? false
+        if justSeenFlying || (speedKnots ?? 0) > 40 {
+            landedAt = now
+        } else {
+            landedAt = min(expected?.landing ?? published ?? now, now)
+        }
+        return true
+    }
+
+    /// The plane is parked or taxiing at its origin, `flightTime` from landing.
+    mutating func noteWaitingAtOrigin(flightTime: TimeInterval, isTaxiing: Bool, now: Date) {
+        guard landedAt == nil, expected == nil else { return }
+        let taxi = isTaxiing ? Self.taxiOutTime / 2 : Self.taxiOutTime
+        waiting = (now.addingTimeInterval(taxi + flightTime), now)
+    }
+
+    /// The best radar-based answer when there's no live position right now.
+    func estimate(now: Date) -> RadarArrivalEstimate? {
+        if let landedAt { return .landed(landedAt, seen: true) }
+
+        if let expected, now.timeIntervalSince(expected.seenAt) <= Self.lostContactLifetime {
+            let overdue = now.timeIntervalSince(expected.landing)
+            if overdue < 60 { return .expected(expected.landing) }
+            // Small airports often lose a plane on short final. Lost any
+            // farther out than that, an overdue plane may have diverted.
+            return expected.distanceNM <= 10 ? .landed(expected.landing, seen: false) : nil
+        }
+
+        if let waiting, now.timeIntervalSince(waiting.seenAt) <= 5 * 60 {
+            return .notBefore(waiting.landing)
+        }
+        return nil
+    }
+}
+
+/// Radar memory for each flight card, kept while the app is open even when a
+/// card scrolls away. Not observed: cards already refresh on their own.
+@MainActor
+final class RadarArrivalLog {
+    static let shared = RadarArrivalLog()
+
+    private var flights: [String: RadarArrivalMemory] = [:]
+
+    subscript(trackID: String) -> RadarArrivalMemory {
+        get { flights[trackID] ?? RadarArrivalMemory() }
+        set { flights[trackID] = newValue }
+    }
+}

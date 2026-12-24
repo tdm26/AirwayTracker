@@ -1,0 +1,96 @@
+import XCTest
+@testable import AppLogic
+
+final class RadarArrivalTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func minutes(_ value: Double) -> Date { now.addingTimeInterval(value * 60) }
+
+    func testLandingEstimateAllowsForSlowingDown() {
+        let straight = 100.0 / 450 * 3_600
+        let estimate = LandingEstimate.seconds(
+            distanceNM: 100, speedKnots: 450, altitudeFeet: 30_000, verticalRateFPM: -1_500
+        )
+        XCTAssertGreaterThan(estimate, straight + 4 * 60)
+        XCTAssertLessThan(estimate, straight + 9 * 60)
+    }
+
+    func testClimbingPlaneIsNotTimedAtItsClimbSpeed() {
+        let climbing = LandingEstimate.seconds(
+            distanceNM: 400, speedKnots: 220, altitudeFeet: 6_000, verticalRateFPM: 2_000
+        )
+        XCTAssertLessThan(climbing, 75 * 60)
+    }
+
+    func testSlowPlaneKeepsItsOwnSpeed() {
+        let estimate = LandingEstimate.seconds(
+            distanceNM: 10, speedKnots: 100, altitudeFeet: 2_000, verticalRateFPM: 0
+        )
+        XCTAssertEqual(estimate, 360, accuracy: 1)
+    }
+
+    func testLastLandingTimeSurvivesLostContact() {
+        var memory = RadarArrivalMemory()
+        memory.noteInFlight(landing: minutes(20), distanceNM: 90, now: now)
+        XCTAssertEqual(memory.estimate(now: minutes(10)), .expected(minutes(20)))
+        // Lost far out and overdue: it may have diverted, so claim nothing.
+        XCTAssertNil(memory.estimate(now: minutes(25)))
+    }
+
+    func testPlaneLostOnShortFinalCountsAsLanded() {
+        var memory = RadarArrivalMemory()
+        memory.noteInFlight(landing: minutes(3), distanceNM: 6, now: now)
+        XCTAssertEqual(memory.estimate(now: minutes(5)), .landed(minutes(3), seen: false))
+    }
+
+    func testParkedPlaneUsesTheTimeItWasDue() {
+        var memory = RadarArrivalMemory()
+        XCTAssertTrue(memory.noteLanded(speedKnots: 0, published: minutes(-40), now: now))
+        XCTAssertEqual(memory.landedAt, minutes(-40))
+
+        var rolling = RadarArrivalMemory()
+        XCTAssertTrue(rolling.noteLanded(speedKnots: 90, published: minutes(-40), now: now))
+        XCTAssertEqual(rolling.landedAt, now)
+    }
+
+    func testPlaneParkedHoursEarlyHasNotFlownThisFlight() {
+        var memory = RadarArrivalMemory()
+        XCTAssertFalse(memory.noteLanded(speedKnots: 0, published: minutes(300), now: now))
+        XCTAssertNil(memory.landedAt)
+    }
+
+    func testGoAroundClearsTheLandingButTheNextDepartureDoesNot() {
+        var memory = RadarArrivalMemory()
+        _ = memory.noteLanded(speedKnots: 120, published: nil, now: now)
+        memory.noteInFlight(landing: minutes(9), distanceNM: 4, now: minutes(1))
+        XCTAssertNil(memory.landedAt)
+
+        _ = memory.noteLanded(speedKnots: 120, published: nil, now: minutes(9))
+        memory.noteInFlight(landing: minutes(60), distanceNM: 5, now: minutes(50))
+        XCTAssertEqual(memory.landedAt, minutes(9))
+    }
+
+    func testPlaneWaitingAtOriginGivesAnEarliestLanding() {
+        var memory = RadarArrivalMemory()
+        memory.noteWaitingAtOrigin(flightTime: 3_600, isTaxiing: false, now: now)
+        XCTAssertEqual(memory.estimate(now: now), .notBefore(minutes(72)))
+        XCTAssertNil(memory.estimate(now: minutes(6)))
+
+        memory.noteInFlight(landing: minutes(70), distanceNM: 300, now: minutes(12))
+        XCTAssertEqual(memory.estimate(now: minutes(12)), .expected(minutes(70)))
+    }
+}
+
+final class FAAAirportEventTests: XCTestCase {
+    func testOnlyDelaysThatHoldTheFlightAreShown() {
+        let events = [
+            FAAAirportEvent(airport: "PHL", kind: .departureDelay, detail: "16–30m"),
+            FAAAirportEvent(airport: "PHL", kind: .groundStop, detail: "Thunderstorms"),
+            FAAAirportEvent(airport: "ATL", kind: .groundStop, detail: "Volume")
+        ]
+        let inbound = FAAAirportEvent.affecting(from: "PHL", to: "BGR", in: events)
+        XCTAssertEqual(inbound.map(\.kind), [.departureDelay])
+        let outbound = FAAAirportEvent.affecting(from: "BGR", to: "PHL", in: events)
+        XCTAssertEqual(outbound.map(\.kind), [.groundStop])
+    }
+}

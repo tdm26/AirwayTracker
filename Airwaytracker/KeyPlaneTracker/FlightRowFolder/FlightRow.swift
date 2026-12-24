@@ -58,7 +58,6 @@ struct FlightRow: View {
         private var lastEtaMinutes: Int?
         private var lastTaxiEtaSeconds: Double?
         private var lastTaxiEtaChangeAt: Date?
-        private var landedAt: Date?
         private(set) var rememberedRunway: (name: String, confirmed: Bool)?
         private var lastLogSignature: String?
         private var lastLogAt: Date?
@@ -155,16 +154,6 @@ struct FlightRow: View {
             return smoothed
         }
 
-        func landedTime(trackKey: String, now: Date) -> Date {
-            resetIfNeeded(trackKey: trackKey)
-            if let landedAt {
-                return landedAt
-            }
-
-            landedAt = now
-            return now
-        }
-
         /// Keep showing the runway after touchdown, and don't let a wind guess
         /// replace one we saw the aircraft line up for.
         func rememberRunway(trackKey: String, name: String?, confirmed: Bool) {
@@ -211,7 +200,6 @@ struct FlightRow: View {
             lastEtaMinutes = nil
             lastTaxiEtaSeconds = nil
             lastTaxiEtaChangeAt = nil
-            landedAt = nil
             rememberedRunway = nil
             lastLogSignature = nil
             lastLogAt = nil
@@ -273,6 +261,7 @@ struct FlightRow: View {
     @State private var departureInfo: FlightStatsDepartureInfo?
     @ObservedObject private var originService = OriginDepartureService.shared
     @ObservedObject private var weather = WeatherService.shared
+    @ObservedObject private var airportDelays = AirportDelayService.shared
     @State private var pinnedICAO24: String?
     /// The plane found by tail/hex/callsign anywhere in the world, for inbound
     /// flights still outside the radar circle around BGR.
@@ -458,6 +447,18 @@ struct FlightRow: View {
                 RampArrivalStrip(snapshot: ramp, now: now, color: statusColor)
                     .padding(.horizontal)
                     .padding(.top, -8)
+                    .padding(.bottom, isExpanded ? 4 : 14)
+            }
+
+            // ───────────── FAA DELAY ─────────────
+            if let delay = faaDelay(state: state, ramp: ramp) {
+                Label("\(delay.airport) \(delay.kind.rawValue.lowercased()): \(delay.detail)",
+                      systemImage: delay.isSevere ? "exclamationmark.octagon.fill" : "clock.badge.exclamationmark")
+                    .font(.caption)
+                    .foregroundStyle(delay.isSevere ? AppTheme.danger : AppTheme.warning)
+                    .lineLimit(isExpanded ? nil : 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
                     .padding(.bottom, isExpanded ? 4 : 14)
             }
 
@@ -921,6 +922,26 @@ struct FlightRow: View {
         }
     }
 
+    /// The FAA delay holding this flight up, while it's still on the ground.
+    private func faaDelay(state: ArrivalFlightState, ramp: RampArrivalSnapshot?) -> FAAAirportEvent? {
+        let other = vm.originCode()
+        guard !vm.isCancelled, other != "—" else { return nil }
+        if flight.isArrival {
+            guard state == .notDeparted, ramp?.stage == .scheduled else { return nil }
+        } else {
+            let hasLeft = ["DEPART", "AIRBORNE", "WHEELS UP"].contains { flight.remarks.uppercased().contains($0) }
+            guard !hasLeft else { return nil }
+        }
+        // Today's delays say nothing about tomorrow's flights.
+        let due = flight.isArrival ? vm.arrivalTargetDate() : vm.expectedDepartureDate()
+        guard let due, abs(due.timeIntervalSinceNow) < 6 * 60 * 60 else { return nil }
+        return FAAAirportEvent.affecting(
+            from: flight.isArrival ? other : "BGR",
+            to: flight.isArrival ? "BGR" : other,
+            in: airportDelays.events
+        ).first
+    }
+
     /// Which radar feeds back up the position shown, e.g.
     /// "adsb.fi + adsb.lol ✓" when two feeds agree.
     private func liveDataDescription(for aircraft: Aircraft) -> String {
@@ -1242,8 +1263,10 @@ struct FlightRow: View {
         } else {
             let expected = vm.expectedDepartureDate()
             let boardSaysGone = ["DEPART", "AIRBORNE", "WHEELS UP"].contains { remarks.contains($0) }
-            let radarSaysGone = (matchedAircraft?.altitude ?? 0) > 150
-            let wellPastTime = expected.map { now.timeIntervalSince($0) > 15 * 60 } ?? false
+            let radarSaysGone = matchedAircraft?.isOnGround != true && (matchedAircraft?.altitude ?? 0) > 150
+            // Late but still on the ground here, so it hasn't left.
+            let radarSaysHere = matchedAircraft?.isOnGround == true
+            let wellPastTime = !radarSaysHere && expected.map { now.timeIntervalSince($0) > 15 * 60 } ?? false
             input = FlightAlertInput(
                 id: vm.trackID,
                 flightLabel: "\(vm.shortAirline) \(flight.flightNumber)",
@@ -1343,6 +1366,7 @@ struct FlightRow: View {
 
         let destination = CLLocationCoordinate2D.bgr
         let trackerCoordinate = aircraft.realCoordinate ?? aircraft.coordinate
+        if isFlyingAnotherFlight(aircraft, at: trackerCoordinate, origin: origin) { return nil }
         let routeDistance = max(distance(from: origin, to: destination), 1)
         let remainingDistance = distance(from: trackerCoordinate, to: destination)
         let fromOriginDistance = distance(from: origin, to: trackerCoordinate)
@@ -1387,9 +1411,19 @@ struct FlightRow: View {
 
         let altitude = aircraft.altitude ?? 0
         let nearOrigin = fromOriginDistance <= nauticalMiles(8)
-        let airborne = altitude >= feet(1500) || (!nearOrigin && fromOriginDistance >= nauticalMiles(20))
+        let airborne = aircraft.isOnGround != true
+            && (altitude >= feet(1500) || (!nearOrigin && fromOriginDistance >= nauticalMiles(20)))
 
         if !airborne && remainingDistanceNM > 30 {
+            if nearOrigin, aircraft.isOnGround == true, trackerAge <= 90 {
+                RadarArrivalLog.shared[vm.trackID].noteWaitingAtOrigin(
+                    flightTime: LandingEstimate.seconds(
+                        distanceNM: remainingDistanceNM, speedKnots: nil, altitudeFeet: nil, verticalRateFPM: nil
+                    ),
+                    isTaxiing: (aircraft.speedKnots ?? 0) >= 3,
+                    now: now
+                )
+            }
             let target = vm.arrivalTargetDate()
             let progress = min(max(1 - (remainingDistance / routeDistance), 0), 1)
             return LiveArrivalMetrics(
@@ -1405,6 +1439,25 @@ struct FlightRow: View {
                 distanceToDestinationNM: remainingDistanceNM
             )
         }
+
+        var memory = RadarArrivalLog.shared[vm.trackID]
+        if etaResult.phase == .landed {
+            // Parked here hours early means it's still between earlier trips.
+            guard memory.noteLanded(
+                speedKnots: aircraft.speedKnots,
+                published: publishedLandingTime(),
+                now: now
+            ) else { return nil }
+        } else if let minutes = etaResult.etaMinutes {
+            memory.noteInFlight(
+                landing: now.addingTimeInterval(TimeInterval(minutes * 60)),
+                distanceNM: remainingDistanceNM,
+                now: now
+            )
+        }
+        RadarArrivalLog.shared[vm.trackID] = memory
+        // It already landed here; this is the same plane leaving again.
+        if etaResult.phase != .landed, memory.landedAt != nil { return nil }
 
         let rawProgress = 1 - (remainingDistance / routeDistance)
         let adjustedProgress = adjustedLiveProgress(
@@ -1458,9 +1511,7 @@ struct FlightRow: View {
                 coordinate: trackerCoordinate,
                 trackDegrees: aircraft.movementBearingDegrees ?? aircraft.displayHeading,
                 groundSpeedKnots: aircraft.speedKnots,
-                landedAt: etaResult.phase == .landed
-                    ? liveArrivalSmoothing.landedTime(trackKey: trackKey, now: now)
-                    : nil,
+                landedAt: etaResult.phase == .landed ? memory.landedAt : nil,
                 taxiSecondsRemaining: taxi?.secondsRemaining
             )
         )
@@ -1508,8 +1559,13 @@ struct FlightRow: View {
             )
         }
 
-        let speedKts = effectiveGroundSpeedKnots(for: aircraft, distanceToDestinationNM: distanceToDestinationNM)
-        let rawEta = max(1, Int(ceil((distanceToDestinationNM / max(speedKts, 1)) * 60)))
+        let seconds = LandingEstimate.seconds(
+            distanceNM: distanceToDestinationNM,
+            speedKnots: aircraft.speedKnots,
+            altitudeFeet: aircraft.altitude.map(metersToFeet),
+            verticalRateFPM: aircraft.verticalRateFPM
+        )
+        let rawEta = max(1, Int(ceil(seconds / 60)))
         let descending = (aircraft.verticalRateFPM ?? 0) < -100
 
         if distanceToDestinationNM <= 5 {
@@ -1587,7 +1643,7 @@ struct FlightRow: View {
         case .landing:
             return "Landing now"
         case .landed:
-            let landedAt = liveArrivalSmoothing.landedTime(trackKey: trackKey, now: now)
+            let landedAt = RadarArrivalLog.shared[vm.trackID].landedAt ?? now
             return "Landed \(formatAirportTime(landedAt))"
         }
     }
@@ -1606,6 +1662,15 @@ struct FlightRow: View {
         }
     }
 
+    /// When the airline sites say it touched down, for a plane already parked
+    /// when the app first saw it.
+    private func publishedLandingTime() -> Date? {
+        if let known = flightStatsEstimate {
+            return known.isRunwayTime ? known.time : known.time.addingTimeInterval(-RampArrivalPlanner.typicalTaxi)
+        }
+        return vm.arrivalTargetDate()?.addingTimeInterval(-RampArrivalPlanner.typicalTaxi)
+    }
+
     private func rampSnapshot(now: Date, liveArrival: LiveArrivalMetrics?) -> RampArrivalSnapshot {
         let boardTime = vm.arrivalTargetDate()
         let revised = vm.dateWithTime(flight.remarks, on: flight.date) != nil
@@ -1614,6 +1679,7 @@ struct FlightRow: View {
         let snapshot = RampArrivalPlanner.plan(
             now: now,
             live: liveArrival?.rampInput,
+            lastRadar: RadarArrivalLog.shared[vm.trackID].estimate(now: now),
             flightStats: flightStatsEstimate,
             boardTime: boardTime,
             boardTimeIsRevised: revised,
@@ -1650,6 +1716,11 @@ struct FlightRow: View {
         destination: CLLocationCoordinate2D,
         distanceToDestinationNM: Double
     ) -> Bool {
+        // The transponder says which it is; altitude alone called a plane
+        // crossing the fence "landed".
+        if let onGround = aircraft.isOnGround {
+            return onGround && distanceToDestinationNM <= 2.5
+        }
         let nearAirport = distanceToDestinationNM <= 1.5
         let speed = aircraft.speedKnots ?? 0
         let slowEnough = speed <= 80
@@ -1664,22 +1735,6 @@ struct FlightRow: View {
         let altitudeFeet = aircraft.altitude.map(metersToFeet) ?? .greatestFiniteMagnitude
         let speed = aircraft.speedKnots ?? .greatestFiniteMagnitude
         return distanceToDestinationNM <= 1.5 && (altitudeFeet <= 1_000 || speed <= 130)
-    }
-
-    private func effectiveGroundSpeedKnots(for aircraft: Aircraft, distanceToDestinationNM: Double) -> Double {
-        if let speed = aircraft.speedKnots, speed > 30 {
-            return speed
-        }
-
-        if distanceToDestinationNM <= 5 {
-            return 145
-        }
-
-        if distanceToDestinationNM <= 30 {
-            return 240
-        }
-
-        return 360
     }
 
     private func taxiEtaResult(
@@ -1988,7 +2043,26 @@ struct FlightRow: View {
     }
 
     private func trackerAge(for aircraft: Aircraft, now: Date) -> TimeInterval {
-        max(0, now.timeIntervalSince(aircraft.lastSeen)) + max(0, aircraft.lastPositionAge ?? 0)
+        if let measured = aircraft.positionTimestamp {
+            return max(0, now.timeIntervalSince(measured))
+        }
+        return max(0, now.timeIntervalSince(aircraft.lastSeen)) + max(0, aircraft.lastPositionAge ?? 0)
+    }
+
+    /// A plane matched by its tail number may still be flying the trip before
+    /// this one. Its callsign says so, unless it's plainly on the way here.
+    private func isFlyingAnotherFlight(
+        _ aircraft: Aircraft,
+        at position: CLLocationCoordinate2D,
+        origin: CLLocationCoordinate2D
+    ) -> Bool {
+        guard aircraft.isOnGround != true,
+              let callsign = aircraft.callsign, !callsign.isEmpty,
+              !expectedCallsigns.contains(callsign.uppercased()) else { return false }
+        let whole = distance(from: origin, to: .bgr)
+        let viaPlane = distance(from: origin, to: position) + distance(from: position, to: .bgr)
+        let onTheWay = viaPlane <= whole * 1.2 + nauticalMiles(20)
+        return !(onTheWay && isApproachingDestination(aircraft: aircraft, from: position, to: .bgr))
     }
 
     private func logArrivalCard(
