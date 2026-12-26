@@ -609,7 +609,6 @@ struct RampLiveInput {
     let taxiSecondsRemaining: Double?
 }
 
-/// FlightStats' own estimate for the arrival.
 struct RampArrivalSnapshot: Equatable {
     let stage: ArrivalStage
     let landingTime: Date?
