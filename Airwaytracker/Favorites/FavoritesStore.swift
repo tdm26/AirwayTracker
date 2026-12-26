@@ -132,12 +132,14 @@ final class FavoritesStore: ObservableObject {
             let rawGate = flight.isArrival ? (fetcher.gateForArrival(flight) ?? "") : flight.bagOrGate
             let gate = rawGate.trimmingCharacters(in: .whitespacesAndNewlines)
             let remarks = flight.remarks.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Also true when only the airline, not the board, says so.
+            let isCancelled = FlightRowViewModel(flight: flight).isCancelled
             result[favorite.id] = FavoriteBoardStatus(
                 time: flight.time,
-                status: remarks.isEmpty ? "Scheduled" : remarks,
+                status: isCancelled ? "CANCELLED" : remarks.isEmpty ? "Scheduled" : remarks,
                 gate: (gate.isEmpty || gate == "-") ? nil : gate,
                 date: flight.date,
-                isCancelled: remarks.uppercased().contains("CANCEL")
+                isCancelled: isCancelled
             )
         }
         if result != todayStatus {
