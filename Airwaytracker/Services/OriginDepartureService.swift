@@ -23,21 +23,6 @@
 import CoreLocation
 import Foundation
 
-// MARK: - FlightStats departure data
-
-struct FlightStatsDepartureInfo: Equatable {
-    let airportCode: String?
-    let airportCity: String?
-    let gate: String?
-    let terminal: String?
-    let scheduledDeparture: Date?
-    /// FlightStats' best departure time: estimated, or actual once it left.
-    let bestDeparture: Date?
-    let isActual: Bool
-    /// True when `bestDeparture` is a takeoff (runway) time, false for pushback (gate).
-    let isRunwayTime: Bool
-}
-
 // MARK: - What the trace shows
 
 struct OriginTraceMilestones: Equatable {
