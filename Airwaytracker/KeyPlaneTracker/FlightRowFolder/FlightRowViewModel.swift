@@ -96,8 +96,13 @@ final class FlightRowViewModel: ObservableObject {
         flight.isArrival ? progress(at: now) : departureProgress(at: now)
     }
 
+    /// The board can go on saying "ON TIME" for a flight the airline cancelled,
+    /// so its flight page counts too.
     var isCancelled: Bool {
-        flight.remarks
+        AirlineCancellations.shared.contains(BangorFlightLookup.key(
+            airline: flightStatsAirlineCode, number: flight.flightNumber,
+            date: flight.date, isArrival: flight.isArrival
+        )) || flight.remarks
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased()
             .contains("CANCEL")
@@ -605,14 +610,6 @@ struct RampLiveInput {
 }
 
 /// FlightStats' own estimate for the arrival.
-struct FlightStatsArrivalEstimate: Equatable {
-    let time: Date
-    /// True when the time is a runway (touchdown) time, false for a gate time.
-    let isRunwayTime: Bool
-    /// True when FlightStats says the time is actual, not estimated.
-    let isActual: Bool
-}
-
 struct RampArrivalSnapshot: Equatable {
     let stage: ArrivalStage
     let landingTime: Date?

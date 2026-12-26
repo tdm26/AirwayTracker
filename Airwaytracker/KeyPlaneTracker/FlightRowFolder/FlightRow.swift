@@ -236,7 +236,6 @@ struct FlightRow: View {
     // ------------------------------------------------------------
     // MARK: Data / UI State
     // ------------------------------------------------------------
-    @StateObject private var aircraftFetcher = AircraftFetcher()
     // One shared radar feed for all cards (see AircraftDataFetcher.shared).
     @ObservedObject private var aircraftData = AircraftDataFetcher.shared
     // Flights tracked on this account's other devices (Firestore sync).
@@ -721,27 +720,32 @@ struct FlightRow: View {
                 // Wind tells us which runway is in use.
                 Task { await weather.refresh() }
             }
+        }
 
-            aircraftFetcher.fetchAircraftTypeAndArrivalGate(
-                airline: vm.flightStatsAirlineCode,
-                flight: flight.flightNumber,
-                date: flight.date
-            ) { type, tail, arrivalGate in
-                DispatchQueue.main.async {
-                    if let t = type { liveAircraftType = t }
-                    if let tn = tail, !tn.isEmpty { tailNumber = tn.uppercased() }
-                    fetcher.cacheArrivalGateFromFlightStats(for: flight, gate: arrivalGate)
-                    flightStatsEstimate = AircraftFetcher.arrivalEstimate(
-                        airline: vm.flightStatsAirlineCode,
-                        flight: flight.flightNumber,
-                        date: flight.date
-                    )
-                    departureInfo = AircraftFetcher.departureInfo(
-                        airline: vm.flightStatsAirlineCode,
-                        flight: flight.flightNumber,
-                        date: flight.date
-                    )
+        // The plane, gates, times and cancellations from the flight's own page,
+        // looked up again while the card stays on screen.
+        .task(id: vm.trackID) {
+            while !Task.isCancelled {
+                let details = await BangorFlightLookup.details(
+                    airline: vm.flightStatsAirlineCode,
+                    number: flight.flightNumber,
+                    date: flight.date,
+                    isArrival: flight.isArrival
+                )
+                if Task.isCancelled { return }
+                if let details {
+                    if let type = AircraftFetcher.normalize(details.equipment) { liveAircraftType = type }
+                    if let tail = details.tailNumber { tailNumber = tail }
+                    if flight.isArrival {
+                        fetcher.cacheArrivalGateFromFlightStats(for: flight, gate: details.arrivalGate)
+                    }
+                    flightStatsEstimate = details.arrival
+                    departureInfo = details.departure
+                    // The view model reads the cancellation itself.
+                    vm.objectWillChange.send()
                 }
+                let wait = details == nil ? BangorFlightLookup.retryAfter : BangorFlightLookup.lifetime
+                try? await Task.sleep(nanoseconds: UInt64(wait + 5) * 1_000_000_000)
             }
         }
 

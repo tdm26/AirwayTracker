@@ -193,10 +193,13 @@ enum FlightStatsClient {
         }
     }
 
+    /// FlightStats files Breeze under its three-letter code only.
+    private static func pageCode(_ carrier: String) -> String { carrier == "MX" ? "MXY" : carrier }
+
     /// One flight. `date` is the departure day (local to the departure airport).
     static func flight(carrier: String, number: String, date: Date, flightId: String? = nil) async throws -> FlightStatsFlight {
         let parts = dayParts(date)
-        var path = "https://www.flightstats.com/v2/flight-tracker/\(carrier)/\(number)?year=\(parts.year)&month=\(parts.month)&date=\(parts.day)"
+        var path = "https://www.flightstats.com/v2/flight-tracker/\(pageCode(carrier))/\(number)?year=\(parts.year)&month=\(parts.month)&date=\(parts.day)"
         if let flightId, !flightId.isEmpty { path += "&flightId=\(flightId)" }
         let tracker = try await trackerState(path)
         guard let raw = tracker["flight"] as? [String: Any], !raw.isEmpty,
@@ -204,6 +207,23 @@ enum FlightStatsClient {
             throw LookupError.notFound
         }
         return flight
+    }
+
+    /// A flight on the Bangor board, read from the right half of an
+    /// out-and-back flight number.
+    static func bangorFlight(carrier: String, number: String, date: Date, isArrival: Bool) async throws -> BangorFlightDetails {
+        let parts = dayParts(date)
+        let path = "https://www.flightstats.com/v2/flight-tracker/\(pageCode(carrier))/\(number)?year=\(parts.year)&month=\(parts.month)&date=\(parts.day)"
+        var tracker = try await trackerState(path)
+        switch BangorFlightDetails.leg(
+            in: tracker, isArrival: isArrival, year: parts.year, month: parts.month, day: parts.day
+        ) {
+        case .shown: break
+        case .page(let flightId): tracker = try await trackerState("\(path)&flightId=\(flightId)")
+        case .missing: throw LookupError.notFound
+        }
+        guard let flight = tracker["flight"] as? [String: Any], !flight.isEmpty else { throw LookupError.notFound }
+        return BangorFlightDetails(flight: flight)
     }
 
     /// Every flight from one airport to another that day, all four 6-hour pages.
@@ -251,7 +271,8 @@ enum FlightStatsClient {
 
     // MARK: Fetching
 
-    private static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+    // The page for phones leaves out the other half of out-and-back flights.
+    private static let userAgent = "Mozilla/5.0"
 
     private static func trackerState(_ urlString: String) async throws -> [String: Any] {
         guard let url = URL(string: urlString) else { throw LookupError.notFound }
@@ -339,7 +360,7 @@ enum FlightStatsClient {
         let header = raw["resultHeader"] as? [String: Any]
         let ticket = raw["ticketHeader"] as? [String: Any]
         let carrier = (header?["carrier"] ?? ticket?["carrier"]) as? [String: Any]
-        guard let carrierCode = string(carrier?["fs"]),
+        guard let carrierCode = string(carrier?["fs"]).map(FlightNumberQuery.marketingCode),
               let number = string(header?["flightNumber"]) ?? string(ticket?["flightNumber"]),
               let departure = endpoint(raw["departureAirport"] as? [String: Any]),
               let arrival = endpoint(raw["arrivalAirport"] as? [String: Any]) else { return nil }
@@ -418,7 +439,7 @@ enum FlightStatsClient {
 
     private static func parseListing(_ raw: [String: Any], departureSide: Bool) -> FlightStatsListing? {
         guard let carrier = raw["carrier"] as? [String: Any],
-              let code = string(carrier["fs"]),
+              let code = string(carrier["fs"]).map(FlightNumberQuery.marketingCode),
               let number = string(carrier["flightNumber"]) else { return nil }
         let departure = (raw["departureTime"] as? [String: Any]).flatMap { string($0["timeAMPM"]) } ?? ""
         let arrival = (raw["arrivalTime"] as? [String: Any]).flatMap { string($0["timeAMPM"]) } ?? ""
