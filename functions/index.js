@@ -45,7 +45,14 @@ exports.flightAlerts = onSchedule(
         headers: { "User-Agent": "Mozilla/5.0 (compatible; AirwaytrackerAlerts/1.0)" },
         signal: AbortSignal.timeout(15000),
       });
-      rows = board.parseBoard(await res.text());
+      const html = await res.text();
+      const updatedAt = board.boardUpdatedAt(html);
+      if (board.isStale(updatedAt, now)) {
+        // Old rows would send alerts about another day's flights.
+        logger.warn(`BGR board hasn't updated since ${updatedAt.toISOString()}`);
+        return;
+      }
+      rows = board.parseBoard(html);
     } catch (error) {
       logger.warn("Couldn't read the BGR board", error);
       return;

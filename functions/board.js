@@ -48,6 +48,24 @@ function parseBoard(html) {
   return rows;
 }
 
+const STALE_AFTER_MS = 2 * 3600 * 1000;
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july",
+  "august", "september", "october", "november", "december"];
+
+/** When the board was written ("as of Friday, December 25, 2026 at 11:09 PM"), or null. */
+function boardUpdatedAt(html) {
+  const m = stripTags(html).match(/([A-Za-z]+) (\d{1,2}), (\d{4}) at (\d{1,2}):(\d{2})\s*([AP])M/i);
+  const month = m ? MONTHS.indexOf(m[1].toLowerCase()) + 1 : 0;
+  if (!month) return null;
+  const hour = (Number(m[4]) % 12) + (m[6].toUpperCase() === "P" ? 12 : 0);
+  return bangorDate(`${m[3]}-${month}-${m[2]}`, hour, Number(m[5]));
+}
+
+/** The page can stop updating for days while still loading fine. */
+function isStale(updatedAt, now) {
+  return Boolean(updatedAt) && now - updatedAt > STALE_AFTER_MS;
+}
+
 /** Same short codes the app stores on a tracked flight ("AA", "PDT", "ENY"…). */
 function shortAirline(name) {
   const upper = (name || "").toUpperCase();
@@ -214,6 +232,8 @@ module.exports = {
   BOARD_URL,
   DELAY_STEP_MINUTES,
   parseBoard,
+  boardUpdatedAt,
+  isStale,
   shortAirline,
   parseBoardTime,
   bangorDay,

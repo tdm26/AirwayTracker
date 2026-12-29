@@ -63,3 +63,12 @@ test("departure counts as gone 15 min after its time", () => {
   assert.strictEqual(s.departed, true);
   assert.strictEqual(b.alertsToSend(s, dep, [], 45)[0].title, "AA 5900 departed");
 });
+
+test("notices a board that stopped updating", () => {
+  const at = b.boardUpdatedAt("<b>Bangor International Airport as of Friday, December 25, 2026 at 11:09&nbsp;PM</b>");
+  assert.strictEqual(at.toISOString(), "2026-12-26T04:09:00.000Z");
+  assert.strictEqual(b.isStale(at, new Date("2026-12-26T04:30:00Z")), false);
+  assert.strictEqual(b.isStale(at, new Date("2026-12-29T15:00:00Z")), true);
+  assert.strictEqual(b.boardUpdatedAt(html), null);
+  assert.strictEqual(b.isStale(null, new Date()), false);
+});

@@ -139,6 +139,8 @@ final class FlightFetcher: ObservableObject {
     @Published var departures: [Flight] = [] { didSet { noteRegionalPartners() } }
     @Published var lastUpdated: Date? = nil
     @Published private(set) var lastFetchError: String?
+    /// When the airport last wrote its board, if that was too long ago to trust.
+    @Published private(set) var boardStuckSince: Date?
     @Published private(set) var diagnostics: [String] = []
 
     private var lastSuccessfulSnapshot: (arrivals: [Flight], departures: [Flight])?
@@ -281,7 +283,9 @@ final class FlightFetcher: ObservableObject {
                 return
             }
 
-            let parsed = self.parseHTML(html)
+            let writtenAt = BoardFreshness.updatedAt(html)
+            let boardDay = writtenAt ?? Date()
+            let parsed = self.parseHTML(html, boardDay: boardDay)
             if parsed.isEmpty {
                 self.handleFetchFailure("BGR board parsed 0 tracked flights")
                 return
@@ -291,10 +295,10 @@ final class FlightFetcher: ObservableObject {
             let rawDepartures = parsed.filter { !$0.isArrival }
 
             DispatchQueue.main.async {
-                let datedArrivals = self.assignDates(rawArrivals)
+                let datedArrivals = self.assignDates(rawArrivals, boardDay: boardDay)
                 let arrivalRefresh = self.dedupeArrivals(datedArrivals)
                     .sorted { (self.dateTime(for: $0) ?? $0.date) < (self.dateTime(for: $1) ?? $1.date) }
-                let departureRefresh = self.assignDepartureDates(rawDepartures)
+                let departureRefresh = self.assignDepartureDates(rawDepartures, boardDay: boardDay)
                     .sorted { (self.dateTime(for: $0) ?? $0.date) < (self.dateTime(for: $1) ?? $1.date) }
 
                 self.logScheduleFetch(mode: .arrivals, fetched: arrivalRefresh.count, now: Date())
@@ -315,6 +319,7 @@ final class FlightFetcher: ObservableObject {
                 self.departures = departures
                 self.lastUpdated = Date()
                 self.lastFetchError = nil
+                self.boardStuckSince = BoardFreshness.isStale(updatedAt: writtenAt, now: Date()) ? writtenAt : nil
                 self.lastSuccessfulSnapshot = (arrivals, departures)
                 self.log("loaded \(arrivals.count) arrivals and \(departures.count) departures")
                 self.backfillEarlierArrivalsIfNeeded()
@@ -326,9 +331,9 @@ final class FlightFetcher: ObservableObject {
 
 
     /// Assign correct dates for departures.
-    /// Keep the table anchored to today and only roll over when the
+    /// Keep the table anchored to the day the board was written and only roll over when the
     /// displayed time-of-day wraps past midnight.
-    private func assignDepartureDates(_ flights: [Flight]) -> [Flight] {
+    private func assignDepartureDates(_ flights: [Flight], boardDay: Date) -> [Flight] {
         guard !flights.isEmpty else { return flights }
 
         let calendar = Self.airportCalendar
@@ -338,7 +343,7 @@ final class FlightFetcher: ObservableObject {
         formatter.locale = .init(identifier: "en_US_POSIX")
         formatter.timeZone = Self.airportTimeZone
         formatter.dateFormat = "h:mma"
-        var currentDate = calendar.startOfDay(for: Date())
+        var currentDate = calendar.startOfDay(for: boardDay)
 
         // Assign dates sequentially, including midnight rollovers
         var result: [Flight] = []
@@ -525,7 +530,7 @@ final class FlightFetcher: ObservableObject {
 
     /// Assign correct calendar days to ARRIVALS or DEPARTURES independently.
     /// Each flight decides its own date based on scheduled + delay rollover.
-    private func assignDates(_ flights: [Flight]) -> [Flight] {
+    private func assignDates(_ flights: [Flight], boardDay: Date) -> [Flight] {
         guard !flights.isEmpty else { return flights }
 
         let formatter = DateFormatter()
@@ -535,7 +540,7 @@ final class FlightFetcher: ObservableObject {
 
         let calendar = Self.airportCalendar
 
-        var currentDate = calendar.startOfDay(for: Date())
+        var currentDate = calendar.startOfDay(for: boardDay)
 
         // -----------------------------------------------------------------
         // 2) Walk in table order. Whenever the time-of-day goes backwards
@@ -607,10 +612,9 @@ final class FlightFetcher: ObservableObject {
     // MARK: - HTML PARSING (WITH DEPARTURE FIX)
     // ======================================================
 
-    private func parseHTML(_ html: String) -> [Flight] {
+    private func parseHTML(_ html: String, boardDay: Date) -> [Flight] {
 
         var flights: [Flight] = []
-        _ = Self.airportCalendar.startOfDay(for: Date())
 
         let tableRegex = try! NSRegularExpression(
             pattern: "<TABLE[^>]*>.*?</TABLE>",
@@ -640,7 +644,7 @@ final class FlightFetcher: ObservableObject {
         // late-night wrap), so tomorrow's 10:04A and 11:57A arrivals showed up
         // under "Earlier Today" as landed, with no gate.
         var isTomorrowSection = false
-        let today = Self.airportCalendar.startOfDay(for: Date())
+        let today = Self.airportCalendar.startOfDay(for: boardDay)
         let tomorrow = Self.airportCalendar.date(byAdding: .day, value: 1, to: today) ?? today
 
         for rawRow in rows {
@@ -1037,6 +1041,8 @@ private extension FlightFetcher {
                 self.publishScheduleFromCache(for: Date())
             }
             self.log(message)
+            self.backfillEarlierArrivalsIfNeeded()
+            self.backfillEarlierDeparturesIfNeeded()
         }
     }
 
@@ -1067,44 +1073,51 @@ func isAmerican(_ airline: String) -> Bool {
 // morning, "Full Day" and "Earlier Today" never saw it. FlightStats' BGR
 // arrivals page lists the whole day (in 6-hour pages), so today's American
 // arrivals that already landed and aren't in the cache are filled in from it.
-
-private struct FlightStatsBoardArrival {
-    let flightNumber: String
-    let originCode: String
-    let originCity: String
-    let timeAMPM: String      // "10:14AM"
-    let arrivalTime: Date
-}
+// When the board has stopped updating, the rest of the day is filled in too.
 
 extension FlightFetcher {
+
+    /// False when the board is unreachable or stopped updating, so a flight
+    /// missing from it says nothing about whether it landed or left.
+    private var boardIsWorking: Bool { boardStuckSince == nil && lastFetchError == nil }
 
     func backfillEarlierArrivalsIfNeeded(now: Date = Date()) {
         if let last = lastEarlierArrivalsBackfill, now.timeIntervalSince(last) < 20 * 60 { return }
         lastEarlierArrivalsBackfill = now
 
         Task { [weak self] in
-            guard let self else { return }
-            let found = await Self.fetchFlightStatsArrivals(for: now)
-            await MainActor.run { self.mergeEarlierArrivals(found, now: now) }
+            let found = (try? await FlightStatsClient.board(airport: "BGR", arrivals: true, date: now)) ?? []
+            await MainActor.run {
+                // Nothing came back: look again in 3 minutes, not 20.
+                if found.isEmpty { self?.lastEarlierArrivalsBackfill = now.addingTimeInterval(-17 * 60) }
+                self?.mergeEarlierArrivals(found, now: now)
+            }
         }
     }
 
-    private func mergeEarlierArrivals(_ found: [FlightStatsBoardArrival], now: Date) {
+    private func mergeEarlierArrivals(_ found: [FlightStatsListing], now: Date) {
         let today = Self.airportCalendar.startOfDay(for: now)
         let known = Set(arrivals
             .filter { Self.airportCalendar.isDate($0.date, inSameDayAs: today) }
             .map { $0.flightNumber.trimmingCharacters(in: .whitespacesAndNewlines) })
 
         let missing: [Flight] = found
-            .filter { $0.arrivalTime < now && !known.contains($0.flightNumber) }
-            .map { item in
+            .filter { listing in
+                guard listing.carrierCode == "AA", !listing.isCodeshare,
+                      let time = listing.sortTime,
+                      Self.airportCalendar.isDate(time, inSameDayAs: today),
+                      !known.contains(listing.flightNumber) else { return false }
+                // A working board lists everything still to come.
+                return time < now || !boardIsWorking
+            }
+            .map { listing in
                 Flight(
                     airline: "American",
-                    flightNumber: item.flightNumber,
-                    city: Self.boardCityName(code: item.originCode, fallback: item.originCity),
-                    time: Self.boardTime(from: item.timeAMPM),
-                    // Already off the BGR board and past its arrival time: it landed.
-                    remarks: "LANDED",
+                    flightNumber: listing.flightNumber,
+                    city: Self.boardCityName(code: listing.otherAirportCode ?? "", fallback: listing.otherAirportCity ?? listing.otherAirportCode ?? ""),
+                    time: Self.boardTime(from: listing.arrivalTimeText),
+                    // Already off a working board and past its arrival time: it landed.
+                    remarks: boardIsWorking ? "LANDED" : "",
                     bagOrGate: "",
                     isArrival: true,
                     date: today
@@ -1112,84 +1125,12 @@ extension FlightFetcher {
             }
 
         guard !missing.isEmpty else {
-            log("[EarlierArrivals] FlightStats found \(found.count) AA arrivals, none missing")
+            log("[EarlierArrivals] FlightStats listed \(found.count) arrivals, none missing")
             return
         }
 
         arrivals = mergeDailyScheduleCache(newFlights: missing, mode: .arrivals, now: now)
         log("[EarlierArrivals] added \(missing.count) earlier arrivals from FlightStats: \(missing.map(\.flightNumber).joined(separator: ", "))")
-    }
-
-    /// Today's American arrivals at BGR from FlightStats, every page up to now.
-    private static func fetchFlightStatsArrivals(for now: Date) async -> [FlightStatsBoardArrival] {
-        let cal = airportCalendar
-        let parts = cal.dateComponents([.year, .month, .day, .hour], from: now)
-        guard let year = parts.year, let month = parts.month, let day = parts.day else { return [] }
-        let currentHour = parts.hour ?? 23
-
-        var result: [FlightStatsBoardArrival] = []
-        for hour in [0, 6, 12, 18] where hour <= currentHour {
-            guard let url = URL(string: "https://www.flightstats.com/v2/flight-tracker/arrivals/BGR/?year=\(year)&month=\(month)&date=\(day)&hour=\(hour)") else { continue }
-
-            var req = URLRequest(url: url)
-            req.cachePolicy = .reloadIgnoringLocalCacheData
-            req.timeoutInterval = 20
-            req.setValue(
-                "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
-                forHTTPHeaderField: "User-Agent"
-            )
-            req.setValue("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
-            req.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
-
-            guard let response = try? await URLSession.shared.data(for: req),
-                  let html = String(data: response.0, encoding: .utf8) else { continue }
-            result.append(contentsOf: parseFlightStatsArrivals(html))
-        }
-
-        // The 0h page can repeat last night's late flights; keep today's only.
-        return result.filter { cal.isDate($0.arrivalTime, inSameDayAs: now) }
-    }
-
-    /// Reads the `__NEXT_DATA__ = {...};` JSON FlightStats embeds in the page.
-    private static func parseFlightStatsArrivals(_ html: String) -> [FlightStatsBoardArrival] {
-        guard let start = html.range(of: "__NEXT_DATA__ =") else { return [] }
-        let tail = html[start.upperBound...]
-        guard let end = tail.range(of: ";__NEXT_LOADED_PAGES__") ?? tail.range(of: "</script>") else { return [] }
-        let jsonText = tail[..<end.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard let data = jsonText.data(using: .utf8),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let props = root["props"] as? [String: Any],
-              let state = props["initialState"] as? [String: Any],
-              let tracker = state["flightTracker"] as? [String: Any],
-              let route = tracker["route"] as? [String: Any],
-              let flights = route["flights"] as? [[String: Any]] else {
-            return []
-        }
-
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-
-        return flights.compactMap { item in
-            // Only American's own flight numbers; codeshares (AS, QR…) repeat them.
-            guard let carrier = item["carrier"] as? [String: Any],
-                  (carrier["fs"] as? String) == "AA",
-                  let number = carrier["flightNumber"] as? String,
-                  let airport = item["airport"] as? [String: Any],
-                  let code = airport["fs"] as? String,
-                  let arrival = item["arrivalTime"] as? [String: Any],
-                  let timeAMPM = arrival["timeAMPM"] as? String,
-                  let sortTime = item["sortTime"] as? String,
-                  let date = iso.date(from: sortTime) else { return nil }
-
-            return FlightStatsBoardArrival(
-                flightNumber: number,
-                originCode: code,
-                originCity: (airport["city"] as? String) ?? code,
-                timeAMPM: timeAMPM,
-                arrivalTime: date
-            )
-        }
     }
 
     /// "10:14AM" → "10:14A", the board's style.
@@ -1277,7 +1218,11 @@ extension FlightFetcher {
 
         Task { [weak self] in
             let found = (try? await FlightStatsClient.board(airport: "BGR", arrivals: false, date: now)) ?? []
-            await MainActor.run { self?.mergeEarlierDepartures(found, now: now) }
+            await MainActor.run {
+                // Nothing came back: look again in 3 minutes, not 20.
+                if found.isEmpty { self?.lastEarlierDeparturesBackfill = now.addingTimeInterval(-17 * 60) }
+                self?.mergeEarlierDepartures(found, now: now)
+            }
         }
     }
 
@@ -1297,7 +1242,7 @@ extension FlightFetcher {
             .map { listing in
                 // Off the board and well past its time: it left. A flight only
                 // just past its time keeps a blank remark, since it may be late.
-                let leftAlready = (listing.sortTime ?? now) < now.addingTimeInterval(-30 * 60)
+                let leftAlready = boardIsWorking && (listing.sortTime ?? now) < now.addingTimeInterval(-30 * 60)
                 return Flight(
                     airline: "American",
                     flightNumber: listing.flightNumber,
