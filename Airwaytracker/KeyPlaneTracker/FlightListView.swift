@@ -61,6 +61,11 @@ struct FlightListView: View {
                         .padding(.horizontal, AppTheme.screenPadding)
                 }
 
+                if let stuckSince = fetcher.boardStuckSince {
+                    InlineNotice(text: boardStuckText(since: stuckSince))
+                        .padding(.horizontal, AppTheme.screenPadding)
+                }
+
                 if selectedFilter == .tomorrow {
                     tomorrowList
                 } else if sections.isEmpty && isInitialLoad {
@@ -165,7 +170,7 @@ struct FlightListView: View {
                 Spacer()
                 if let updated = fetcher.lastUpdated {
                     HStack(spacing: 6) {
-                        LiveDot(color: fetcher.lastFetchError == nil ? AppTheme.positive : AppTheme.warning)
+                        LiveDot(color: fetcher.lastFetchError == nil && fetcher.boardStuckSince == nil ? AppTheme.positive : AppTheme.warning)
                         Text("Updated \(updated.formatted(date: .omitted, time: .shortened))")
                             .font(.caption2.weight(.semibold))
                             .monospacedDigit()
@@ -191,6 +196,11 @@ struct FlightListView: View {
         .glassCard(padding: 14)
         .sensoryFeedback(.selection, trigger: selectedListModeRaw)
         .sensoryFeedback(.selection, trigger: selectedFlightListFilterRaw)
+    }
+
+    private func boardStuckText(since date: Date) -> String {
+        let when = date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute())
+        return String(localized: "The airport's board hasn't updated since \(when). Today's flights are filled in from FlightStats.")
     }
 
     private var emptyStateHelp: String {
