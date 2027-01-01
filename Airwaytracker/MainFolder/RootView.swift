@@ -124,6 +124,8 @@ enum ScreenshotMode {
         case "welcome": OnboardingView()
         case "board": NavigationStack { FlightListView() }
         case "myShift": NavigationStack { MyShiftView() }
+        // The end of the list, which a picture of the top cuts off.
+        case "myShiftEnd": NavigationStack { MyShiftView() }.defaultScrollAnchor(.bottom)
         case "turnarounds": NavigationStack { TurnaroundView() }
         case "map": NavigationStack { MapairplaneView() }
         case "search": NavigationStack { FlightSearchView() }
