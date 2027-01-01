@@ -1,81 +1,117 @@
 // Reading the Bangor (BGR) flight board and working out which alerts a
 // tracked flight needs. No Firebase here, so it can be tested on its own.
 //
-// Mirrors the app: FlightFetcher.parseHTML, FlightRowViewModel.shortAirline
-// and dateWithTime, and FlightAlertNotifier's alert rules and wording.
+// Mirrors the app: BangorBoard, FlightRowViewModel.dateWithTime, and FlightAlertNotifier's alert rules and wording.
 
-const BOARD_URL = "https://www.alpinesystemsinc.com/remote/bgr.html";
+// The airport website's own board: one page for arrivals, one for departures.
+const BOARD_URLS = {
+  arrivals: "https://aerocloud-us-fids-widgets.s3.us-east-2.amazonaws.com/bgr_arr.html",
+  departures: "https://aerocloud-us-fids-widgets.s3.us-east-2.amazonaws.com/bgr_dep.html",
+};
 const TIME_ZONE = "America/New_York";
 const DELAY_STEP_MINUTES = 15;
 
 // ---------- Board ----------
 
+const STALE_AFTER_MS = 2 * 3600 * 1000;
+const HOUR_MS = 3600 * 1000;
+
 function stripTags(value) {
   return value
-    .replace(/&nbsp;/gi, " ")
     .replace(/<[^>]+>/g, "")
+    // The page writes it without the semicolon.
+    .replace(/&nbsp;?/gi, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
-/** Rows from the board: { airline, flightNumber, city, time, remarks, gate, isArrival }. */
-function parseBoard(html) {
-  const tables = html.match(/<TABLE[^>]*>[\s\S]*?<\/TABLE>/gi) || [];
-  const relevant = tables.filter((t) => /ARRIVING|DEPARTING/i.test(t));
-  const tableHTML = (relevant.length ? relevant : tables).join("\n");
-  if (!tableHTML) return [];
+/** "10:45 AM" -> "10:45A". */
+function shortTime(text) {
+  return text.toUpperCase().replace(/[\sM]/g, "");
+}
+
+/** "Delayed Until 8:29 PM" -> "8:29P", the way the app stores a changed time. */
+function shortRemarks(text, isArrival) {
+  const upper = text.toUpperCase();
+  const found = upper.match(/\d{1,2}:\d{2}\s*[AP]M/);
+  const time = found && shortTime(found[0]);
+  if (upper.includes("CANCEL")) return "CANCELLED";
+  const done = upper.match(/^(ARRIVED|LANDED|DEPARTED)/);
+  if (done) return time ? `${done[1]} ${time}` : done[1];
+  // Off a Bangor gate means it left; off another airport's means it's coming.
+  if (!isArrival && (upper === "LEFT GATE" || upper === "IN FLIGHT")) return "DEPARTED";
+  return time || upper;
+}
+
+/**
+ * Rows from one of the board's pages, or null if it isn't a flight board:
+ * { airline, flightNumber, city, time, remarks, gate, isArrival, day }.
+ */
+function parseBoard(html, writtenAt) {
+  const isArrival = html.includes('id="arrTable"');
+  if (!isArrival && !html.includes('id="depTable"')) return null;
 
   const rows = [];
-  let isArrival = true;
-  for (const rawRow of tableHTML.split(/<TR/i)) {
-    const up = rawRow.toUpperCase();
-    if (up.includes("ARRIVING")) isArrival = true;
-    if (up.includes("DEPARTING")) isArrival = false;
-
-    const cols = [...rawRow.matchAll(/<FONT[^>]*>([\s\S]*?)<\/FONT>/gi)].map((m) => stripTags(m[1]));
-    if (cols.length < 6) continue;
-    if (cols[0].toUpperCase() === "AIRLINE") continue;
-
+  for (const [, rowHTML] of html.matchAll(/<tr class="row[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const cells = [...rowHTML.matchAll(/<td(?: id="([^"]*)")?[^>]*>([\s\S]*?)<\/td>/g)];
+    if (cells.length < 6) continue;
+    const text = cells.map((c) => stripTags(c[2]));
+    const time = shortTime(text[1]);
+    if (!/^\d{1,2}:\d{2}[AP]$/.test(time) || !text[3]) continue;
     rows.push({
-      airline: cols[0],
-      flightNumber: cols[1],
-      city: cols[2],
-      time: cols[3],
-      remarks: cols[4],
-      gate: cols[5],
+      airline: cells[2][1] || "",
+      flightNumber: text[3],
+      city: text[0],
+      time,
+      remarks: shortRemarks(text[5], isArrival),
+      gate: text[4] === "TBA" ? "" : text[4],
       isArrival,
     });
   }
-  return rows;
+  return addDays(rows, writtenAt);
 }
 
-const STALE_AFTER_MS = 2 * 3600 * 1000;
-const MONTHS = ["january", "february", "march", "april", "may", "june", "july",
-  "august", "september", "october", "november", "december"];
-
-/** When the board was written ("as of Friday, December 25, 2026 at 11:09 PM"), or null. */
-function boardUpdatedAt(html) {
-  const m = stripTags(html).match(/([A-Za-z]+) (\d{1,2}), (\d{4}) at (\d{1,2}):(\d{2})\s*([AP])M/i);
-  const month = m ? MONTHS.indexOf(m[1].toLowerCase()) + 1 : 0;
-  if (!month) return null;
-  const hour = (Number(m[4]) % 12) + (m[6].toUpperCase() === "P" ? 12 : 0);
-  return bangorDate(`${m[3]}-${month}-${m[2]}`, hour, Number(m[5]));
+/** Minutes after midnight for "10:45A". */
+function minutesOf(time) {
+  const [, h, m, half] = time.match(/^(\d{1,2}):(\d{2})([AP])$/);
+  return (Number(h) % 12) * 60 + Number(m) + (half === "P" ? 720 : 0);
 }
 
-/** The page can stop updating for days while still loading fine. */
-function isStale(updatedAt, now) {
-  return Boolean(updatedAt) && now - updatedAt > STALE_AFTER_MS;
+/**
+ * The page gives times but no dates. It lists a day in time order, then the
+ * next one, and can start with yesterday's leftovers, so this picks the
+ * starting day that fits the times and remarks best.
+ */
+function addDays(rows, writtenAt) {
+  let index = 0;
+  let previous = 0;
+  const indexes = rows.map((row) => {
+    const minutes = minutesOf(row.time);
+    if (minutes < previous) index += 1;
+    previous = minutes;
+    return index;
+  });
+
+  const [y, m, d] = bangorDay(writtenAt).split("-").map(Number);
+  const dayAt = (offset) => new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
+  const misfit = (start) => {
+    let misfits = 0;
+    let hasFlightSoon = false;
+    rows.forEach((row, i) => {
+      const hours = (parseBoardTime(row.time, dayAt(start + indexes[i])) - writtenAt) / HOUR_MS;
+      if (row.remarks === "ON TIME" ? hours < -3 : hours > 12) misfits += 1;
+      if (hours > -3 && hours < 12) hasFlightSoon = true;
+    });
+    return misfits + (hasFlightSoon ? 0 : 1);
+  };
+  const start = [0, -1, 1].reduce((best, s) => (misfit(s) < misfit(best) ? s : best));
+  return rows.map((row, i) => ({ ...row, day: dayAt(start + indexes[i]) }));
 }
 
-/** Same short codes the app stores on a tracked flight ("AA", "PDT", "ENY"…). */
-function shortAirline(name) {
-  const upper = (name || "").toUpperCase();
-  if (upper.includes("AMERICAN")) return "AA";
-  if (upper.includes("PIEDMONT")) return "PDT";
-  if (upper.includes("ENVOY")) return "ENY";
-  if (upper.includes("DELTA")) return "DL";
-  if (upper.includes("UNITED")) return "UA";
-  if (upper.includes("BREEZE")) return "MX";
-  return upper.slice(0, 2);
+/** The pages can stop updating for days while still loading fine. */
+function isStale(writtenAt, now) {
+  return now - writtenAt > STALE_AFTER_MS;
 }
 
 // ---------- Bangor time ----------
@@ -137,16 +173,18 @@ function timeText(date) {
 
 // ---------- Alerts ----------
 
-/** The board row for a tracked flight, or null. */
-function findRow(rows, flight) {
+/** The board row for a flight tracked on a Bangor day, or null. */
+function findRow(rows, flight, day) {
   const sched = (flight.scheduledTime || "").trim().toUpperCase();
   const matches = rows.filter((r) =>
-    shortAirline(r.airline) === flight.airlineCode &&
+    r.airline === flight.airlineCode &&
     r.flightNumber.trim() === String(flight.flightNumber).trim() &&
     r.isArrival === flight.isArrival &&
+    r.day === day &&
     r.time.trim().toUpperCase() === sched
   );
-  return matches[0] || null;
+  // The page can list one flight twice, once without its latest news.
+  return matches.find((r) => r.remarks !== "ON TIME") || matches[0] || null;
 }
 
 /**
@@ -229,12 +267,10 @@ function durationText(minutes) {
 }
 
 module.exports = {
-  BOARD_URL,
+  BOARD_URLS,
   DELAY_STEP_MINUTES,
   parseBoard,
-  boardUpdatedAt,
   isStale,
-  shortAirline,
   parseBoardTime,
   bangorDay,
   findRow,

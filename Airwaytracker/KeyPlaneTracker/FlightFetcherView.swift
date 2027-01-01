@@ -158,11 +158,10 @@ final class FlightFetcher: ObservableObject {
     fileprivate var lastTomorrowFetch: Date?
     /// Rows from the BGR board's "for Tomorrow" section, kept for the Tomorrow tab.
     fileprivate var boardTomorrowRows: [Flight] = []
-    private let trackedCarrierKeywords = ["american", "piedmont", "envoy"]
     private var dailyScheduleCaches: [String: AirportDailyScheduleCache] = [:]
     private static let scheduleCacheDefaultsKey = "Airwaytracker.BGRDailyScheduleCache.v2"
     // v2: v1 caches could hold tomorrow's morning flights filed under today
-    // (see the "for Tomorrow" fix in parseHTML), so they are dropped once.
+    // so they are dropped once.
     private static let airportTimeZone = TimeZone(identifier: "America/New_York") ?? .current
     fileprivate static let airportCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -255,135 +254,88 @@ final class FlightFetcher: ObservableObject {
 
         guard !boardRequestInFlight else { return }
 
-        guard let url = URL(string: "https://www.alpinesystemsinc.com/remote/bgr.html")
-        else { return }
-
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 15
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue(
-            "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
-            forHTTPHeaderField: "User-Agent"
-        )
-
         log("fetching BGR board")
         boardRequestInFlight = true
 
-        URLSession.shared.dataTask(with: request) { [weak self] data, _, error in
-            guard let self = self else { return }
-            DispatchQueue.main.async { self.boardRequestInFlight = false }
-
-            if let error = error {
-                self.handleFetchFailure("BGR board network error: \(error.localizedDescription)")
-                return
+        Task { [weak self] in
+            async let arrivalPage = Self.boardRows(arrivals: true)
+            async let departurePage = Self.boardRows(arrivals: false)
+            let result: Result<(BoardPage, BoardPage), Error>
+            do {
+                result = .success(try await (arrivalPage, departurePage))
+            } catch {
+                result = .failure(error)
             }
 
-            guard
-                let data = data,
-                let html = String(data: data, encoding: .utf8)
-            else {
-                self.handleFetchFailure("BGR board returned unreadable HTML")
-                return
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.boardRequestInFlight = false
+                switch result {
+                case .success(let (arrivals, departures)):
+                    self.show(arrivals: arrivals, departures: departures, now: Date())
+                case .failure(let error):
+                    self.handleFetchFailure("BGR board network error: \(error.localizedDescription)")
+                }
             }
-
-            let writtenAt = BoardFreshness.updatedAt(html)
-            let boardDay = writtenAt ?? Date()
-            let parsed = self.parseHTML(html, boardDay: boardDay)
-            if parsed.isEmpty {
-                self.handleFetchFailure("BGR board parsed 0 tracked flights")
-                return
-            }
-
-            let rawArrivals   = parsed.filter { $0.isArrival }
-            let rawDepartures = parsed.filter { !$0.isArrival }
-
-            DispatchQueue.main.async {
-                let datedArrivals = self.assignDates(rawArrivals, boardDay: boardDay)
-                let arrivalRefresh = self.dedupeArrivals(datedArrivals)
-                    .sorted { (self.dateTime(for: $0) ?? $0.date) < (self.dateTime(for: $1) ?? $1.date) }
-                let departureRefresh = self.assignDepartureDates(rawDepartures, boardDay: boardDay)
-                    .sorted { (self.dateTime(for: $0) ?? $0.date) < (self.dateTime(for: $1) ?? $1.date) }
-
-                self.logScheduleFetch(mode: .arrivals, fetched: arrivalRefresh.count, now: Date())
-                self.logScheduleFetch(mode: .departures, fetched: departureRefresh.count, now: Date())
-
-                let arrivals = self.mergeDailyScheduleCache(
-                    newFlights: arrivalRefresh,
-                    mode: .arrivals,
-                    now: Date()
-                )
-                let departures = self.mergeDailyScheduleCache(
-                    newFlights: departureRefresh,
-                    mode: .departures,
-                    now: Date()
-                )
-
-                self.arrivals = arrivals
-                self.departures = departures
-                self.lastUpdated = Date()
-                self.lastFetchError = nil
-                self.boardStuckSince = BoardFreshness.isStale(updatedAt: writtenAt, now: Date()) ? writtenAt : nil
-                self.lastSuccessfulSnapshot = (arrivals, departures)
-                self.log("loaded \(arrivals.count) arrivals and \(departures.count) departures")
-                self.backfillEarlierArrivalsIfNeeded()
-                self.backfillEarlierDeparturesIfNeeded()
-                self.keepBoardTomorrowRows(datedArrivals + departureRefresh)
-            }
-        }.resume()
-    }
-
-
-    /// Assign correct dates for departures.
-    /// Keep the table anchored to the day the board was written and only roll over when the
-    /// displayed time-of-day wraps past midnight.
-    private func assignDepartureDates(_ flights: [Flight], boardDay: Date) -> [Flight] {
-        guard !flights.isEmpty else { return flights }
-
-        let calendar = Self.airportCalendar
-
-        // Formatter to parse times
-        let formatter = DateFormatter()
-        formatter.locale = .init(identifier: "en_US_POSIX")
-        formatter.timeZone = Self.airportTimeZone
-        formatter.dateFormat = "h:mma"
-        var currentDate = calendar.startOfDay(for: boardDay)
-
-        // Assign dates sequentially, including midnight rollovers
-        var result: [Flight] = []
-        var lastSeenTime: Date? = nil
-
-        for flight in flights {
-            // Rows from the board's "for Tomorrow" section already carry their date.
-            if flight.date != .distantPast {
-                result.append(flight)
-                continue
-            }
-            // Keep departures whose time can't be parsed (e.g. "TBD") instead of
-            // silently dropping them; arrivals already did this.
-            guard let time = formatter.date(from: flight.time.uppercased()) else {
-                var updated = flight
-                updated.date = currentDate
-                result.append(updated)
-                continue
-            }
-
-            var rolledOver = false
-            // If time goes backwards → new day
-            if let last = lastSeenTime,
-               shouldAdvanceToNextDay(previous: last, current: time, calendar: calendar) {
-                currentDate = calendar.date(byAdding: .day, value: 1, to: currentDate)!
-                rolledOver = true
-            }
-            lastSeenTime = time
-
-            var updated = flight
-            updated.date = currentDate
-            updated.rolledOverToNextDay = rolledOver
-            result.append(updated)
         }
-
-        return result
     }
+
+    private struct BoardPage {
+        let rows: [BangorBoard.Row]
+        let writtenAt: Date?
+    }
+
+    private static func boardRows(arrivals: Bool) async throws -> BoardPage {
+        var request = URLRequest(url: BangorBoard.url(arrivals: arrivals))
+        request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let lastModified = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Last-Modified")
+        let writtenAt = BangorBoard.writtenAt(lastModified: lastModified)
+        guard let html = String(data: data, encoding: .utf8),
+              let rows = BangorBoard.rows(in: html, writtenAt: writtenAt ?? Date()) else {
+            throw URLError(.cannotParseResponse)
+        }
+        return BoardPage(rows: rows, writtenAt: writtenAt)
+    }
+
+    private func show(arrivals arrivalPage: BoardPage, departures departurePage: BoardPage, now: Date) {
+        let arrivalRefresh = flights(from: arrivalPage.rows, isArrival: true, now: now)
+        let departureRefresh = flights(from: departurePage.rows, isArrival: false, now: now)
+        logScheduleFetch(mode: .arrivals, fetched: arrivalRefresh.count, now: now)
+        logScheduleFetch(mode: .departures, fetched: departureRefresh.count, now: now)
+
+        arrivals = mergeDailyScheduleCache(newFlights: arrivalRefresh, mode: .arrivals, now: now)
+        departures = mergeDailyScheduleCache(newFlights: departureRefresh, mode: .departures, now: now)
+        let writtenAt = [arrivalPage.writtenAt, departurePage.writtenAt].compactMap { $0 }.min()
+        boardStuckSince = BangorBoard.isStale(writtenAt: writtenAt, now: now) ? writtenAt : nil
+        lastFetchError = nil
+        lastUpdated = now
+        lastSuccessfulSnapshot = (arrivals, departures)
+        log("loaded \(arrivals.count) arrivals and \(departures.count) departures")
+        backfillEarlierArrivalsIfNeeded()
+        backfillEarlierDeparturesIfNeeded()
+        keepBoardTomorrowRows(arrivalRefresh + departureRefresh)
+    }
+
+    /// The board's American flights.
+    private func flights(from rows: [BangorBoard.Row], isArrival: Bool, now: Date) -> [Flight] {
+        rows.filter { $0.airlineCode == "AA" }.map { row in
+            Flight(
+                airline: "American",
+                flightNumber: row.flightNumber,
+                city: Self.boardCityName(code: row.airportCode, fallback: row.city),
+                time: row.time,
+                remarks: row.remarks,
+                bagOrGate: row.bagOrGate,
+                isArrival: isArrival,
+                date: row.day,
+                rolledOverToNextDay: row.day > now
+            )
+        }
+    }
+
     // ======================================================
     // MARK: - ARRIVAL GATE LOGIC
     // ======================================================
@@ -507,13 +459,6 @@ final class FlightFetcher: ObservableObject {
         return Self.timeOfDayFormatter.date(from: cleaned)
     }
 
-    private func shouldAdvanceToNextDay(previous: Date, current: Date, calendar: Calendar) -> Bool {
-        let previousHour = calendar.component(.hour, from: previous)
-        let currentHour = calendar.component(.hour, from: current)
-        let crossedMidnightWindow = previousHour >= 18 && currentHour <= 6
-        return current < previous && crossedMidnightWindow
-    }
-
     private func dateTime(for flight: Flight) -> Date? {
         guard let timeOnly = parseTimeOfDay(flight.time) else { return nil }
 
@@ -524,244 +469,6 @@ final class FlightFetcher: ObservableObject {
         comps.minute = tc.minute
         comps.second = tc.second
         return cal.date(from: comps)
-    }
-
-
-    // ======================================================
-    // MARK: - ASSIGN DATES
-    // ======================================================
-
-    /// Assign correct calendar days to ARRIVALS or DEPARTURES independently.
-    /// Each flight decides its own date based on scheduled + delay rollover.
-    private func assignDates(_ flights: [Flight], boardDay: Date) -> [Flight] {
-        guard !flights.isEmpty else { return flights }
-
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = Self.airportTimeZone
-        formatter.dateFormat = "h:mma"
-
-        let calendar = Self.airportCalendar
-
-        var currentDate = calendar.startOfDay(for: boardDay)
-
-        // -----------------------------------------------------------------
-        // 2) Walk in table order. Whenever the time-of-day goes backwards
-        //    (e.g. 11:55P → 12:01A or 9:19A), move to the next calendar day.
-        // -----------------------------------------------------------------
-        var result: [Flight] = []
-        var lastSeenTime: Date? = nil
-
-        for flight in flights {
-            // Rows from the board's "for Tomorrow" section already carry their date.
-            if flight.date != .distantPast {
-                result.append(flight)
-                continue
-            }
-            guard let t = formatter.date(from: flight.time.uppercased()) else {
-                // If we can’t parse the time, just keep currentDate.
-                var updated = flight
-                updated.date = currentDate
-                result.append(updated)
-                continue
-            }
-
-            var rolledOver = false
-            if let last = lastSeenTime,
-               shouldAdvanceToNextDay(previous: last, current: t, calendar: calendar) {
-                currentDate = calendar.date(byAdding: .day, value: 1, to: currentDate)!
-                rolledOver = true
-            }
-            lastSeenTime = t
-
-            var updated = flight
-            updated.date = currentDate
-            updated.rolledOverToNextDay = rolledOver
-            result.append(updated)
-        }
-
-        return result
-    }
-
-
-    private func dedupeArrivals(_ flights: [Flight]) -> [Flight] {
-        var bestByKey: [String: Flight] = [:]
-
-        func rank(_ flight: Flight) -> Int {
-            let r = flight.remarks.uppercased()
-            if r.contains("CANCEL") { return 4 }
-            if r.contains("LANDED") { return 3 }
-            if r.contains(":") { return 2 }   // ETA like "2:30P"
-            return 1                           // ON TIME / Scheduled
-        }
-
-        for flight in flights {
-            let key = "\(flight.airline)-\(flight.flightNumber)-\(flight.date)"
-
-            if let existing = bestByKey[key] {
-                if rank(flight) > rank(existing) {
-                    bestByKey[key] = flight
-                }
-            } else {
-                bestByKey[key] = flight
-            }
-        }
-
-        return bestByKey.values
-            .sorted { $0.date < $1.date }
-    }
-
-    // ======================================================
-    // MARK: - HTML PARSING (WITH DEPARTURE FIX)
-    // ======================================================
-
-    private func parseHTML(_ html: String, boardDay: Date) -> [Flight] {
-
-        var flights: [Flight] = []
-
-        let tableRegex = try! NSRegularExpression(
-            pattern: "<TABLE[^>]*>.*?</TABLE>",
-            options: [.caseInsensitive, .dotMatchesLineSeparators]
-        )
-
-        let matches = tableRegex.matches(in: html, range: NSRange(html.startIndex..., in: html))
-        let tables = matches.compactMap { match -> String? in
-            guard let tableRange = Range(match.range, in: html) else { return nil }
-            return String(html[tableRange])
-        }
-
-        let relevantTables = tables.filter { table in
-            let uppercased = table.uppercased()
-            return uppercased.contains("ARRIVING") || uppercased.contains("DEPARTING")
-        }
-
-        let tableHTML = (relevantTables.isEmpty ? tables : relevantTables).joined(separator: "\n")
-        guard !tableHTML.isEmpty else { return [] }
-
-        let rows = tableHTML.components(separatedBy: "<TR")
-
-        var isArrivalSection = true
-        // The board lists today's remaining flights, then a row like
-        // "Below are Arriving Flights for Tomorrow - 12/4/2026" and tomorrow's
-        // schedule. Those rows used to be dated today (11:56P → 10:04A isn't a
-        // late-night wrap), so tomorrow's 10:04A and 11:57A arrivals showed up
-        // under "Earlier Today" as landed, with no gate.
-        var isTomorrowSection = false
-        let today = Self.airportCalendar.startOfDay(for: boardDay)
-        let tomorrow = Self.airportCalendar.date(byAdding: .day, value: 1, to: today) ?? today
-
-        for rawRow in rows {
-
-            let up = rawRow.uppercased()
-
-            if up.contains("TOMORROW") {
-                isTomorrowSection = true
-                isArrivalSection = !up.contains("DEPARTING")
-                continue
-            }
-            if up.contains("ARRIVING FROM") { isArrivalSection = true; isTomorrowSection = false }
-            else if up.contains("DEPARTING TO") { isArrivalSection = false; isTomorrowSection = false }
-            else if up.contains("ARRIVING") { isArrivalSection = true }
-            else if up.contains("DEPARTING") { isArrivalSection = false }
-
-            let cols = extractFontColumns(from: rawRow)
-            if cols.count < 6 { continue }
-
-            let airline = cols[0]
-            if airline.uppercased() == "AIRLINE" { continue }
-
-            if !isTrackedRampCarrier(airline) {
-                continue
-            }
-
-            // Create flight
-            // Temporary placeholder. Real date assigned later.
-            let newFlight = Flight(
-                airline: airline,
-                flightNumber: cols[1],
-                city: cols[2],
-                time: cols[3],
-                remarks: cols[4],
-                bagOrGate: cols[5],
-                isArrival: isArrivalSection,
-                // Tomorrow's rows get their day now; the rest are dated later
-                // by assignDates / assignDepartureDates.
-                date: isTomorrowSection ? tomorrow : .distantPast,
-                rolledOverToNextDay: isTomorrowSection
-            )
-
-
-            // ---------------------------------------------------------------
-            // FIX: Prevent tomorrow’s departure from appearing early
-            // ---------------------------------------------------------------
-            // ---------------------------------------------------------------
-            // FIX 1: Prevent tomorrow’s departure from appearing early
-            // ---------------------------------------------------------------
-            if !newFlight.isArrival {
-
-                if let existingToday = flights.first(where: {
-                    !$0.isArrival &&
-                    $0.flightNumber == newFlight.flightNumber &&
-                    Self.airportCalendar.isDate($0.date, inSameDayAs: today)
-                }) {
-
-                    // If today's flight hasn't departed, do NOT show tomorrow's flight.
-                    let r = existingToday.remarks.uppercased()
-                    let hasDeparted =
-                        r.contains("DEPART") ||
-                        r.contains("AIRBORNE") ||
-                        r.contains("WHEELS UP") ||
-                        r.contains("TAXI") ||
-                        r.contains("OFF")     // OFF GATE/OFF BLOCK
-
-                    if !hasDeparted {
-                        continue   // Hide tomorrow flight
-                    }
-                }
-            }
-
-            // ---------------------------------------------------------------
-            // FIX 2: Prevent tomorrow’s aircraft type from overwriting today's
-            // ---------------------------------------------------------------
-            if flights.contains(where: {
-                $0.flightNumber == newFlight.flightNumber &&
-                Self.airportCalendar.isDate($0.date, inSameDayAs: today)
-            }) {
-                if !Self.airportCalendar.isDate(newFlight.date, inSameDayAs: today) {
-                    continue
-                }
-            }
-
-
-            // ---------------------------------------------------------------
-            // Safe → append new flight
-            // ---------------------------------------------------------------
-            flights.append(newFlight)
-
-        }
-
-        return flights
-    }
-
-
-    private static let fontColumnRegex = try! NSRegularExpression(
-        pattern: "<FONT[^>]*>(.*?)</FONT>",
-        options: [.caseInsensitive, .dotMatchesLineSeparators]
-    )
-
-    private func extractFontColumns(from row: String) -> [String] {
-        let regex = Self.fontColumnRegex
-
-        let matches = regex.matches(in: row, range: NSRange(row.startIndex..., in: row))
-
-        return matches.compactMap { m in
-            guard let r = Range(m.range(at: 1), in: row) else { return nil }
-
-            var value = String(row[r])
-            value = value.replacingOccurrences(of: "&nbsp;", with: " ")
-            value = value.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-            return value.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
     }
 }
 
@@ -1027,11 +734,6 @@ private extension FlightFetcher {
             .replacingOccurrences(of: " ", with: "")
     }
 
-    func isTrackedRampCarrier(_ airline: String) -> Bool {
-        let normalized = airline.lowercased()
-        return trackedCarrierKeywords.contains { normalized.contains($0) }
-    }
-
     func handleFetchFailure(_ message: String) {
         DispatchQueue.main.async {
             self.lastFetchError = message
@@ -1090,7 +792,7 @@ extension FlightFetcher {
 
         Task { [weak self] in
             let found = (try? await FlightStatsClient.board(airport: "BGR", arrivals: true, date: now)) ?? []
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 // Nothing came back: look again in 3 minutes, not 20.
                 if found.isEmpty { self?.lastEarlierArrivalsBackfill = now.addingTimeInterval(-17 * 60) }
                 self?.mergeEarlierArrivals(found, now: now)
@@ -1221,7 +923,7 @@ extension FlightFetcher {
 
         Task { [weak self] in
             let found = (try? await FlightStatsClient.board(airport: "BGR", arrivals: false, date: now)) ?? []
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 // Nothing came back: look again in 3 minutes, not 20.
                 if found.isEmpty { self?.lastEarlierDeparturesBackfill = now.addingTimeInterval(-17 * 60) }
                 self?.mergeEarlierDepartures(found, now: now)
@@ -1302,7 +1004,7 @@ extension FlightFetcher {
             let arrivals = ((try? await arrivalList) ?? []).compactMap { Self.tomorrowFlight($0, isArrival: true, day: tomorrow) }
             let departures = ((try? await departureList) ?? []).compactMap { Self.tomorrowFlight($0, isArrival: false, day: tomorrow) }
 
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 guard let self else { return }
                 self.isLoadingTomorrow = false
                 self.combineTomorrow(arrivals: arrivals, departures: departures)
@@ -1315,7 +1017,7 @@ extension FlightFetcher {
     /// wins: it has gates and remarks), sorted by time.
     private func combineTomorrow(arrivals: [Flight], departures: [Flight]) {
         func merged(_ fromStats: [Flight], isArrival: Bool) -> [Flight] {
-            let board = boardTomorrowRows.filter { $0.isArrival == isArrival && isTrackedRampCarrier($0.airline) }
+            let board = boardTomorrowRows.filter { $0.isArrival == isArrival }
             let boardNumbers = Set(board.map(\.flightNumber))
             let extra = fromStats.filter { !boardNumbers.contains($0.flightNumber) }
             return (board + extra).sorted { Self.minutesOfDay($0.time) < Self.minutesOfDay($1.time) }
