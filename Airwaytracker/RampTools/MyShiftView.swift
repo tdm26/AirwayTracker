@@ -21,14 +21,6 @@ struct MyShiftView: View {
 
     private var shift: RampShift { store.shift ?? RampShift() }
 
-    private var shiftArrivals: [RampArrival] {
-        RampBoard.shiftArrivals(
-            RampBoard.arrivals(from: fetcher),
-            shift: shift,
-            trackedIDs: Set(trackedStore.myFlights.map(\.id))
-        )
-    }
-
     var body: some View {
         ZStack {
             AppBackground()
@@ -163,7 +155,15 @@ struct MyShiftView: View {
 
     @ViewBuilder
     private func content(now: Date) -> some View {
-        let arrivals = shiftArrivals
+        let board = RampBoard.arrivals(from: fetcher, now: now)
+        let arrivals = RampBoard.shiftArrivals(
+            board, shift: shift, trackedIDs: Set(trackedStore.myFlights.map(\.id)), now: now
+        )
+        let turns = RampBoard.plannedTurns(
+            arrivals: board,
+            departures: RampBoard.departures(from: fetcher),
+            targetMinutes: store.targetMinutes
+        )
         let window = shift.window(around: now)
         let toGo = arrivals.filter { ($0.gateTime ?? $0.landingTime ?? .distantPast) > now && $0.stage != .cancelled }
 
@@ -203,6 +203,7 @@ struct MyShiftView: View {
                         arrival: arrival,
                         now: now,
                         isNext: arrival.id == toGo.first?.id,
+                        plannedTurn: turns[arrival.id],
                         turnRunning: arrival.gate.flatMap { store.activeTurn(atGate: $0) } != nil,
                         onBlock: { startTurn(for: arrival, now: now) }
                     )
@@ -265,6 +266,7 @@ private struct ShiftArrivalRow: View {
     let arrival: RampArrival
     let now: Date
     let isNext: Bool
+    let plannedTurn: PlannedTurn?
     let turnRunning: Bool
     let onBlock: () -> Void
 
@@ -276,6 +278,35 @@ private struct ShiftArrivalRow: View {
         case .approaching:               return AppTheme.warning
         case .finalApproach, .cancelled: return AppTheme.danger
         case .landed, .taxiing, .atGate: return AppTheme.positive
+        }
+    }
+
+    @ViewBuilder
+    private func plannedTurnLines(_ turn: PlannedTurn) -> some View {
+        Label {
+            Text("Out as \(turn.label) to \(turn.destination) at \(RampFormat.time(turn.departs))")
+        } icon: {
+            Image(systemName: "airplane.departure")
+        }
+        .font(.caption)
+        .foregroundStyle(AppTheme.secondaryText)
+
+        if let ready = turn.readyLate {
+            Label {
+                Text("Tight turn: ready about \(RampFormat.time(ready))")
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill")
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(AppTheme.warning)
+        } else if turn.ground > 0 {
+            Label {
+                Text("\(RampFormat.duration(turn.ground)) on the ground")
+            } icon: {
+                Image(systemName: "timer")
+            }
+            .font(.caption)
+            .foregroundStyle(AppTheme.secondaryText)
         }
     }
 
@@ -325,6 +356,10 @@ private struct ShiftArrivalRow: View {
             }
             .font(.caption)
             .foregroundStyle(AppTheme.secondaryText)
+
+            if let turn = plannedTurn, !turnRunning {
+                plannedTurnLines(turn)
+            }
 
             if arrival.gate != nil, (stage == .landed || stage == .taxiing || stage == .atGate || stage == .finalApproach) {
                 if turnRunning {

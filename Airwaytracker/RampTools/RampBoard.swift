@@ -29,6 +29,8 @@ struct RampArrival: Identifiable, Hashable {
     let source: String
     let isLive: Bool
     let aircraftType: String
+    /// The time the airline booked, before any delay.
+    let scheduledTime: Date?
 
     var gateLabel: String? {
         guard let gate, !gate.isEmpty, gate != "-" else { return nil }
@@ -68,6 +70,7 @@ struct RampDeparture: Identifiable, Hashable {
     let gate: String?
     /// Scheduled, or the board's new time when delayed.
     let time: Date?
+    let scheduledTime: Date?
     let isCancelled: Bool
     /// The board says it already went, so it can't be a turn's next flight.
     let hasLeft: Bool
@@ -114,6 +117,7 @@ enum RampBoard {
             let code = vm.originCode()
             let origin = code == "—" ? shortCity(flight.city) : code
             let label = "\(vm.shortAirline) \(flight.flightNumber)"
+            let scheduled = vm.dateWithTime(flight.time, on: flight.date)
 
             if let live = liveByID[trackID] {
                 result.append(RampArrival(
@@ -121,7 +125,8 @@ enum RampBoard {
                     origin: origin, city: flight.city, stage: live.stage,
                     landingTime: live.landingTime, gateTime: live.gateTime,
                     gate: live.gate ?? gate, source: live.source, isLive: live.isLive,
-                    aircraftType: flight.aircraftType
+                    aircraftType: flight.aircraftType,
+                    scheduledTime: scheduled
                 ))
             } else {
                 result.append(RampArrival(
@@ -129,7 +134,8 @@ enum RampBoard {
                     origin: origin, city: flight.city, stage: snapshot.stage,
                     landingTime: snapshot.landingTime, gateTime: snapshot.gateTime,
                     gate: snapshot.gate, source: snapshot.source.rawValue,
-                    isLive: false, aircraftType: flight.aircraftType
+                    isLive: false, aircraftType: flight.aircraftType,
+                    scheduledTime: scheduled
                 ))
             }
         }
@@ -155,6 +161,7 @@ enum RampBoard {
                 destination: shortCity(flight.city),
                 gate: fetcher.rampGate(for: flight),
                 time: pageTime ?? vm.expectedDepartureDate(),
+                scheduledTime: vm.dateWithTime(flight.time, on: flight.date),
                 isCancelled: vm.isCancelled,
                 hasLeft: flight.remarks.uppercased().hasPrefix("DEPARTED")
             ))
@@ -177,6 +184,29 @@ enum RampBoard {
                   let time = departure.time else { return false }
             return time > date.addingTimeInterval(-15 * 60)
         }
+    }
+
+    /// The departure each arriving plane goes out as, by arrival id.
+    static func plannedTurns(arrivals: [RampArrival], departures: [RampDeparture], targetMinutes: Int) -> [String: PlannedTurn] {
+        PlannedTurn.pair(
+            arrivals: arrivals.compactMap { arrival in
+                guard arrival.stage != .cancelled, let atGate = arrival.gateTime else { return nil }
+                return PlannedTurn.Arrival(
+                    id: arrival.id, label: arrival.label,
+                    gate: arrival.gate.map(TurnaroundShared.normalizedGate),
+                    scheduled: arrival.scheduledTime, atGate: atGate
+                )
+            },
+            departures: departures.compactMap { departure in
+                guard !departure.isCancelled, !departure.hasLeft, let time = departure.time else { return nil }
+                return PlannedTurn.Departure(
+                    label: departure.label, destination: departure.destination,
+                    gate: departure.gate.map(TurnaroundShared.normalizedGate),
+                    scheduled: departure.scheduledTime, departs: time
+                )
+            },
+            target: TimeInterval(targetMinutes * 60)
+        )
     }
 
     /// Gates seen on today's board, in number order ("1", "2", "5", ...).

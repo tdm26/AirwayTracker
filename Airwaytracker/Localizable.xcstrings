@@ -7930,6 +7930,36 @@
           }
         }
       }
+    },
+    "Out as %@ to %@ at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sale como %@ a %@ a las %@"
+          }
+        }
+      }
+    },
+    "Tight turn: ready about %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escala justa: lista hacia las %@"
+          }
+        }
+      }
+    },
+    "%@ on the ground": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ en tierra"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

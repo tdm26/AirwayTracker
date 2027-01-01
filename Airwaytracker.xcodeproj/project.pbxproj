@@ -174,6 +174,7 @@
 		A7B5E0D1C2F300000000A006 /* RampWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A004 /* RampWidgetIntents.swift */; };
 		A7B5E0D1C2F300000000A008 /* RampWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A007 /* RampWidget.swift */; };
 		A7B5E0D1C2F300000000A00A /* RampBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5E0D1C2F300000000A009 /* RampBoard.swift */; };
+		37D06E07758DA1A0E98A9E89 /* PlannedTurn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22FD0359BE2626B7A79EA282 /* PlannedTurn.swift */; };
 		82E1257B9BAA51779527E10B /* FlightPageLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB59CF04C041C6D91C0D46C5 /* FlightPageLookup.swift */; };
 		DA2AF64C214C63DFCB75D9D2 /* TurnChecklistSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4422B427DAFA3B6D89B7B07 /* TurnChecklistSheet.swift */; };
 		CE977BA24470EC1160216855 /* BackgroundRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CA000695A09B7FDAC115595 /* BackgroundRefresh.swift */; };
@@ -391,6 +392,7 @@
 		A7B5E0D1C2F300000000A004 /* RampWidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampWidgetIntents.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A007 /* RampWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampWidget.swift; sourceTree = "<group>"; };
 		A7B5E0D1C2F300000000A009 /* RampBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RampBoard.swift; sourceTree = "<group>"; };
+		22FD0359BE2626B7A79EA282 /* PlannedTurn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannedTurn.swift; sourceTree = "<group>"; };
 		CB59CF04C041C6D91C0D46C5 /* FlightPageLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightPageLookup.swift; sourceTree = "<group>"; };
 		C4422B427DAFA3B6D89B7B07 /* TurnChecklistSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnChecklistSheet.swift; sourceTree = "<group>"; };
 		3CA000695A09B7FDAC115595 /* BackgroundRefresh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundRefresh.swift; sourceTree = "<group>"; };
@@ -926,6 +928,7 @@
 			isa = PBXGroup;
 			children = (
 				A7B5E0D1C2F300000000A009 /* RampBoard.swift */,
+				22FD0359BE2626B7A79EA282 /* PlannedTurn.swift */,
 				CB59CF04C041C6D91C0D46C5 /* FlightPageLookup.swift */,
 				C4422B427DAFA3B6D89B7B07 /* TurnChecklistSheet.swift */,
 				3CA000695A09B7FDAC115595 /* BackgroundRefresh.swift */,
@@ -1124,6 +1127,7 @@
 				0F54A73BD9E74F626B3BE5D9 /* RampShift.swift in Sources */,
 				A7B5E0D1C2F300000000A005 /* RampWidgetIntents.swift in Sources */,
 				A7B5E0D1C2F300000000A00A /* RampBoard.swift in Sources */,
+				37D06E07758DA1A0E98A9E89 /* PlannedTurn.swift in Sources */,
 				82E1257B9BAA51779527E10B /* FlightPageLookup.swift in Sources */,
 				DA2AF64C214C63DFCB75D9D2 /* TurnChecklistSheet.swift in Sources */,
 				CE977BA24470EC1160216855 /* BackgroundRefresh.swift in Sources */,
