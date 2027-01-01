@@ -2,8 +2,8 @@ name: iOS build
 
 # Compiles the iPhone app, its widgets and the Watch app on a GitHub Mac.
 #
-# Mac minutes are scarce: a private repository on the free plan gets about 190
-# a month. So this does NOT run on every push. It runs when:
+# Mac minutes are free while the repository is public. If it is private, the free
+# plan gives about 190 a month, so this does NOT run on every push. It runs when:
 #   - a branch named ci/<anything> is pushed (check there, then merge to main), or
 #   - someone presses "Run workflow" on the Actions tab.
 # With "shots" in the branch name (ci/shots-<anything>) it also starts the app in
@@ -65,6 +65,12 @@ jobs:
           LIMIT: 165
         run: |
           set -euo pipefail
+          # GitHub doesn't charge for these Macs while the repository is public.
+          if [ "${{ github.event.repository.private }}" = "false" ]; then
+            echo "Public repository: Mac minutes are free."
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           since=$(date -u -d '31 days ago' +%Y-%m-%d)
           repo="repos/$GITHUB_REPOSITORY/actions"
           ids=$(gh api --paginate "$repo/workflows/ios-build.yml/runs?per_page=100&created=>=$since" --jq '.workflow_runs[].id')
