@@ -38,7 +38,9 @@ extension FlightFetcher {
             let vm = FlightRowViewModel(flight: flight)
             guard let time = flight.isArrival ? vm.arrivalTargetDate() : vm.expectedDepartureDate(),
                   window.contains(time) else { return false }
-            return !boardIsWorking || Self.boardGate(of: flight, in: self) == nil
+            // Past its time but still on its way: the board gives no new time.
+            let isLate = flight.isArrival && time < now && ["IN FLIGHT", "LEFT GATE"].contains(flight.remarks)
+            return !boardIsWorking || isLate || Self.boardGate(of: flight, in: self) == nil
         }
         guard !wanted.isEmpty else { return }
 

@@ -69,6 +69,8 @@ struct RampDeparture: Identifiable, Hashable {
     /// Scheduled, or the board's new time when delayed.
     let time: Date?
     let isCancelled: Bool
+    /// The board says it already went, so it can't be a turn's next flight.
+    let hasLeft: Bool
 }
 
 enum RampBoard {
@@ -153,7 +155,8 @@ enum RampBoard {
                 destination: shortCity(flight.city),
                 gate: fetcher.rampGate(for: flight),
                 time: pageTime ?? vm.expectedDepartureDate(),
-                isCancelled: vm.isCancelled
+                isCancelled: vm.isCancelled,
+                hasLeft: flight.remarks.uppercased().hasPrefix("DEPARTED")
             ))
         }
         return result.sorted { ($0.time ?? .distantFuture) < ($1.time ?? .distantFuture) }
@@ -168,7 +171,7 @@ enum RampBoard {
     ) -> RampDeparture? {
         let key = TurnaroundShared.normalizedGate(gate)
         return departures.first { departure in
-            guard !departure.isCancelled,
+            guard !departure.isCancelled, !departure.hasLeft,
                   let departureGate = departure.gate,
                   TurnaroundShared.normalizedGate(departureGate) == key,
                   let time = departure.time else { return false }
