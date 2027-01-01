@@ -60,6 +60,9 @@ struct ShiftNowCard: View {
                 detail(next.landingTime == nil
                        ? Text("At gate \(RampFormat.time(time)) · \(gate)")
                        : Text("Lands \(RampFormat.time(time)) · \(gate)"))
+                if let ready = plannedTurn(for: next, now: now)?.readyLate {
+                    detail(Text("Tight turn: ready about \(RampFormat.time(ready))"), color: AppTheme.warning)
+                }
             } else {
                 headline(Text("No more arrivals this shift"))
                 detail(Text("On shift until \(RampFormat.time(shift.window(around: now).end))"))
@@ -87,6 +90,14 @@ struct ShiftNowCard: View {
             .monospacedDigit()
             .foregroundStyle(color)
             .lineLimit(2)
+    }
+
+    private func plannedTurn(for arrival: RampArrival, now: Date) -> PlannedTurn? {
+        RampBoard.plannedTurns(
+            arrivals: RampBoard.arrivals(from: fetcher, now: now),
+            departures: RampBoard.departures(from: fetcher),
+            targetMinutes: store.targetMinutes
+        )[arrival.id]
     }
 
     /// The next aircraft still in the air for this shift.

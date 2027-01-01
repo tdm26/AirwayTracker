@@ -44,7 +44,10 @@ struct FlightProgressBar: View {
                         )
                 }
             }
-            .frame(width: 130, height: 10)
+            // Shrinks when the card is short of room; a fixed width pushed cards
+            // past the edges of the screen once the percentage showed.
+            .frame(minWidth: 50, maxWidth: 130)
+            .frame(height: 10)
             .animation(.easeInOut(duration: 0.6), value: progress)
 
             if let label = label {
@@ -54,7 +57,7 @@ struct FlightProgressBar: View {
                     // "CANCELLED" didn't fit in 60pt and was cut off.
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                    .frame(width: 60, alignment: .leading)
+                    .frame(minWidth: 34, maxWidth: 60, alignment: .leading)
                     .transition(.opacity)
             }
         }
