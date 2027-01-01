@@ -81,6 +81,17 @@ final class BangorBoardTests: XCTestCase {
         XCTAssertEqual(BangorBoard.rows(in: html, writtenAt: date("2027-01-01T14:45:00Z"))?.map(\.remarks), ["10:02A"])
     }
 
+    func testLatePlaneIsStillComing() {
+        let scheduled = date("2027-01-01T15:45:00Z")
+        func coming(_ remarks: String, hoursLate: Double) -> Bool {
+            BangorBoard.saysStillComing(remarks: remarks, scheduled: scheduled, now: scheduled.addingTimeInterval(hoursLate * 3600))
+        }
+        XCTAssertTrue(coming("IN FLIGHT", hoursLate: 0.5))
+        XCTAssertTrue(coming("LEFT GATE", hoursLate: 1))
+        XCTAssertFalse(coming("IN FLIGHT", hoursLate: 4))
+        XCTAssertFalse(coming("ARRIVED 10:50A", hoursLate: 0.5))
+    }
+
     func testStaleAfterTwoHours() throws {
         let written = try XCTUnwrap(BangorBoard.writtenAt(lastModified: "Fri, 01 Jan 2027 14:43:47 GMT"))
         XCTAssertEqual(written, date("2027-01-01T14:43:47Z"))

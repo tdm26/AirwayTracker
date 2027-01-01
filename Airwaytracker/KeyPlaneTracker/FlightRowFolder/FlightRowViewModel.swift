@@ -237,11 +237,10 @@ final class FlightRowViewModel: ObservableObject {
         return .inFlight
     }
 
-    /// A late plane the board still has on its way, for a few hours at most.
     private func boardSaysStillComing(at now: Date) -> Bool {
-        guard ["IN FLIGHT", "LEFT GATE"].contains(flight.remarks),
-              let scheduled = dateWithTime(flight.time, on: flight.date) else { return false }
-        return now.timeIntervalSince(scheduled) < 3 * 60 * 60
+        BangorBoard.saysStillComing(
+            remarks: flight.remarks, scheduled: dateWithTime(flight.time, on: flight.date), now: now
+        )
     }
 
     private func progress(at now: Date) -> Double {
@@ -654,6 +653,8 @@ enum RampArrivalPlanner {
     static let approachingWindow: TimeInterval = 12 * 60
     /// Last few minutes before touchdown.
     static let finalWindow: TimeInterval = 4 * 60
+    /// The least a late plane is likely to take when no one has a new time for it.
+    static let unknownDelay: TimeInterval = 20 * 60
 
     static func plan(
         now: Date,
@@ -793,9 +794,15 @@ enum RampArrivalPlanner {
                 stage = .atGate
             } else if upperRemarks.contains("LANDED") || (flightStats?.isActual == true) {
                 stage = .landed
-            } else if let landingTime {
-                let remaining = landingTime.timeIntervalSince(now)
-                if remaining <= 0 {
+            } else if let expected = landingTime {
+                let remaining = expected.timeIntervalSince(now)
+                if remaining <= 0, BangorBoard.saysStillComing(remarks: remarks, scheduled: boardTime, now: now) {
+                    // Late with no new time, and radar would see it if it were close.
+                    stage = .enroute
+                    source = .schedule
+                    gateTime = now.addingTimeInterval(unknownDelay + typicalTaxi)
+                    landingTime = now.addingTimeInterval(unknownDelay)
+                } else if remaining <= 0 {
                     stage = .landed
                 } else if remaining <= finalWindow {
                     stage = .finalApproach

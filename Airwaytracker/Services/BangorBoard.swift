@@ -89,6 +89,13 @@ enum BangorBoard {
         return time ?? upper
     }
 
+    /// True for a late plane the board still has on its way, for a few hours at
+    /// most in case the board missed its landing.
+    static func saysStillComing(remarks: String, scheduled: Date?, now: Date) -> Bool {
+        guard let scheduled, ["IN FLIGHT", "LEFT GATE"].contains(remarks) else { return false }
+        return now.timeIntervalSince(scheduled) < 3 * 60 * 60
+    }
+
     // MARK: - Days
 
     /// The page gives times but no dates. It lists a day in time order, then the
