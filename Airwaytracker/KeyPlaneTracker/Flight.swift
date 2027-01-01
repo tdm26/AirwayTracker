@@ -20,7 +20,7 @@ struct Flight: Identifiable {
     let bagOrGate: String        // "1", "5", etc.
     let isArrival: Bool          // true = arrival, false = departure
 
-    /// Date this flight belongs to (assigned by FlightFetcher.assignDates)
+    /// Date this flight belongs to (worked out by BangorBoard)
     var date: Date = Date()
 
     /// True when the table rolled this flight into the next calendar day.

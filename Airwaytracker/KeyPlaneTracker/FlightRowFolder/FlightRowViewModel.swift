@@ -166,6 +166,7 @@ final class FlightRowViewModel: ObservableObject {
         if normalized.contains("DELAY")    { return AppTheme.warning }
         if normalized.contains("EARLY")    { return AppTheme.positive }
         if normalized.contains("ON TIME")  { return AppTheme.accent }
+        if normalized == "IN FLIGHT" || normalized == "LEFT GATE" { return AppTheme.accent }
 
         if dateWithTime(flight.remarks, on: flight.date) != nil {
             return AppTheme.accent
@@ -228,12 +229,19 @@ final class FlightRowViewModel: ObservableObject {
         }
 
         if now < window.start { return .notDeparted }
-        if now >= window.end  { return .arrived }
+        if now >= window.end  { return boardSaysStillComing(at: now) ? .inFlight : .arrived }
 
         let prog = now.timeIntervalSince(window.start) / window.end.timeIntervalSince(window.start)
         if prog >= 0.999 { return .arrived }
 
         return .inFlight
+    }
+
+    /// A late plane the board still has on its way, for a few hours at most.
+    private func boardSaysStillComing(at now: Date) -> Bool {
+        guard ["IN FLIGHT", "LEFT GATE"].contains(flight.remarks),
+              let scheduled = dateWithTime(flight.time, on: flight.date) else { return false }
+        return now.timeIntervalSince(scheduled) < 3 * 60 * 60
     }
 
     private func progress(at now: Date) -> Double {
@@ -251,7 +259,7 @@ final class FlightRowViewModel: ObservableObject {
         guard let duration = routeDuration(),
               let window = flightTimeWindow(duration: duration) else { return "–" }
 
-        if now >= window.end { return "Arrived" }
+        if now >= window.end { return boardSaysStillComing(at: now) ? "Arriving soon" : "Arrived" }
         let mins = Int(window.end.timeIntervalSince(now) / 60)
         return "Arriving in \(mins)m"
     }

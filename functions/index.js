@@ -41,18 +41,8 @@ exports.flightAlerts = onSchedule(
 
     let rows;
     try {
-      const res = await fetch(board.BOARD_URL, {
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; AirwaytrackerAlerts/1.0)" },
-        signal: AbortSignal.timeout(15000),
-      });
-      const html = await res.text();
-      const updatedAt = board.boardUpdatedAt(html);
-      if (board.isStale(updatedAt, now)) {
-        // Old rows would send alerts about another day's flights.
-        logger.warn(`BGR board hasn't updated since ${updatedAt.toISOString()}`);
-        return;
-      }
-      rows = board.parseBoard(html);
+      const pages = await Promise.all(Object.values(board.BOARD_URLS).map((url) => readBoard(url, now)));
+      rows = pages.flat();
     } catch (error) {
       logger.warn("Couldn't read the BGR board", error);
       return;
@@ -72,12 +62,27 @@ exports.flightAlerts = onSchedule(
   }
 );
 
+async function readBoard(url, now) {
+  const res = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; AirwaytrackerAlerts/1.0)" },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`BGR board answered ${res.status}`);
+  const lastModified = res.headers.get("last-modified");
+  const writtenAt = lastModified ? new Date(lastModified) : now;
+  // Old rows would send alerts about another day's flights.
+  if (board.isStale(writtenAt, now)) throw new Error(`BGR board hasn't updated since ${lastModified}`);
+  const rows = board.parseBoard(await res.text(), writtenAt);
+  if (!rows) throw new Error("BGR board page has changed");
+  return rows;
+}
+
 async function checkFlight(db, doc, rows, now) {
   const flight = doc.data();
   const uid = doc.ref.parent.parent.id;
   const day = doc.id.split("_").pop();
 
-  const row = board.findRow(rows, flight);
+  const row = board.findRow(rows, flight, day);
   if (!row) return;
 
   const state = board.flightState(row, flight, day, now);
