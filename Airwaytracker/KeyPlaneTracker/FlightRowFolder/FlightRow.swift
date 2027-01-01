@@ -2403,7 +2403,9 @@ private struct RampArrivalStrip: View {
 
     private func timeItem(title: String, date: Date, showCountdown: Bool) -> some View {
         let clock = RampArrivalPlanner.airportTime(date)
-        let countdown = date > now ? RampArrivalPlanner.minutesText(until: date, now: now) : nil
+        // Hours away, "(439m)" says little and pushed the time itself out of view.
+        let isSoon = date > now && date.timeIntervalSince(now) < 2 * 3600
+        let countdown = isSoon ? RampArrivalPlanner.minutesText(until: date, now: now) : nil
         return HStack(spacing: 3) {
             Text(localizing: title)
                 .font(.caption2)
@@ -2411,6 +2413,7 @@ private struct RampArrivalStrip: View {
             Text(clock)
                 .font(.caption.bold())
                 .monospacedDigit()
+                .fixedSize()
             if showCountdown, let countdown {
                 Text("(\(countdown))")
                     .font(.caption2)
