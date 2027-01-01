@@ -16,6 +16,7 @@
 //
 //  Optional extras, each with its own switch in Shift settings:
 //  - "Landing now": a second buzz at touchdown with the gate.
+//  - "Gate changes, delays and cancellations": sent as soon as the app sees one.
 //  - "Shift summary reminder": a nudge when your shift ends to share the
 //    end-of-shift summary.
 //
@@ -34,6 +35,7 @@ enum RampArrivalAlerts {
     static let leadMinutesKey = "rampAlerts.leadMinutes"
     static let landingNowKey = "rampAlerts.landingNow"
     static let shiftEndKey = "rampAlerts.shiftEndReminder"
+    static let changesKey = "rampAlerts.changes"
 
     static let defaultLeadMinutes = 10
     static let leadChoices = [5, 10, 15, 20, 30]
@@ -76,6 +78,9 @@ enum RampArrivalAlerts {
         }
 
         let trackedIDs = Set(TrackedFlightsStore.shared.myFlights.map(\.id))
+        // Flights the person tracks have their own alerts for these.
+        sendChanges(in: fetcher, shift: shift, except: trackedIDs, now: now)
+
         let board = RampBoard.arrivals(from: fetcher, now: now)
         let turns = RampBoard.plannedTurns(
             arrivals: board,
@@ -192,6 +197,74 @@ enum RampArrivalAlerts {
         }
 
         saveStore(store)
+    }
+
+    // MARK: Changes
+
+    private static let knownKey = "rampAlerts.known.v1"
+
+    static var changesEnabled: Bool {
+        UserDefaults.standard.object(forKey: changesKey) as? Bool ?? true
+    }
+
+    /// Tells the person when an arrival on their shift changes gate, moves a lot
+    /// or is cancelled. An arrival that leaves their gates counts too.
+    private static func sendChanges(in fetcher: FlightFetcher, shift: RampShift, except trackedIDs: Set<String>, now: Date) {
+        let defaults = UserDefaults.standard
+        var known = defaults.data(forKey: knownKey)
+            .flatMap { try? JSONDecoder().decode([String: ShiftChanges.Known].self, from: $0) } ?? [:]
+
+        let window = shift.window(around: now)
+        let arrivals = RampBoard.arrivals(from: fetcher, now: now).filter { arrival in
+            // A delay or a new gate can take an arrival off the shift, which is news too.
+            let last = known[arrival.id]
+            guard let time = arrival.referenceTime,
+                  window.contains(time) || last.map({ window.contains($0.time) }) == true else { return false }
+            return shift.coversGate(arrival.gate) || last.map { shift.coversGate($0.gate) } == true
+        }
+        let changes = ShiftChanges.update(&known, with: arrivals.compactMap { arrival in
+            guard let time = arrival.gateTime ?? arrival.referenceTime else { return nil }
+            return ShiftChanges.Arrival(
+                id: arrival.id,
+                gate: arrival.gateLabel == nil ? nil : arrival.gate.map(TurnaroundShared.normalizedGate),
+                time: time,
+                isCancelled: arrival.stage == .cancelled,
+                isIn: [.landed, .taxiing, .atGate].contains(arrival.stage(at: now))
+            )
+        }, now: now)
+        if let data = try? JSONEncoder().encode(known) { defaults.set(data, forKey: knownKey) }
+
+        guard changesEnabled else { return }
+        for arrival in arrivals where !trackedIDs.contains(arrival.id) {
+            guard let list = changes[arrival.id] else { continue }
+            let request = UNNotificationRequest(
+                identifier: "\(idPrefix)change.\(arrival.id)",
+                content: changeContent(for: arrival, changes: list),
+                trigger: nil
+            )
+            UNUserNotificationCenter.current().add(request) { error in
+                if let error { print("Ramp change alert failed:", error.localizedDescription) }
+            }
+        }
+    }
+
+    private static func changeContent(for arrival: RampArrival, changes: [ShiftChanges.Change]) -> UNMutableNotificationContent {
+        let content = baseContent(for: arrival)
+        var lines: [String] = []
+        for change in changes {
+            switch change {
+            case .cancelled:
+                lines.append("\(arrival.label) is cancelled")
+            case .gate(let from, let to):
+                lines.append("\(arrival.label) moved to Gate \(to), was Gate \(from)")
+            case .time(let minutes):
+                let time = arrival.gateTime.map(RampFormat.time) ?? "a new time"
+                lines.append("\(arrival.label) now at the gate \(time), \(abs(minutes)) min \(minutes > 0 ? "later" : "earlier")")
+            }
+        }
+        content.title = lines.first ?? arrival.label
+        content.body = (lines.dropFirst() + ["From \(arrival.origin)"]).joined(separator: " · ")
+        return content
     }
 
     // MARK: Text

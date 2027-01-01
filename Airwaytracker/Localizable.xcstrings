@@ -7960,6 +7960,16 @@
           }
         }
       }
+    },
+    "Gate changes, delays and cancellations": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambios de puerta, retrasos y cancelaciones"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -397,6 +397,7 @@ private struct ShiftSettingsSheet: View {
     @AppStorage(RampArrivalAlerts.leadMinutesKey) private var leadMinutes = RampArrivalAlerts.defaultLeadMinutes
     @AppStorage(RampArrivalAlerts.landingNowKey) private var landingNow = false
     @AppStorage(RampArrivalAlerts.shiftEndKey) private var shiftEndReminder = true
+    @AppStorage(RampArrivalAlerts.changesKey) private var changeAlerts = true
     @AppStorage(RampWeatherAlerts.enabledKey) private var weatherWarnings = true
 
     init(shift: RampShift, knownGates: [String], onSave: @escaping (RampShift) -> Void) {
@@ -470,6 +471,7 @@ private struct ShiftSettingsSheet: View {
                             }
                         }
                         Toggle("Also when it lands", isOn: $landingNow)
+                        Toggle("Gate changes, delays and cancellations", isOn: $changeAlerts)
                         Toggle("Weather warnings", isOn: $weatherWarnings)
                         Toggle("Shift summary reminder", isOn: $shiftEndReminder)
                     }

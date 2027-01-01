@@ -38,7 +38,8 @@ struct RampArrival: Identifiable, Hashable {
     }
 
     /// The time that decides whether it's on your shift: touchdown, else gate.
-    var referenceTime: Date? { landingTime ?? gateTime }
+    /// A cancelled flight has neither, so it keeps the time it was booked for.
+    var referenceTime: Date? { landingTime ?? gateTime ?? scheduledTime }
 
     /// Stage moved along by the clock (same rules as the widget).
     func stage(at date: Date) -> ArrivalStage {
