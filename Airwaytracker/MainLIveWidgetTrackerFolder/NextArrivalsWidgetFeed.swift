@@ -88,12 +88,13 @@ final class NextArrivalsWidgetFeed {
             let trackID = vm.trackID
             guard seen.insert(trackID).inserted else { continue }
 
+            let boardTime = RampBoard.boardGateTime(for: flight, vm: vm)
             let snapshot = RampArrivalPlanner.plan(
                 now: now,
                 live: nil,
                 flightStats: fetcher.flightPage(for: flight)?.arrival,
-                boardTime: vm.arrivalTargetDate(),
-                boardTimeIsRevised: vm.dateWithTime(flight.remarks, on: flight.date) != nil,
+                boardTime: boardTime.date,
+                boardTimeIsRevised: boardTime.isRevised,
                 remarks: flight.remarks,
                 gate: fetcher.rampGate(for: flight),
                 isCancelled: vm.isCancelled,

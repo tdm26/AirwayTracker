@@ -99,12 +99,13 @@ enum RampBoard {
             guard seen.insert(trackID).inserted else { continue }
 
             let gate = fetcher.rampGate(for: flight)
+            let boardTime = boardGateTime(for: flight, vm: vm)
             let snapshot = RampArrivalPlanner.plan(
                 now: now,
                 live: nil,
                 flightStats: fetcher.flightPage(for: flight)?.arrival,
-                boardTime: vm.arrivalTargetDate(),
-                boardTimeIsRevised: vm.dateWithTime(flight.remarks, on: flight.date) != nil,
+                boardTime: boardTime.date,
+                boardTimeIsRevised: boardTime.isRevised,
                 remarks: flight.remarks,
                 gate: gate,
                 isCancelled: vm.isCancelled,
@@ -143,6 +144,22 @@ enum RampBoard {
         return result.sorted {
             ($0.referenceTime ?? .distantFuture) < ($1.referenceTime ?? .distantFuture)
         }
+    }
+
+    /// The board's gate time for an arrival. Once it's in, the remark has the
+    /// real time ("ARRIVED 12:01P"), which beats the scheduled one.
+    static func boardGateTime(for flight: Flight, vm: FlightRowViewModel) -> (date: Date?, isRevised: Bool) {
+        let words = flight.remarks.uppercased().split(separator: " ")
+        if words.count == 2, ["ARRIVED", "LANDED"].contains(words[0]),
+           var actual = vm.dateWithTime(String(words[1]), on: flight.date) {
+            // Due before midnight, in after it (or the other way round).
+            if let due = vm.dateWithTime(flight.time, on: flight.date) {
+                if due.timeIntervalSince(actual) > 12 * 3600 { actual += 24 * 3600 }
+                if actual.timeIntervalSince(due) > 12 * 3600 { actual -= 24 * 3600 }
+            }
+            return (words[0] == "LANDED" ? actual + RampArrivalPlanner.typicalTaxi : actual, true)
+        }
+        return (vm.arrivalTargetDate(), vm.dateWithTime(flight.remarks, on: flight.date) != nil)
     }
 
     /// Every departure on the board (today and tomorrow).
