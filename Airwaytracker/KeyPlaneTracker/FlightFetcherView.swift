@@ -1087,7 +1087,7 @@ extension FlightFetcher {
 
         Task { [weak self] in
             let found = (try? await FlightStatsClient.board(airport: "BGR", arrivals: true, date: now)) ?? []
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 // Nothing came back: look again in 3 minutes, not 20.
                 if found.isEmpty { self?.lastEarlierArrivalsBackfill = now.addingTimeInterval(-17 * 60) }
                 self?.mergeEarlierArrivals(found, now: now)
@@ -1218,7 +1218,7 @@ extension FlightFetcher {
 
         Task { [weak self] in
             let found = (try? await FlightStatsClient.board(airport: "BGR", arrivals: false, date: now)) ?? []
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 // Nothing came back: look again in 3 minutes, not 20.
                 if found.isEmpty { self?.lastEarlierDeparturesBackfill = now.addingTimeInterval(-17 * 60) }
                 self?.mergeEarlierDepartures(found, now: now)
@@ -1299,7 +1299,7 @@ extension FlightFetcher {
             let arrivals = ((try? await arrivalList) ?? []).compactMap { Self.tomorrowFlight($0, isArrival: true, day: tomorrow) }
             let departures = ((try? await departureList) ?? []).compactMap { Self.tomorrowFlight($0, isArrival: false, day: tomorrow) }
 
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 guard let self else { return }
                 self.isLoadingTomorrow = false
                 self.combineTomorrow(arrivals: arrivals, departures: departures)

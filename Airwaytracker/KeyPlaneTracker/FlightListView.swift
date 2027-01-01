@@ -199,7 +199,10 @@ struct FlightListView: View {
     }
 
     private func boardStuckText(since date: Date) -> String {
-        let when = date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute())
+        // Bangor time, like the rest of the board.
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()
+        style.timeZone = Self.airportTimeZone
+        let when = date.formatted(style)
         return String(localized: "The airport's board hasn't updated since \(when). Today's flights are filled in from FlightStats.")
     }
 
