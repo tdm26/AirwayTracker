@@ -93,11 +93,11 @@ enum RampBoard {
             let trackID = vm.trackID
             guard seen.insert(trackID).inserted else { continue }
 
-            let gate = fetcher.gateForArrival(flight)
+            let gate = fetcher.rampGate(for: flight)
             let snapshot = RampArrivalPlanner.plan(
                 now: now,
                 live: nil,
-                flightStats: nil,
+                flightStats: fetcher.flightPage(for: flight)?.arrival,
                 boardTime: vm.arrivalTargetDate(),
                 boardTimeIsRevised: vm.dateWithTime(flight.remarks, on: flight.date) != nil,
                 remarks: flight.remarks,
@@ -144,13 +144,15 @@ enum RampBoard {
         for flight in fetcher.departures + fetcher.tomorrowDepartures where !flight.isArrival {
             let vm = FlightRowViewModel(flight: flight)
             guard seen.insert(vm.trackID).inserted else { continue }
-            let gate = flight.bagOrGate.trimmingCharacters(in: .whitespacesAndNewlines)
+            // While the board is frozen, a new pushback time is only on the flight's page.
+            let page = fetcher.boardStuckSince == nil ? nil : fetcher.flightPage(for: flight)?.departure
+            let pageTime = page?.isRunwayTime == false ? page?.bestDeparture : nil
             result.append(RampDeparture(
                 id: vm.trackID,
                 label: "\(vm.shortAirline) \(flight.flightNumber)",
                 destination: shortCity(flight.city),
-                gate: (gate.isEmpty || gate == "-") ? nil : gate,
-                time: vm.expectedDepartureDate(),
+                gate: fetcher.rampGate(for: flight),
+                time: pageTime ?? vm.expectedDepartureDate(),
                 isCancelled: vm.isCancelled
             ))
         }

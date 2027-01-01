@@ -162,6 +162,16 @@ struct TurnaroundView: View {
 
     // MARK: Gates
 
+    private func noGatesText(arrivals: [RampArrival], departures: [RampDeparture]) -> String {
+        if fetcher.arrivals.isEmpty {
+            return String(localized: "Loading the board. You can still start a turn with Other gate.")
+        }
+        if RampBoard.knownGates(arrivals: arrivals, departures: departures).isEmpty {
+            return String(localized: "No gates are posted yet. You can still start a turn with Other gate.")
+        }
+        return String(localized: "Every gate on today's board has a turn running.")
+    }
+
     private var gatesSection: some View {
         let arrivals = self.arrivals
         let departures = self.departures
@@ -177,9 +187,7 @@ struct TurnaroundView: View {
 
             if gates.isEmpty {
                 InlineNotice(
-                    text: fetcher.arrivals.isEmpty
-                        ? "Loading the board. You can still start a turn with Other gate."
-                        : "Every gate on today's board has a turn running.",
+                    text: noGatesText(arrivals: arrivals, departures: departures),
                     systemImage: "info.circle.fill",
                     color: AppTheme.accent
                 )

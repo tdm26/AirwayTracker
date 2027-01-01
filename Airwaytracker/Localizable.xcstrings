@@ -7920,6 +7920,16 @@
           }
         }
       }
+    },
+    "No gates are posted yet. You can still start a turn with Other gate.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay puertas publicadas. Igual puedes empezar una escala con Otra puerta."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

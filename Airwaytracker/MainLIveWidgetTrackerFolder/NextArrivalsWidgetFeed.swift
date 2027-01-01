@@ -54,11 +54,12 @@ final class NextArrivalsWidgetFeed {
         if let existing = subscriptions[key], existing.fetcher === fetcher { return }
 
         let cancellable = fetcher.$arrivals
-            .combineLatest(fetcher.$arrivalGateOverride)
+            .combineLatest(fetcher.$arrivalGateOverride, fetcher.$flightPages)
             .debounce(for: .seconds(1), scheduler: DispatchQueue.main)
-            .sink { [weak self, weak fetcher] arrivals, _ in
+            .sink { [weak self, weak fetcher] arrivals, _, _ in
                 guard let self, let fetcher, !arrivals.isEmpty else { return }
                 self.boardChanged(arrivals, fetcher: fetcher)
+                fetcher.lookUpFlightPagesIfNeeded()
             }
         subscriptions[key] = Subscription(fetcher: fetcher, cancellable: cancellable)
     }
@@ -90,11 +91,11 @@ final class NextArrivalsWidgetFeed {
             let snapshot = RampArrivalPlanner.plan(
                 now: now,
                 live: nil,
-                flightStats: nil,
+                flightStats: fetcher.flightPage(for: flight)?.arrival,
                 boardTime: vm.arrivalTargetDate(),
                 boardTimeIsRevised: vm.dateWithTime(flight.remarks, on: flight.date) != nil,
                 remarks: flight.remarks,
-                gate: fetcher.gateForArrival(flight),
+                gate: fetcher.rampGate(for: flight),
                 isCancelled: vm.isCancelled,
                 isAirborneBySchedule: vm.state(now: now) == .inFlight,
                 windDirection: nil,

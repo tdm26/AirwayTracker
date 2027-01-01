@@ -142,6 +142,9 @@ final class FlightFetcher: ObservableObject {
     /// When the airport last wrote its board, if that was too long ago to trust.
     @Published private(set) var boardStuckSince: Date?
     @Published private(set) var diagnostics: [String] = []
+    /// Flights looked up on their own pages (see FlightPageLookup).
+    @Published var flightPages: [String: BangorFlightDetails] = [:]
+    var isLookingUpFlightPages = false
 
     private var lastSuccessfulSnapshot: (arrivals: [Flight], departures: [Flight])?
     /// When today's earlier arrivals were last filled in from FlightStats.
