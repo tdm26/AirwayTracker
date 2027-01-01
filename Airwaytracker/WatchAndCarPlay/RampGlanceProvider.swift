@@ -51,8 +51,14 @@ final class RampGlanceProvider: ObservableObject {
         // Woken by the Watch before the board has loaded: keep the last list.
         guard !fetcher.arrivals.isEmpty else { return glance.arrivals }
 
+        let board = RampBoard.arrivals(from: fetcher, now: now)
+        let turns = RampBoard.plannedTurns(
+            arrivals: board,
+            departures: RampBoard.departures(from: fetcher),
+            targetMinutes: TurnaroundShared.targetMinutes
+        )
         let coming = RampBoard.shiftArrivals(
-            RampBoard.arrivals(from: fetcher, now: now),
+            board,
             shift: shift,
             trackedIDs: Set(TrackedFlightsStore.shared.myFlights.map(\.id)),
             now: now
@@ -62,7 +68,9 @@ final class RampGlanceProvider: ObservableObject {
                   let time = arrival.landingTime ?? arrival.gateTime, time > now else { return nil }
             return RampGlance.Arrival(
                 id: arrival.id, label: arrival.label, origin: arrival.origin,
-                gateLabel: arrival.gateLabel, time: time
+                gateLabel: arrival.gateLabel, time: time,
+                departs: turns[arrival.id]?.departs,
+                isTight: turns[arrival.id].map { $0.readyLate != nil }
             )
         }
         return Array(coming.prefix(maxArrivals))

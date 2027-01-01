@@ -26,6 +26,10 @@ struct RampGlance: Codable, Equatable {
         var gateLabel: String?
         /// Touchdown, or the gate time when that's all there is.
         var time: Date
+        /// When the plane goes back out, if the board says.
+        var departs: Date?
+        /// Too little time to turn it. Optional so older saved copies still load.
+        var isTight: Bool?
     }
 
     var turns: [Turn]

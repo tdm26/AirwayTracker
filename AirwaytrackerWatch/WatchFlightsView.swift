@@ -166,6 +166,18 @@ struct WatchArrivalRow: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+            if let departs = arrival.departs {
+                HStack(spacing: 4) {
+                    Image(systemName: "airplane.departure")
+                    Text(departs, style: .time)
+                    if arrival.isTight == true {
+                        Text("Tight turn")
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(arrival.isTight == true ? Color.orange : Color.secondary)
+                .accessibilityElement(children: .combine)
+            }
         }
         .accessibilityElement(children: .combine)
     }

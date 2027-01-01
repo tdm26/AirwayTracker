@@ -76,8 +76,14 @@ enum RampArrivalAlerts {
         }
 
         let trackedIDs = Set(TrackedFlightsStore.shared.myFlights.map(\.id))
+        let board = RampBoard.arrivals(from: fetcher, now: now)
+        let turns = RampBoard.plannedTurns(
+            arrivals: board,
+            departures: RampBoard.departures(from: fetcher),
+            targetMinutes: TurnaroundShared.targetMinutes
+        )
         let arrivals = RampBoard.shiftArrivals(
-            RampBoard.arrivals(from: fetcher, now: now),
+            board,
             shift: shift,
             trackedIDs: trackedIDs,
             now: now
@@ -96,7 +102,7 @@ enum RampArrivalAlerts {
                 fireDate: landing.addingTimeInterval(-lead),
                 // Still worth a late heads-up if it's at least 2 minutes out.
                 lateUntil: landing.addingTimeInterval(-120),
-                content: { fireDate in Self.soonContent(for: arrival, landing: landing, at: fireDate) }
+                content: { fireDate in Self.soonContent(for: arrival, turn: turns[arrival.id], landing: landing, at: fireDate) }
             ))
 
             if landingNowEnabled {
@@ -190,7 +196,7 @@ enum RampArrivalAlerts {
 
     // MARK: Text
 
-    private static func soonContent(for arrival: RampArrival, landing: Date, at fireDate: Date) -> UNMutableNotificationContent {
+    private static func soonContent(for arrival: RampArrival, turn: PlannedTurn?, landing: Date, at fireDate: Date) -> UNMutableNotificationContent {
         let content = baseContent(for: arrival)
         let minutes = max(1, Int((landing.timeIntervalSince(fireDate) / 60).rounded()))
         let gate = arrival.gateLabel ?? "gate not posted yet"
@@ -203,6 +209,12 @@ enum RampArrivalAlerts {
             parts.append("on block about \(RampFormat.time(gateTime))")
         }
         content.body = parts.joined(separator: " · ")
+        if let turn {
+            content.body += "\nOut as \(turn.label) to \(turn.destination) at \(RampFormat.time(turn.departs))"
+            if let ready = turn.readyLate {
+                content.body += ". Tight turn, ready about \(RampFormat.time(ready))"
+            }
+        }
         return content
     }
 

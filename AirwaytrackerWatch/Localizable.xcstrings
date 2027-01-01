@@ -181,6 +181,16 @@
         }
       }
     },
+    "Tight turn": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escala justa"
+          }
+        }
+      }
+    },
     "To": {
       "localizations": {
         "es": {

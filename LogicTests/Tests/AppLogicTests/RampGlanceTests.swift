@@ -22,6 +22,11 @@ final class RampGlanceTests: XCTestCase {
         XCTAssertNil(RampGlance.decode(nil))
     }
 
+    func testLoadsACopySavedBeforeDeparturesWereAdded() {
+        let old = #"{"turns":[],"arrivals":[{"id":"a","label":"AA 1","origin":"PHL","time":0}],"generatedAt":0}"#
+        XCTAssertEqual(RampGlance.decode(Data(old.utf8))?.arrivals.first?.label, "AA 1")
+    }
+
     func testLandedAircraftDropOff() {
         XCTAssertEqual(glance.upcoming(at: now).map(\.id), ["b"])
         XCTAssertEqual(glance.turns[0].targetEnd, now.addingTimeInterval(2400))
