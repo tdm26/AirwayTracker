@@ -218,13 +218,28 @@ enum RampBoard {
             departures: departures.compactMap { departure in
                 guard !departure.isCancelled, !departure.hasLeft, let time = departure.time else { return nil }
                 return PlannedTurn.Departure(
-                    label: departure.label, destination: departure.destination,
+                    id: departure.id, label: departure.label, destination: departure.destination,
                     gate: departure.gate.map(TurnaroundShared.normalizedGate),
                     scheduled: departure.scheduledTime, departs: time
                 )
             },
             target: TimeInterval(targetMinutes * 60)
         )
+    }
+
+    /// Departures on a shift that none of its arrivals go out as: the planes that
+    /// stayed the night, and ones that came in before the shift.
+    static func otherDepartures(
+        _ departures: [RampDeparture],
+        shift: RampShift,
+        takenIDs: Set<String>,
+        now: Date = Date()
+    ) -> [RampDeparture] {
+        let window = shift.window(around: now)
+        return departures.filter { departure in
+            guard let time = departure.time ?? departure.scheduledTime else { return false }
+            return window.contains(time) && shift.coversGate(departure.gate) && !takenIDs.contains(departure.id)
+        }
     }
 
     /// Gates seen on today's board, in number order ("1", "2", "5", ...).

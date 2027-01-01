@@ -7970,6 +7970,46 @@
           }
         }
       }
+    },
+    "Also going out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También salen"
+          }
+        }
+      }
+    },
+    "Cancelled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelado"
+          }
+        }
+      }
+    },
+    "On time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tiempo"
+          }
+        }
+      }
+    },
+    "Delayed from %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrasado, era a las %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

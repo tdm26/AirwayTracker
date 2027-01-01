@@ -159,10 +159,15 @@ struct MyShiftView: View {
         let arrivals = RampBoard.shiftArrivals(
             board, shift: shift, trackedIDs: Set(trackedStore.myFlights.map(\.id)), now: now
         )
+        let departures = RampBoard.departures(from: fetcher)
         let turns = RampBoard.plannedTurns(
             arrivals: board,
-            departures: RampBoard.departures(from: fetcher),
+            departures: departures,
             targetMinutes: store.targetMinutes
+        )
+        let others = RampBoard.otherDepartures(
+            departures, shift: shift,
+            takenIDs: Set(arrivals.compactMap { turns[$0.id]?.departureID }), now: now
         )
         let window = shift.window(around: now)
         let toGo = arrivals.filter { ($0.gateTime ?? $0.landingTime ?? .distantPast) > now && $0.stage != .cancelled }
@@ -208,6 +213,23 @@ struct MyShiftView: View {
                         onBlock: { startTurn(for: arrival, now: now) }
                     )
                 }
+            }
+
+            if !others.isEmpty {
+                Text("Also going out")
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.primaryText)
+                    .padding(.top, 8)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(others) { departure in
+                        ShiftDepartureRow(departure: departure, now: now)
+                        if departure.id != others.last?.id {
+                            Divider().overlay(AppTheme.cardStroke)
+                        }
+                    }
+                }
+                .glassCard(padding: 14)
             }
         }
     }
@@ -382,6 +404,56 @@ private struct ShiftArrivalRow: View {
                 .stroke(isNext ? AppTheme.accent : Color.clear, lineWidth: 2)
         )
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// A departure with no arrival on this shift, such as the first flight out.
+private struct ShiftDepartureRow: View {
+    let departure: RampDeparture
+    let now: Date
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "airplane.departure")
+                .foregroundStyle(departure.hasLeft ? AppTheme.positive : AppTheme.accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(departure.label) to \(departure.destination)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.primaryText)
+                status
+                    .font(.caption)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                if let time = departure.time ?? departure.scheduledTime {
+                    Text(verbatim: RampFormat.time(time))
+                        .font(.subheadline.bold())
+                        .monospacedDigit()
+                        .foregroundStyle(AppTheme.primaryText)
+                }
+                if let gate = departure.gate {
+                    Text("Gate \(gate)")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.secondaryText)
+                }
+            }
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if departure.isCancelled {
+            Text("Cancelled").foregroundStyle(AppTheme.danger)
+        } else if departure.hasLeft {
+            Text("Departed").foregroundStyle(AppTheme.positive)
+        } else if let time = departure.time, let booked = departure.scheduledTime, time.timeIntervalSince(booked) >= 60 {
+            Text("Delayed from \(RampFormat.time(booked))").foregroundStyle(AppTheme.warning)
+        } else {
+            Text("On time").foregroundStyle(AppTheme.secondaryText)
+        }
     }
 }
 

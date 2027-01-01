@@ -355,11 +355,11 @@ final class FlightFetcher: ObservableObject {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased()
 
-        // 1) If we can find the SAME flight number in departures (same-day), use that gate
-        let dep = todayAADepartures.first(where: {
+        // 1) If we can find the SAME flight number in departures (same-day), use that gate.
+        // Tomorrow's arrival used to get today's gate, because the day wasn't checked.
+        let dep = (departures + tomorrowDepartures).first(where: {
             $0.flightNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == fn
-        }) ?? departures.first(where: {
-            $0.flightNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == fn
+                && Self.airportCalendar.isDate($0.date, inSameDayAs: arrival.date)
         })
 
         if let dep = dep {
@@ -399,8 +399,14 @@ final class FlightFetcher: ObservableObject {
 
         let cal = Self.airportCalendar
 
-        let morningDep = departures.filter { dep in
-            guard let t = parseTimeOfDay(dep.time) else { return false }
+        // Only a plane that stays the night goes out the next morning.
+        guard let arrives = parseTimeOfDay(arrival.time) else { return nil }
+        let arrivalHour = cal.component(.hour, from: arrives)
+        guard arrivalHour >= 18 || arrivalHour < 3 else { return nil }
+        let morning = cal.date(byAdding: .day, value: arrivalHour < 3 ? 0 : 1, to: arrival.date) ?? arrival.date
+
+        let morningDep = (departures + tomorrowDepartures).filter { dep in
+            guard cal.isDate(dep.date, inSameDayAs: morning), let t = parseTimeOfDay(dep.time) else { return false }
             let hour = cal.component(.hour, from: t)
             return hour >= 3 && hour <= 10
         }

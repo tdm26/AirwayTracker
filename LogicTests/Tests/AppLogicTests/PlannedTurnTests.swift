@@ -11,7 +11,7 @@ final class PlannedTurnTests: XCTestCase {
     }
 
     private func departure(_ label: String, gate: String?, _ time: Date) -> PlannedTurn.Departure {
-        .init(label: label, destination: "DCA", gate: gate, scheduled: time, departs: time)
+        .init(id: label, label: label, destination: "DCA", gate: gate, scheduled: time, departs: time)
     }
 
     /// January 1, 2027 at Bangor.
@@ -46,7 +46,7 @@ final class PlannedTurnTests: XCTestCase {
     }
 
     func testDelayedDepartureIsNotTight() {
-        let out = PlannedTurn.Departure(label: "AA 4351", destination: "DCA", gate: "4", scheduled: at(12, 45), departs: at(13, 30))
+        let out = PlannedTurn.Departure(id: "out", label: "AA 4351", destination: "DCA", gate: "4", scheduled: at(12, 45), departs: at(13, 30))
         let turns = PlannedTurn.pair(
             arrivals: [arrival("AA 4351", gate: "4", due: at(12, 15), atGate: at(13, 0))], departures: [out], target: 40 * 60
         )

@@ -9,6 +9,7 @@
 import Foundation
 
 struct PlannedTurn: Equatable {
+    let departureID: String
     /// "AA 4351"
     let label: String
     let destination: String
@@ -28,6 +29,7 @@ struct PlannedTurn: Equatable {
     }
 
     struct Departure {
+        let id: String
         let label: String
         let destination: String
         let gate: String?
@@ -77,6 +79,7 @@ struct PlannedTurn: Equatable {
         }
         let ready = arrival.atGate.addingTimeInterval(needed)
         return PlannedTurn(
+            departureID: departure.id,
             label: departure.label,
             destination: departure.destination,
             departs: departure.departs,

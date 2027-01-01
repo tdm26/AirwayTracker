@@ -307,7 +307,7 @@ struct StartTurnaroundIntent: AppIntent {
         let arrivals = RampBoard.arrivals(from: fetcher, now: now)
         let arrival = arrivals.first { arrival in
             guard let arrivalGate = arrival.gate, TurnaroundShared.normalizedGate(arrivalGate) == key,
-                  let time = arrival.referenceTime else { return false }
+                  arrival.stage != .cancelled, let time = arrival.referenceTime else { return false }
             return time > now.addingTimeInterval(-30 * 60)
         }
         let departure = RampBoard.nextDeparture(fromGate: key, after: now, in: RampBoard.departures(from: fetcher))
